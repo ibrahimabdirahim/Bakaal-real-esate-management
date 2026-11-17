@@ -29,7 +29,9 @@ export async function createManualInvoiceAction(_: ActionState, form: FormData):
       lines.push({ category, description: descriptions[i], amount });
     }
     // "issue" = create and issue in one step (single-operator, F49); the service checks the issuing permission.
-    id = (await createManualInvoice(actor, { ...head, lines }, { issue: form.get("issue") === "1" })).id;
+    // The billing month of a Rent line (checked on the server: required for Rent, and not already billed).
+    const rentMonth = String(form.get("rentMonth") ?? "").trim() || null;
+    id = (await createManualInvoice(actor, { ...head, lines, rentMonth }, { issue: form.get("issue") === "1" })).id;
   });
   if (state?.error) return state;
   finish(`/invoices/${id}`);

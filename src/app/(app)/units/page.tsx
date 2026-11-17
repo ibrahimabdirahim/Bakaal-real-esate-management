@@ -5,7 +5,7 @@ import { can } from "@/server/auth/permissions";
 import { findBuilding } from "@/server/services/common";
 import { listUnits, unitRegistration, type UnitFilter } from "@/server/services/property";
 import { RegistrationProgress } from "./registration-progress";
-import { OCCUPANCY_LABELS } from "@/server/services/occupancy";
+import { OCCUPANCY_LABELS, type Occupancy } from "@/server/services/occupancy";
 import { Badge, ButtonLink, Card, FilterBar, FilterInput, FilterSelect, FilterSubmit, Money, PageHeader, Pagination, Table, Td } from "@/components/ui";
 import { paginate, queryWithoutPage } from "@/lib/paginate";
 import { occupancyTone } from "./labels";
@@ -52,7 +52,7 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
               </Td>
               <Td>{u.floor ?? "—"}</Td>
               <Td>{u.unitType ?? "—"}</Td>
-              <Td><Badge tone={occupancyTone(u.occupancy)}>{OCCUPANCY_LABELS[u.occupancy]}</Badge></Td>
+              <Td><StatusLink unit={u} target={statusTarget(actor, u)} /></Td>
               <Td>{person(u.tenant)}</Td>
               <Td>{person(u.owner)}</Td>
               {showRent && <Td><Money cents={u.monthlyRent} /></Td>}
@@ -63,6 +63,48 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
         <Pagination {...pg} path="/units" query={queryWithoutPage(sp)} />
       </Card>
     </>
+  );
+}
+
+type UnitRow = { id: string; unitNumber: string; isActive: boolean; occupancy: Occupancy; tenant: { id: string } | null; owner: { id: string } | null };
+
+/**
+ * Where a unit's status badge leads. The tenant and owner are those of the agreements in force today
+ * (listUnits), never an expired or cancelled one. Anything unexpected, or a role that may not open the
+ * target, falls back to the unit's own page, which every role here can view.
+ */
+function statusTarget(actor: Actor, u: UnitRow): { href: string; title: string } {
+  const unitPage = { href: `/units/${u.id}`, title: u.isActive ? "View unit details" : "View retired unit" };
+  if (!u.isActive) return unitPage;
+  const accounts = can(actor.role, "accounts.view");
+  switch (u.occupancy) {
+    case "VACANT":
+      // Registering an account also records its agreement: both permissions are needed (as on Add New Account).
+      return can(actor.role, "accounts.manage") && can(actor.role, "agreements.manage") ? { href: `/accounts/new?unitId=${u.id}`, title: "Open vacant unit registration" } : unitPage;
+    case "RENTED":
+    case "RENTED_OWNER_UNIT":
+      return accounts && u.tenant ? { href: `/accounts/${u.tenant.id}`, title: "View tenant account" } : unitPage;
+    case "OWNER_HELD":
+    case "OWNER_MANAGED":
+      return accounts && u.owner ? { href: `/accounts/${u.owner.id}`, title: "View owner account" } : unitPage;
+    default:
+      return unitPage;
+  }
+}
+
+/** The status badge as one link (the whole badge is the target), in its usual colour. */
+function StatusLink({ unit: u, target }: { unit: UnitRow; target: { href: string; title: string } }) {
+  const label = OCCUPANCY_LABELS[u.occupancy];
+  return (
+    <Link
+      href={target.href}
+      title={target.title}
+      aria-label={`Unit ${u.unitNumber}: ${label}. ${target.title}`}
+      data-unit-status={u.occupancy}
+      className="inline-flex cursor-pointer rounded-full transition hover:-translate-y-px hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 focus-visible:outline-none"
+    >
+      <Badge tone={occupancyTone(u.occupancy)}>{label}</Badge>
+    </Link>
   );
 }
 

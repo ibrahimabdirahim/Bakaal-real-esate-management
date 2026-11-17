@@ -132,12 +132,15 @@ const subheading = "col-span-full -mb-1 pt-1 text-xs font-semibold tracking-wide
 export function AccountCreateForm({
   action,
   units,
+  initialUnitId,
   canEditSensitive,
   maxBytes,
   billMonth = null,
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   units: Option[];
+  /** The unit chosen in advance (opened from the Unit register); the user can still change it. */
+  initialUnitId?: string;
   canEditSensitive: boolean;
   maxBytes: number;
   /** "October 2026" when the user may issue billing: offers issuing this month's invoice with the account (F65). */
@@ -246,7 +249,7 @@ export function AccountCreateForm({
                       label="Unit"
                       name="unitId"
                       required
-                      defaultValue={val("unitId")}
+                      defaultValue={v ? val("unitId") : (initialUnitId ?? "")}
                       placeholder="Choose a unit"
                       options={units}
                       hint={type === "TENANT" ? "A unit already let for these dates is refused." : "A unit already recorded as owned for these dates is refused."}

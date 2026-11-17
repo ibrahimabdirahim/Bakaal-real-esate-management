@@ -19,7 +19,7 @@ import { cents, describeDbError, getBuilding, lockActiveParty, nextNumber } from
 import { attachStaged } from "@/server/services/documents";
 import { compareByBillingPeriod, invoiceBalance, invoicePaymentStatus, dueState } from "@/server/ledger";
 import { centsToDecimalString, formatMoney, sumCents, type Cents } from "@/lib/money";
-import { fromDbDate, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
+import { formatMonth, fromDbDate, isISODate, monthEnd, monthStart, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
 
 // ---------------------------------------------------------------- invoice reads
 
@@ -228,6 +228,8 @@ export interface ManualInvoiceInput {
   notes: string | null;
   dueDate: ISODate;
   lines: { category: "RENT" | "MANAGEMENT_FEE" | "SERVICE_CHARGE" | "SHARED_CHARGE" | "OTHER"; description: string; amount: Cents }[];
+  /** The billing month (1st of the month) of the invoice's Rent line: required when there is one. */
+  rentMonth?: ISODate | null;
 }
 
 /**
@@ -247,9 +249,11 @@ export async function createManualInvoice(actor: Actor, input: ManualInvoiceInpu
     if (!ag || ag.partyId !== input.partyId || ag.unitId !== input.unitId || ag.status === "CANCELLED") throw new BusinessError("The selected agreement does not match this account and unit.");
   }
   await checkLineCategories(db, input.lines, input.agreementId);
+  // A Rent line names its billing month, and is refused if that month's rent is already billed.
+  const rentMonth = await checkManualRent(db, input.lines, input.agreementId, input.rentMonth ?? null);
   const building = await getBuilding();
   const total = sumCents(input.lines.map((l) => l.amount));
-  return db.$transaction(async (tx) => {
+  return manualRentGuard(input.agreementId, rentMonth, () => db.$transaction(async (tx) => {
     await lockActiveParty(tx, input.partyId);
     // The form offers only the account's own units; a unit it has no agreement on is refused whatever is submitted.
     if (!input.agreementId && !(await tx.agreement.count({ where: { partyId: input.partyId, unitId: input.unitId, status: { not: "CANCELLED" } } }))) {
@@ -263,6 +267,8 @@ export async function createManualInvoice(actor: Actor, input: ManualInvoiceInpu
         agreementId: input.agreementId,
         kind: "MANUAL",
         status: "DRAFT",
+        // The billing month of its Rent line (shown on the invoice and counted in that month, like monthly billing).
+        ...(rentMonth ? { periodStart: toDbDate(rentMonth), periodEnd: toDbDate(monthEnd(rentMonth)) } : {}),
         dueDate: toDbDate(input.dueDate),
         total: centsToDecimalString(total),
         notes: input.notes,
@@ -279,6 +285,7 @@ export async function createManualInvoice(actor: Actor, input: ManualInvoiceInpu
     });
     if (issue) {
       // Lines are added while the invoice is a draft (issued lines are immutable), then it is issued in the same transaction.
+      await recordManualRent(tx, inv.id);
       const number = await nextNumber(tx, "INV", "INV", Number(issueDate.slice(0, 4)));
       const issued = await tx.invoice.update({ where: { id: inv.id }, data: { status: "ISSUED", number, issueDate: toDbDate(issueDate), issuedById: actor.id, issuedAt: new Date() } });
       await audit(tx, actor, {
@@ -291,7 +298,75 @@ export async function createManualInvoice(actor: Actor, input: ManualInvoiceInpu
       return issued;
     }
     return inv;
+  }));
+}
+
+/**
+ * Manual Rent (approved 2026-11-17): a Rent line bills the rental agreement's rent for one named month,
+ * so it is recorded in BilledCharge exactly like monthly billing (same agreement, month and source).
+ * Whichever comes first — a billing run, the account's first invoice or a manual invoice — bills that
+ * month's rent; anything later is refused (and the database's unique key refuses it even if this check
+ * were bypassed). Other categories are not affected. Returns the month, or null when there is no Rent line.
+ */
+async function checkManualRent(tx: DbOrTx, lines: { category: string }[], agreementId: string | null, rentMonth: ISODate | null): Promise<ISODate | null> {
+  const rentLines = lines.filter((l) => l.category === "RENT").length;
+  if (rentLines === 0) return null;
+  if (rentLines > 1) throw new BusinessError("Add one Rent line per invoice: each Rent line bills one month. Create another invoice for another month.");
+  if (!rentMonth || !/^\d{4}-\d{2}-01$/.test(rentMonth) || !isISODate(rentMonth)) throw new BusinessError("Choose the billing month for the Rent line.");
+  if (rentMonth > monthStart(todayISO())) throw new BusinessError("Future months cannot be billed in advance.");
+  // checkLineCategories has already required a rental agreement for a Rent line.
+  const ag = await tx.agreement.findUniqueOrThrow({ where: { id: agreementId! } });
+  if (fromDbDate(ag.startDate) > monthEnd(rentMonth) || (ag.endDate && fromDbDate(ag.endDate) < rentMonth)) {
+    throw new BusinessError(`The rental agreement does not cover ${formatMonth(rentMonth)}, so no rent can be billed for that month under it.`);
+  }
+  const billed = await rentAlreadyBilled(tx, ag.id, rentMonth);
+  if (billed) throw new BusinessError(billed);
+  return rentMonth;
+}
+
+/** Why the rent of an agreement for a month cannot be billed again (null if it has not been billed). */
+async function rentAlreadyBilled(tx: DbOrTx, agreementId: string, month: ISODate): Promise<string | null> {
+  const row = await tx.billedCharge.findUnique({
+    where: { agreementId_periodStart_sourceType_sourceId: { agreementId, periodStart: toDbDate(month), sourceType: "AGREEMENT_RENT", sourceId: agreementId } },
+    include: { invoice: { select: { number: true } } },
   });
+  return row ? `Rent for ${formatMonth(month)} has already been billed for this agreement (invoice ${row.invoice.number ?? "pending"}). Rent is billed once per month; correct an error with a credit note.` : null;
+}
+
+/**
+ * Records an issued invoice's Rent line as billed (inside the issuing transaction), serialised with
+ * billing runs by the same per-building lock, and re-checked under that lock.
+ */
+async function recordManualRent(tx: Tx, invoiceId: string) {
+  const inv = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { lines: true } });
+  const rent = inv.lines.filter((l) => l.category === "RENT");
+  if (rent.length === 0) return;
+  if (rent.length > 1) throw new BusinessError("Add one Rent line per invoice: each Rent line bills one month.");
+  if (!inv.periodStart || !inv.agreementId) {
+    throw new BusinessError("This draft has a Rent line but no billing month (it was saved before billing months were required). Discard it and create the invoice again with its billing month.");
+  }
+  const month = fromDbDate(inv.periodStart);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"billing:" + inv.buildingId}))`;
+  const billed = await rentAlreadyBilled(tx, inv.agreementId, month);
+  if (billed) throw new BusinessError(billed);
+  await tx.billedCharge.create({
+    data: { agreementId: inv.agreementId, periodStart: toDbDate(month), category: "RENT", sourceType: "AGREEMENT_RENT", sourceId: inv.agreementId, invoiceId: inv.id, amount: rent[0].amount },
+  });
+}
+
+/**
+ * Turns the database's refusal of a second billing of the same rent (two requests at the same moment
+ * that both passed the checks) into the same clear message.
+ */
+async function manualRentGuard<T>(agreementId: string | null, month: ISODate | null, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (e instanceof BusinessError || !agreementId || !month) throw e;
+    const billed = await rentAlreadyBilled(db, agreementId, month);
+    if (billed) throw new BusinessError(billed);
+    throw e;
+  }
 }
 
 /**
@@ -319,7 +394,8 @@ async function checkLineCategories(tx: DbOrTx, lines: { category: string }[], ag
 export async function issueManualInvoice(actor: Actor, id: string, self?: SelfException) {
   requirePermission(actor, "invoices.issue_manual");
   const issueDate = todayISO();
-  return db.$transaction(async (tx) => {
+  const draft = await db.invoice.findUnique({ where: { id }, select: { agreementId: true, periodStart: true } });
+  return manualRentGuard(draft?.agreementId ?? null, draft?.periodStart ? fromDbDate(draft.periodStart) : null, () => db.$transaction(async (tx) => {
     const inv = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     if (inv.status !== "DRAFT") throw new BusinessError("Only a draft invoice can be issued.");
     await checkLineCategories(tx, inv.lines, inv.agreementId);
@@ -327,6 +403,7 @@ export async function issueManualInvoice(actor: Actor, id: string, self?: SelfEx
     if (own && !self) throw new BusinessError(`A manual invoice must be reviewed and issued by someone other than the person who drafted it.${selfExceptionHint(actor)}`);
     if (!own && self) throw new BusinessError("The self-approval exception only applies to a draft you created. Issue this one normally.");
     const reason = self ? checkSelfException(actor, self) : null;
+    await recordManualRent(tx, inv.id);
     const number = await nextNumber(tx, "INV", "INV", Number(issueDate.slice(0, 4)));
     const dueDate = inv.dueDate && fromDbDate(inv.dueDate) < issueDate ? toDbDate(issueDate) : inv.dueDate;
     const after = await tx.invoice.update({
@@ -346,7 +423,7 @@ export async function issueManualInvoice(actor: Actor, id: string, self?: SelfEx
       await audit(tx, actor, { action: "invoice.issue_manual", entityType: "Invoice", entityId: id, summary: `Issued manual invoice ${number} for ${formatMoney(cents(inv.total)!)}` });
     }
     return after;
-  });
+  }));
 }
 
 export async function discardDraftInvoice(actor: Actor, id: string, reason: string | null = null) {

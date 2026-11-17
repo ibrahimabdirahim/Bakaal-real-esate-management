@@ -962,6 +962,59 @@ try {
     /aria-label="Actions for unit W-1"/.test(unitsList) && unitsList.includes(">Retire unit<") && unitsList.includes("Units are kept for their agreements") && /href="\/units\/[^"#]+#edit"/.test(unitsList) &&
       /aria-label="Actions for unit W-1"/.test(opsUnits) && !opsUnits.includes(">Edit unit<"),
   );
+  // Unit register: the status badge opens the next step for that unit. Vacant → Add New Account with the
+  // unit chosen (by id); let → the tenant's account in force; a unit whose only agreement has ended is vacant
+  // and never opens the former tenant; roles that may not open the target get the unit's own page.
+  const w9 = (await db.unit.create({ data: { buildingId: wb.id, unitNumber: "W-9" } })).id;
+  const former = await submit("/accounts/new", MG, 'name="displayName"', tenantForm("Former Tenant", w9, { startDate: "2025-01-01", endDate: "2025-06-30" }));
+  const formerId = idFrom(former.location, "/accounts/");
+  const tenantNow = letUnit.agreements[0].party.id;
+  const badge = (html: string, unitNumber: string) => {
+    const tag = html.match(new RegExp(`<a [^>]*aria-label="Unit ${unitNumber}: [^>]*>`))?.[0] ?? "";
+    const attr = (name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+    return tag ? { href: attr("href")?.replace(/&amp;/g, "&"), title: attr("title"), status: attr("aria-label")?.split(": ")[1]?.split(".")[0] } : null;
+  };
+  const fin = (await login("finance@workflow.test")).cookie; // the earlier finance session was ended by the sign-in checks
+  const [mgUnits, finUnits, opsUnits2] = await Promise.all([MG, fin, ops].map(async (c) => (await getPage("/units", c)).html));
+  check("a unit whose only agreement has ended is shown vacant (the expired agreement was saved)", !!formerId && badge(mgUnits, "W-9")?.status === "Vacant", `${former.status} ${badge(mgUnits, "W-9")?.status}`);
+  check(
+    "manager: Vacant opens Add New Account for that unit; Rented opens the tenant's account in force",
+    JSON.stringify(badge(mgUnits, "W-9")) === JSON.stringify({ href: `/accounts/new?unitId=${w9}`, title: "Open vacant unit registration", status: "Vacant" }) &&
+      badge(mgUnits, letUnit.unitNumber)?.href === `/accounts/${tenantNow}` && badge(mgUnits, letUnit.unitNumber)?.title === "View tenant account" && !mgUnits.includes(`href="/accounts/${formerId}"`),
+    JSON.stringify([badge(mgUnits, "W-9"), badge(mgUnits, letUnit.unitNumber)]),
+  );
+  check(
+    "finance (may not register accounts): Vacant opens the unit; Rented opens the tenant's account",
+    badge(finUnits, "W-9")?.href === `/units/${w9}` && badge(finUnits, letUnit.unitNumber)?.href === `/accounts/${tenantNow}`,
+    JSON.stringify([badge(finUnits, "W-9"), badge(finUnits, letUnit.unitNumber)]),
+  );
+  const opsBadges = [...opsUnits2.matchAll(/<a [^>]*data-unit-status[^>]*>/g)].map((m) => m[0].match(/ href="([^"]*)"/)?.[1] ?? "");
+  check("operations (no account access): every status opens the unit's own page", opsBadges.length > 0 && opsBadges.every((h) => /^\/units\/[^/?#]+$/.test(h)), opsBadges.join(" "));
+  // Purchased units open the owner's account in force; a retired unit opens its own page (whatever its status).
+  const ownedUnit = await db.unit.findFirstOrThrow({ where: { unitNumber: "W-3" }, include: { agreements: { where: { type: "OWNERSHIP", status: "ACTIVE" } } } });
+  const retired = (await db.unit.create({ data: { buildingId: wb.id, unitNumber: "W-R", isActive: false } })).id;
+  const [mgUnitsAll, finUnitsAll] = await Promise.all([MG, fin].map(async (c) => (await getPage("/units?page=1", c)).html));
+  check(
+    "Purchased opens the owner's account (manager and finance); a retired unit opens its unit page",
+    badge(mgUnitsAll, "W-3")?.href === `/accounts/${ownedUnit.agreements[0].partyId}` && badge(mgUnitsAll, "W-3")?.title === "View owner account" &&
+      badge(finUnitsAll, "W-3")?.href === `/accounts/${ownedUnit.agreements[0].partyId}` &&
+      badge(mgUnitsAll, "W-R")?.href === `/units/${retired}` && badge(mgUnitsAll, "W-R")?.title === "View retired unit",
+    JSON.stringify([badge(mgUnitsAll, "W-3"), badge(mgUnitsAll, "W-R")]),
+  );
+  const presetPage = (await getPage(`/accounts/new?unitId=${w9}`, MG)).html;
+  check(
+    "Add New Account opened from a vacant unit has that unit selected, with its number and building",
+    presetPage.includes(`data-preset-unit="${w9}"`) && new RegExp(`<option value="${w9}" selected=""`).test(presetPage) && presetPage.includes("Registering an account for unit W-9") && presetPage.includes(wb.name),
+  );
+  const letPreset = (await getPage(`/accounts/new?unitId=${letUnit.id}`, MG)).html;
+  const strayPreset = (await getPage(`/accounts/new?unitId=${randomUUID()}`, MG)).html;
+  check(
+    "a let unit is flagged as not vacant (an overlapping agreement is refused on save); an unknown unit id selects nothing",
+    letPreset.includes("This unit is not vacant today") && strayPreset.includes("The unit in the link was not found") && !/<option value="[^"]+" selected=""/.test(strayPreset.match(/<select[^>]*name="unitId"[\s\S]*?<\/select>/)?.[0] ?? ""),
+  );
+  check("finance cannot open Add New Account even with a unit in the link", (await getPage(`/accounts/new?unitId=${w9}`, fin)).status !== 200);
+  const takenAgain = await submit("/accounts/new", MG, 'name="displayName"', tenantForm("Overlap Tenant", letUnit.id), letPreset);
+  check("registering a tenant on a let unit from that link is still refused, nothing saved", takenAgain.status === 200 && (await db.party.count({ where: { displayName: "Overlap Tenant" } })) === 0, `${takenAgain.status}`);
   const agList = (await getPage("/agreements", MG)).html;
   check("Agreements: View, charges, End and Cancel; terms not edited and agreements not deleted, with the reasons", agList.includes(">End agreement<") && agList.includes(">Add or end a charge<") && agList.includes("Agreement terms are fixed once saved") && /href="\/agreements\/[^"#]+#end"/.test(agList));
   await submit("/staff/tasks", MG, "Create task", { title: "Workflow menu task", staffMemberId: "", dueDate: "", notes: "" });
@@ -1035,6 +1088,21 @@ try {
   const createForm = (await getPage(`/invoices/new?partyId=${partyId}`, admin)).html;
   check("the Create invoice form for an administrator issues on save and shows the invoice date", createForm.includes(">Create and issue invoice<") && createForm.includes("Invoice date: today"));
   check("a manager's Create invoice still saves a draft for review", (await getPage("/invoices/new", MG)).html.includes(">Save draft for review<"));
+  // Manual Rent names its billing month and is refused for a month already billed (2026-11-17), through the page.
+  const rentalAg = await db.agreement.findFirstOrThrow({ where: { partyId, type: "RENTAL" } });
+  const billedRent = await db.billedCharge.findFirstOrThrow({ where: { agreementId: rentalAg.id, sourceType: "AGREEMENT_RENT" }, include: { invoice: true } });
+  const billedMonth = billedRent.periodStart.toISOString().slice(0, 10);
+  const rentLine = { partyId, unitId: rentalAg.unitId, agreementId: rentalAg.id, dueDate: todayISO(), notes: "", lineCategory: "RENT", lineDescription: "Rent", lineAmount: "100" };
+  const noMonth = await submit("/invoices/new", admin, 'name="lineDescription"', { ...rentLine, rentMonth: "" });
+  const twice = await submit("/invoices/new", admin, 'name="lineDescription"', { ...rentLine, rentMonth: billedMonth });
+  check(
+    "Create invoice: a Rent line without a billing month, or for a month already billed, is refused with the month and invoice named",
+    noMonth.status === 200 && noMonth.html.includes("Choose the billing month for the Rent line") &&
+      twice.status === 200 && twice.html.includes(`has already been billed for this agreement (invoice ${billedRent.invoice.number})`) &&
+      (await db.invoice.count({ where: { lines: { some: { description: "Rent", amount: "100" } } } })) === 0,
+    `${noMonth.status} ${twice.status}`,
+  );
+  check("the Create invoice form offers a billing month for rent", createForm.includes('name="rentMonth"') && createForm.includes("Billing month for rent"));
   // A draft the administrator created (e.g. before F49): issued only under the audited exception.
   const ownDraft = await submit("/invoices/new", admin, 'name="lineDescription"', { partyId, unitId, agreementId: "", dueDate: todayISO(), notes: "", lineCategory: "OTHER", lineDescription: "Replacement key", lineAmount: "750", issue: "" });
   const ownDraftPath = ownDraft.location.replace(BASE, "");
