@@ -34,6 +34,13 @@ export const OWNER_RULES: Record<DocumentOwner, OwnerRule> = {
   WORK_ORDER: { view: "workorders.view", manage: "workorders.manage", categories: ["PHOTO", "SUPPLIER_INVOICE", "OTHER"], auditType: "WorkOrder" },
   // Staff files (contracts, IDs) are HR records: only roles that manage staff see them.
   STAFF_MEMBER: { view: "staff.manage", manage: "staff.manage", categories: ["ID_DOCUMENT", "PHOTO", "OTHER"], auditType: "StaffMember" },
+  // Tenant move-out (2026-11-20): seen with the agreement, added by those who may manage agreements.
+  MOVE_OUT: {
+    view: "agreements.view",
+    manage: "agreements.manage",
+    categories: ["MOVE_OUT_NOTICE", "CORRESPONDENCE", "INSPECTION_REPORT", "INSPECTION_PHOTO", "METER_EVIDENCE", "HANDOVER_REPORT", "KEY_HANDOVER", "DAMAGE_EVIDENCE", "FINANCIAL_SETTLEMENT", "OTHER"],
+    auditType: "MoveOut",
+  },
 };
 
 const STAGED_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -123,9 +130,11 @@ async function requireOpenOwner(tx: DbOrTx, ownerType: DocumentOwner, ownerId: s
     EXPENSE: () => tx.expense.findUnique({ where: { id: ownerId }, select: { id: true } }).then((x) => (x ? "ok" : null)),
     WORK_ORDER: () => tx.workOrder.findUnique({ where: { id: ownerId }, select: { id: true } }).then((x) => (x ? "ok" : null)),
     STAFF_MEMBER: () => tx.staffMember.findUnique({ where: { id: ownerId }, select: { id: true } }).then((x) => (x ? "ok" : null)),
+    MOVE_OUT: () => tx.moveOut.findUnique({ where: { id: ownerId }, select: { status: true } }).then((x) => (x ? (x.status === "CANCELLED" ? "cancelled" : "ok") : null)),
   }[ownerType]();
   if (!exists) throw new BusinessError("The record for these documents no longer exists.");
   if (exists === "archived") throw new BusinessError("This account is archived. Documents can no longer be added to it.");
+  if (exists === "cancelled") throw new BusinessError("This move-out was cancelled; its record, documents included, is kept as it was.");
 }
 
 /** Adds staged uploads to an existing record. */
@@ -145,6 +154,10 @@ export async function removeDocument(actor: Actor, id: string, reason: string | 
   if (!doc || !doc.ownerType || !doc.ownerId) throw new BusinessError("Document not found.");
   const rule = OWNER_RULES[doc.ownerType];
   requirePermission(actor, rule.manage);
+  // A cancelled move-out keeps its documents as they were (2026-11-23).
+  if (doc.ownerType === "MOVE_OUT" && (await db.moveOut.findUnique({ where: { id: doc.ownerId }, select: { status: true } }))?.status === "CANCELLED") {
+    throw new BusinessError("This move-out was cancelled; its record, documents included, is kept as it was.");
+  }
   return db.$transaction(async (tx) => {
     const { count } = await tx.document.updateMany({ where: { id, removedAt: null }, data: { removedAt: new Date(), removedById: actor.id, removeReason: why } });
     if (count !== 1) throw new BusinessError("This document has already been removed.");
@@ -213,12 +226,13 @@ export const OWNER_LABELS: Record<DocumentOwner, string> = {
   EXPENSE: "Expense",
   WORK_ORDER: "Work order",
   STAFF_MEMBER: "Staff record",
+  MOVE_OUT: "Tenant move-out",
 };
 
 /** The record a document belongs to, as a name and a page (only for records the caller may see). */
 async function recordLabels(docs: { ownerType: DocumentOwner; ownerId: string }[]) {
   const ids = (t: DocumentOwner) => [...new Set(docs.filter((d) => d.ownerType === t).map((d) => d.ownerId))];
-  const [parties, agreements, units, payments, expenses, workOrders, staff] = await Promise.all([
+  const [parties, agreements, units, payments, expenses, workOrders, staff, moveOuts] = await Promise.all([
     db.party.findMany({ where: { id: { in: ids("PARTY") } }, select: { id: true, displayName: true } }),
     db.agreement.findMany({ where: { id: { in: ids("AGREEMENT") } }, select: { id: true, type: true, unit: { select: { unitNumber: true } }, party: { select: { displayName: true } } } }),
     db.unit.findMany({ where: { id: { in: ids("UNIT") } }, select: { id: true, unitNumber: true } }),
@@ -226,6 +240,7 @@ async function recordLabels(docs: { ownerType: DocumentOwner; ownerId: string }[
     db.expense.findMany({ where: { id: { in: ids("EXPENSE") } }, select: { id: true, number: true, payee: true, category: true, staffMemberId: true } }),
     db.workOrder.findMany({ where: { id: { in: ids("WORK_ORDER") } }, select: { id: true, number: true, title: true } }),
     db.staffMember.findMany({ where: { id: { in: ids("STAFF_MEMBER") } }, select: { id: true, fullName: true } }),
+    db.moveOut.findMany({ where: { id: { in: ids("MOVE_OUT") } }, select: { id: true, unit: { select: { unitNumber: true } }, party: { select: { displayName: true } } } }),
   ]);
   const map = new Map<string, { label: string; href: string }>();
   for (const x of parties) map.set(`PARTY:${x.id}`, { label: x.displayName, href: `/accounts/${x.id}` });
@@ -235,6 +250,7 @@ async function recordLabels(docs: { ownerType: DocumentOwner; ownerId: string }[
   for (const x of expenses) map.set(`EXPENSE:${x.id}`, { label: `${x.number} ${x.payee}`, href: x.category === "SALARIES" && x.staffMemberId ? `/staff/salary-payments/${x.id}` : `/expenses/${x.id}` });
   for (const x of workOrders) map.set(`WORK_ORDER:${x.id}`, { label: `${x.number} ${x.title}`, href: `/maintenance/${x.id}` });
   for (const x of staff) map.set(`STAFF_MEMBER:${x.id}`, { label: x.fullName, href: `/staff/${x.id}` });
+  for (const x of moveOuts) map.set(`MOVE_OUT:${x.id}`, { label: `Move-out, unit ${x.unit.unitNumber} (${x.party.displayName})`, href: `/move-outs/${x.id}` });
   return map;
 }
 

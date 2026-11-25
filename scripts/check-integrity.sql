@@ -33,5 +33,18 @@ UNION ALL SELECT 'attached document whose record is missing', count(*) FROM "Doc
   OR (d."ownerType" = 'PAYMENT' AND EXISTS (SELECT 1 FROM "Payment" x WHERE x.id = d."ownerId"))
   OR (d."ownerType" = 'EXPENSE' AND EXISTS (SELECT 1 FROM "Expense" x WHERE x.id = d."ownerId"))
   OR (d."ownerType" = 'WORK_ORDER' AND EXISTS (SELECT 1 FROM "WorkOrder" x WHERE x.id = d."ownerId"))
-  OR (d."ownerType" = 'STAFF_MEMBER' AND EXISTS (SELECT 1 FROM "StaffMember" x WHERE x.id = d."ownerId")))
+  OR (d."ownerType" = 'STAFF_MEMBER' AND EXISTS (SELECT 1 FROM "StaffMember" x WHERE x.id = d."ownerId"))
+  OR (d."ownerType" = 'MOVE_OUT' AND EXISTS (SELECT 1 FROM "MoveOut" x WHERE x.id = d."ownerId")))
+-- Move-out documents (2026-11-23): only the move-out categories (src/server/services/documents.ts, OWNER_RULES.MOVE_OUT);
+-- and a cancelled move-out is kept as it was, so nothing is attached to it or removed from it after it was cancelled
+-- (a finalised move-out may still receive documents, e.g. a signed settlement).
+UNION ALL SELECT 'move-out document with a category not used for move-outs', count(*) FROM "Document" d
+  WHERE d."ownerType" = 'MOVE_OUT' AND d.category NOT IN ('MOVE_OUT_NOTICE', 'CORRESPONDENCE', 'INSPECTION_REPORT', 'INSPECTION_PHOTO', 'METER_EVIDENCE', 'HANDOVER_REPORT', 'KEY_HANDOVER', 'DAMAGE_EVIDENCE', 'FINANCIAL_SETTLEMENT', 'OTHER')
+UNION ALL SELECT 'document attached to or removed from a cancelled move-out after it was cancelled', count(*) FROM "Document" d
+  JOIN "MoveOut" m ON d."ownerType" = 'MOVE_OUT' AND m.id = d."ownerId"
+  WHERE m.status = 'CANCELLED' AND (d."attachedAt" > m."cancelledAt" OR d."removedAt" > m."cancelledAt")
+-- A retired unit has no agreement in force or starting later (retirement refuses it; agreements are not added to it).
+UNION ALL SELECT 'agreement in force or starting later on a retired unit', count(*) FROM "Agreement" a
+  JOIN "Unit" u ON u.id = a."unitId"
+  WHERE NOT u."isActive" AND a.status <> 'CANCELLED' AND (a."endDate" IS NULL OR a."endDate" >= (now() AT TIME ZONE 'Africa/Nairobi')::date)
 UNION ALL SELECT 'paid expense that was never approved', count(*) FROM "Expense" WHERE status = 'PAID' AND "decidedById" IS NULL;

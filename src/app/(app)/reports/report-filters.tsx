@@ -14,15 +14,15 @@ function Submit() {
   return (
     <button type="submit" disabled={pending} className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-wait disabled:opacity-70">
       {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />}
-      {pending ? "Running…" : "Submit"}
+      {pending ? "Generating…" : "Generate Report"}
     </button>
   );
 }
 
 /**
- * The selected report's filters (F55). Submit reloads the report with them (a GET, so the page can
+ * The selected report's filters (F55). Generate Report reloads the report with them (a GET, so the page can
  * be bookmarked); while running, the button says so. Downloads use the filters of the results shown,
- * so a file always matches the screen: after a change, Submit first.
+ * so a file always matches the screen: after a change, generate it first.
  */
 export function ReportFilters({ report, fields, applied, downloadQuery, canDownload }: { report: string; fields: FilterField[]; applied: Record<string, string>; downloadQuery: string; canDownload: boolean }) {
   const [values, setValues] = useState(applied);
@@ -34,7 +34,7 @@ export function ReportFilters({ report, fields, applied, downloadQuery, canDownl
       <input type="hidden" name="report" value={report} />
       <input type="hidden" name="run" value="1" />
       {fields.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {fields.map((f) => (
             <div key={f.name}>
               <label htmlFor={`f-${f.name}`} className="block text-sm font-medium text-slate-700">
@@ -59,16 +59,16 @@ export function ReportFilters({ report, fields, applied, downloadQuery, canDownl
         <Submit />
         {canDownload && !changed ? (
           <>
-            <a href={`/reports/download?${downloadQuery}&format=pdf`} className={dl} data-download="pdf"><Download className="size-4" aria-hidden /> Download PDF</a>
-            <a href={`/reports/download?${downloadQuery}&format=xlsx`} className={dl} data-download="xlsx"><Download className="size-4" aria-hidden /> Download Excel</a>
+            <a href={`/reports/download?${downloadQuery}&format=pdf`} className={dl} data-download="pdf"><Download className="size-4" aria-hidden /> Export PDF</a>
+            <a href={`/reports/download?${downloadQuery}&format=xlsx`} className={dl} data-download="xlsx"><Download className="size-4" aria-hidden /> Export Excel</a>
           </>
         ) : (
           <>
-            <span className={off} aria-disabled="true"><Download className="size-4" aria-hidden /> Download PDF</span>
-            <span className={off} aria-disabled="true"><Download className="size-4" aria-hidden /> Download Excel</span>
+            <span className={off} aria-disabled="true" title="Generate the report first"><Download className="size-4" aria-hidden /> Export PDF</span>
+            <span className={off} aria-disabled="true" title="Generate the report first"><Download className="size-4" aria-hidden /> Export Excel</span>
           </>
         )}
-        {changed && <span role="status" className="text-sm text-amber-700" data-filters-changed>Filters changed — press Submit to update the results (and the downloads).</span>}
+        {changed && <span role="status" className="text-sm text-amber-700" data-filters-changed>Filters changed — Generate Report to update the results and the exports.</span>}
       </div>
     </Form>
   );

@@ -180,8 +180,11 @@ export async function dashboard(actor: Actor, period: DashboardPeriod | "custom"
     list(can(actor.role, "payments.view"), async () => (await listPayments(actor, { status: "VERIFIED" })).filter((p) => p.unallocated > 0)),
     list(can(actor.role, "agreements.view"), () =>
       db.agreement.findMany({
-        where: { status: "ACTIVE", endDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, EXPIRING_SOON_DAYS)) } },
-        select: { id: true },
+        // Any agreement not cancelled whose end date is in the next 30 days (2026-11-24: also one ended through
+        // a move-out with a later date, which is still in force until then) — the same rule as Agreements → Ending.
+        where: { status: { not: "CANCELLED" }, endDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, EXPIRING_SOON_DAYS)) } },
+        select: { id: true, endDate: true, status: true, unit: { select: { unitNumber: true } }, party: { select: { displayName: true } } },
+        orderBy: { endDate: "asc" },
       }),
     ),
   ]);
@@ -226,6 +229,12 @@ export async function dashboard(actor: Actor, period: DashboardPeriod | "custom"
     /** Verified money not yet applied to any invoice. */
     unallocatedAmount: unallocated ? sumCents(unallocated.map((p) => p.unallocated)) : null,
     expiringAgreements: expiringAgreements?.length ?? null,
+    /** Of those: ending within 7 days, and ending today (for the dashboard note). */
+    /** The next three to end (soonest first), for the dashboard row's details. */
+    expiringNext: expiringAgreements
+      ? expiringAgreements.slice(0, 3).map((a) => ({ id: a.id, unitNumber: a.unit.unitNumber, account: a.party.displayName, endDate: fromDbDate(a.endDate!), movingOut: a.status === "ENDED" }))
+      : null,
+    expiringSoon: expiringAgreements ? { week: expiringAgreements.filter((a) => fromDbDate(a.endDate!) <= addDays(today, 7)).length, today: expiringAgreements.filter((a) => fromDbDate(a.endDate!) === today).length } : null,
     submittedExpenses: submittedExpenses?.length ?? null,
     openWorkOrders: openWorkOrders?.length ?? null,
     urgentWorkOrders: urgent.length,
@@ -375,6 +384,7 @@ export async function occupancyReport(actor: Actor, on: ISODate) {
       const occupancy = occupancyOn(spans, on);
       const live = spans.filter((a) => a.status !== "CANCELLED" && a.startDate <= on && (a.endDate == null || a.endDate >= on));
       return {
+        id: u.id,
         unitNumber: u.unitNumber,
         floor: u.floor ?? "",
         unitType: u.unitType ?? "",

@@ -27,6 +27,7 @@
     "db:neon:status": "node scripts/neon.mjs status",
     "db:neon:deploy": "node scripts/neon.mjs deploy",
     "storage:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register.mjs scripts/storage-check.mts",
+    "storage:copy-local": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register.mjs scripts/storage-copy-local.mts",
     "test:storage-restart": "node scripts/test-storage-restart.mjs"
   },
   "dependencies": {

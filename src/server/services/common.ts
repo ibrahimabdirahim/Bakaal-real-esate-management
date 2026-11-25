@@ -50,6 +50,7 @@ export const RECORD_LINKS: Record<string, string> = {
   Expense: "/expenses",
   StaffMember: "/staff",
   WorkOrder: "/maintenance",
+  MoveOut: "/move-outs",
 };
 
 /** Audit actions after which the record no longer exists but its page explains what happened. */
@@ -76,6 +77,8 @@ export async function linkableRecords(actor: Actor, refs: { entityType: string; 
       .then((x) => x.filter((r) => r.category !== "SALARIES" || can(actor.role, "salary.view")).map((r) => `Expense:${r.id}`)),
     db.staffMember.findMany({ where: { id: { in: ids("StaffMember") } }, ...only }).then((x) => x.map((r) => `StaffMember:${r.id}`)),
     db.workOrder.findMany({ where: { id: { in: ids("WorkOrder") } }, ...only }).then((x) => x.map((r) => `WorkOrder:${r.id}`)),
+    // Move-outs are seen with agreements (their page checks it too).
+    can(actor.role, "agreements.view") ? db.moveOut.findMany({ where: { id: { in: ids("MoveOut") } }, ...only }).then((x) => x.map((r) => `MoveOut:${r.id}`)) : Promise.resolve([]),
   ]);
   const href = (key: string) => {
     const [type, id] = key.split(":");

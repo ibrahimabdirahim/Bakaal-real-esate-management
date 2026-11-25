@@ -4,6 +4,7 @@ import { ButtonLink, Card, Notice, PageHeader } from "@/components/ui";
 import { AgreementForm } from "../agreement-form";
 import { createAgreementAction } from "../actions";
 import { FileSignature } from "lucide-react";
+import { READINESS } from "@/lib/move-out";
 
 export const metadata = { title: "New agreement" };
 
@@ -11,7 +12,7 @@ export default async function NewAgreementPage({ searchParams }: PageProps<"/agr
   await requirePage("agreements.manage");
   const sp = await searchParams;
   const [units, parties] = await Promise.all([
-    db.unit.findMany({ where: { isActive: true }, select: { id: true, unitNumber: true, unitType: true } }),
+    db.unit.findMany({ where: { isActive: true }, select: { id: true, unitNumber: true, unitType: true, readiness: true } }),
     db.party.findMany({ where: { archivedAt: null }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } }),
   ]);
   units.sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }));
@@ -31,6 +32,7 @@ export default async function NewAgreementPage({ searchParams }: PageProps<"/agr
             units={units.map((u) => ({ value: u.id, label: `${u.unitNumber}${u.unitType ? ` — ${u.unitType}` : ""}` }))}
             parties={parties.map((p) => ({ value: p.id, label: p.displayName }))}
             defaults={{ unitId: typeof sp.unitId === "string" ? sp.unitId : undefined, partyId: typeof sp.partyId === "string" ? sp.partyId : undefined }}
+            notReady={Object.fromEntries(units.filter((u) => u.readiness && u.readiness !== "READY").map((u) => [u.id, { unitNumber: u.unitNumber, readiness: READINESS[u.readiness!] }]))}
           />
         </Card>
       )}

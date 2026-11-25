@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { BillingSections, FinanceTabs } from "../finance/finance-tabs";
-import { CalendarDays, ChevronDown, Plus, Receipt, Scale, Search, Users, Wallet } from "lucide-react";
+import { BillingActions, FinanceTabs } from "../finance/finance-tabs";
+import { CalendarDays, ChevronDown, Receipt, Scale, Search, Users, Wallet } from "lucide-react";
 import { AccountBanner } from "../finance/account-banner";
-import { RowActions, type RowAction } from "@/components/row-actions";
+import { RowActions } from "@/components/row-actions";
 import { invoiceActions } from "../finance/record-actions";
 import { Suspense } from "react";
 import { requirePage } from "@/server/auth/session";
@@ -10,7 +10,7 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { can } from "@/server/auth/permissions";
 import type { Actor } from "@/server/auth/actor";
 import { billingSummary, INVOICE_SORTS, listCreditNotes, listInvoices, type InvoiceFilter, type InvoiceListFilter, type InvoiceSort } from "@/server/services/finance";
-import { ButtonLink, Card, Notice, FilterBar, FilterInput, FilterSubmit, Money, PageHeader, Table, Td } from "@/components/ui";
+import { Card, Notice, FilterBar, FilterInput, FilterSubmit, Money, PageHeader, Table, Td } from "@/components/ui";
 import { addMonths, formatDate, formatMonth, isISODate, monthEnd, monthStart, todayISO } from "@/lib/dates";
 import { formatMoney, sumCents, tryCents } from "@/lib/money";
 import { paginate, queryWithoutPage } from "@/lib/paginate";
@@ -35,28 +35,6 @@ const ACCOUNT_TYPE = { RENTAL: "Rent-paying tenant", OWNERSHIP: "Purchased unit 
 const ACCOUNT_TYPE_FILTER = [{ value: "", label: "All account types" }, ...Object.entries(ACCOUNT_TYPE).map(([value, label]) => ({ value, label })), { value: "NONE", label: "No agreement (manual)" }];
 const CHARGE_FILTER = [{ value: "", label: "All charge types" }, ...Object.entries(CHARGE_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))];
 const FILTER_KEYS = ["status", "q", "unitId", "type", "charge", "dueFrom", "dueTo", "minOwed", "from", "to", "partyId", "sort"];
-
-/**
- * The More actions menu (F65). Generating opens the billing page with that charge type chosen: a
- * preview comes first and nothing is issued until it is confirmed there.
- */
-function moreActions(actor: Actor, month: string, periodQuery: string): RowAction[] {
-  const items: RowAction[] = [];
-  if (can(actor.role, "billing.preview")) {
-    const gen = (label: string, type: string) => items.push({ label, href: `/billing?month=${month}&types=${type}` });
-    gen("Generate Rent Invoices", "RENT");
-    gen("Generate Service Charge Invoices", "SERVICE_CHARGE");
-    gen("Generate Shared Charge Invoices", "SHARED_CHARGE");
-    gen("Generate Management Fee Invoices", "MANAGEMENT_FEE");
-    items.push({ label: "Generate Recurring Bills (all charge types)", href: `/billing?month=${month}` });
-    items.push({ label: "Bulk Create Invoices (choose accounts)", href: `/billing?month=${month}&choose=1` });
-  }
-  if (can(actor.role, "billing.preview")) items.push({ label: "View Billing Runs", href: "/billing" });
-  items.push({ label: "View Credit Notes", href: "/invoices?view=credit-notes" });
-  if (can(actor.role, "notices.view")) items.push({ label: "Notices & Arrears / Prepare Reminders", href: "/notices" });
-  items.push({ label: "Export Billing Report (CSV)", href: `/api/billing-report?download=1${periodQuery ? `&${periodQuery}` : ""}` });
-  return items;
-}
 
 const PAGE_SIZE = 25;
 const INVOICE_COLUMNS = ["Invoice", "Account / Unit", "Billing Period", "Due Date", "Amount (KES)", "Paid (KES)", "Outstanding (KES)", "Status", "Actions"];
@@ -134,15 +112,10 @@ async function Invoices({ actor, sp }: { actor: Actor; sp: Record<string, string
   return (
     <>
       <PageHeader
-        title="Billing & Payments"
-        description="Manage invoices, payments, outstanding balances and billing activities."
-        actions={
-          <>
-            {createHref && <ButtonLink href={createHref} icon={Plus}>Create Invoice</ButtonLink>}
-            {can(actor.role, "payments.record") && <ButtonLink variant="secondary" href={partyId ? `/payments/new?partyId=${partyId}` : "/payments/new"} icon={Wallet}>Record Payment</ButtonLink>}
-            <RowActions label="More billing actions" buttonLabel="More actions" prominent items={moreActions(actor, billMonth, periodQuery)} />
-          </>
-        }
+        title={creditView ? "Credit Notes" : "Billing & Payments"}
+        back={creditView ? { href: "/invoices", label: "Billing & Payments" } : undefined}
+        description={creditView ? "Corrections recorded against issued invoices. A credit note reduces what is owed on its invoice; no money is paid out." : "Manage invoices, payments, outstanding balances and billing activities."}
+        actions={<BillingActions actor={actor} partyId={partyId} month={billMonth} exportQuery={periodQuery} />}
       />
       {partyId && <AccountBanner actor={actor} partyId={partyId} clearHref="/invoices" />}
       {sp.discarded === "1" && <div className="mb-4"><Notice tone="green">The draft invoice was deleted. The deletion is recorded in the audit log.</Notice></div>}
@@ -157,8 +130,7 @@ async function Invoices({ actor, sp }: { actor: Actor; sp: Record<string, string
         </div>
       </div>
 
-      <FinanceTabs actor={actor} current="billing" partyId={partyId} />
-      {creditView && <BillingSections actor={actor} current="credit-notes" />}
+      <FinanceTabs actor={actor} current={creditView ? "tools" : "billing"} partyId={partyId} />
       {creditView ? (
         <Card>
           <FilterBar>

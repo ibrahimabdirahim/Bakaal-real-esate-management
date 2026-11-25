@@ -1,38 +1,38 @@
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
-import { unitRegistration } from "@/server/services/property";
-import { Notice } from "@/components/ui";
-import { UnitForm } from "../unit-form";
-import { createUnitAction } from "../actions";
-import { RegistrationProgress } from "../registration-progress";
-import { Home } from "lucide-react";
+import { findBuilding } from "@/server/services/common";
+import { unitRegistration, unitTypeOptions } from "@/server/services/property";
+import { MAX_DOCUMENT_BYTES } from "@/server/storage";
+import { PageHeader } from "@/components/ui";
+import { NoBuilding } from "@/components/no-building";
+import { formatMonth, monthStart, todayISO } from "@/lib/dates";
+import { RegisterForm } from "./register-form";
 
-export const metadata = { title: "Add unit" };
+export const metadata = { title: "Register Unit & Account" };
 
-export default async function NewUnitPage() {
+/**
+ * Register Unit & Account: a unit, and its tenant or owner with the agreement, in one workflow. Who
+ * may do what is unchanged: registering a unit needs units.manage; adding the account with it also
+ * needs the Add Account permissions (checked again on the server when saving).
+ */
+export default async function RegisterUnitPage() {
   const actor = await requirePage("units.manage");
-  const registration = await unitRegistration(actor);
-  const full = registration?.configured && registration.remaining === 0;
+  const building = await findBuilding();
+  if (!building) return <NoBuilding actor={actor} title="Register Unit & Account" />;
+  const [registration, unitTypes] = await Promise.all([unitRegistration(actor), unitTypeOptions()]);
   return (
     <>
-      <RegistrationProgress progress={registration} canConfigure={can(actor.role, "settings.manage")} canAddUnits={false} className="mb-6" />
-      <section className="rounded-[var(--radius-card)] border border-line bg-white px-5 pb-5 shadow-[var(--shadow-card)] sm:px-6">
-        <header className="flex items-center gap-4 border-b border-line py-5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
-            <Home className="size-6" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-navy-900">Add Unit</h1>
-            <p className="text-sm text-muted">Enter the unit details for this property.</p>
-          </div>
-        </header>
-        {full && (
-          <div className="pt-5">
-            <Notice>Every unit in the building&apos;s total is already registered. You can still add this unit, but first check it is not a duplicate; the register will then show it as over capacity.</Notice>
-          </div>
-        )}
-        <UnitForm action={createUnitAction} cancelHref="/units" />
-      </section>
+      <PageHeader title="Register Unit & Account" description="Register a unit and its tenant or owner in one step." back={{ href: "/units", label: "Units" }} />
+      <RegisterForm
+        buildingName={building.name}
+        capacity={registration}
+        canAccount={can(actor.role, "accounts.manage") && can(actor.role, "agreements.manage")}
+        canEditSensitive={can(actor.role, "accounts.view_sensitive")}
+        maxBytes={MAX_DOCUMENT_BYTES}
+        billMonth={can(actor.role, "billing.issue") ? formatMonth(monthStart(todayISO())) : null}
+        unitTypes={unitTypes}
+        canAddType={can(actor.role, "units.manage")}
+      />
     </>
   );
 }

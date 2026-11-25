@@ -208,3 +208,43 @@ export async function readStoredFile(key: string): Promise<Buffer> {
 export async function deleteStoredFile(key: string): Promise<void> {
   await driver().remove(key);
 }
+
+// ---------------------------------------------------------------- copying local files to the bucket
+
+export type CopyOutcome = "would-copy" | "copied" | "already-in-bucket" | "missing-locally" | "checksum-mismatch" | "conflict-in-bucket" | "failed";
+
+/**
+ * Copies one stored document from the local folder to the S3 bucket under the SAME key (so the database
+ * needs no change), for moving an installation from local storage to Cloudflare R2. The local file must
+ * match the checksum recorded when it was uploaded; the copy is read back and verified. Never deletes or
+ * overwrites anything: an object already in the bucket is only compared. `apply: false` only reports.
+ */
+export async function copyLocalFileToS3(key: string, sha256: string, type: AllowedType, apply: boolean): Promise<{ outcome: CopyOutcome; detail?: string }> {
+  const digest = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+  let local: Buffer;
+  try {
+    local = await localDriver.get(key);
+  } catch {
+    // Perhaps copied already (and the local folder since replaced, e.g. on a new server).
+    try {
+      return digest(await s3Driver.get(key)) === sha256 ? { outcome: "already-in-bucket" } : { outcome: "missing-locally", detail: "not on disk; the bucket copy does not match" };
+    } catch {
+      return { outcome: "missing-locally" };
+    }
+  }
+  if (digest(local) !== sha256) return { outcome: "checksum-mismatch", detail: "the local file does not match the checksum recorded at upload; not copied" };
+  try {
+    const existing = await s3Driver.get(key);
+    return digest(existing) === sha256 ? { outcome: "already-in-bucket" } : { outcome: "conflict-in-bucket", detail: "a different file has this key in the bucket; nothing was overwritten" };
+  } catch (e) {
+    if (!(e instanceof Error && e.message === "The stored file is missing.")) return { outcome: "failed", detail: e instanceof Error ? e.message : String(e) };
+  }
+  if (!apply) return { outcome: "would-copy" };
+  try {
+    await s3Driver.put(key, local, type);
+    if (digest(await s3Driver.get(key)) !== sha256) return { outcome: "failed", detail: "the copy read back from the bucket does not match" };
+    return { outcome: "copied" };
+  } catch (e) {
+    return { outcome: "failed", detail: e instanceof Error ? e.message : String(e) };
+  }
+}

@@ -78,6 +78,8 @@ export interface ProposedInvoice {
   total: Cents;
   /** Charges of this agreement already billed for the month (not on this invoice). */
   alreadyBilled: { category: LineCategory; description: string }[];
+  /** The agreement's end date (shown with the preview; null = open-ended). */
+  endDate: ISODate | null;
 }
 
 export type ExceptionCode =
@@ -93,6 +95,7 @@ export interface BillingException {
   partyName: string;
   code: ExceptionCode;
   message: string;
+  endDate: ISODate | null;
 }
 
 export interface BillingPreview {
@@ -103,12 +106,17 @@ export interface BillingPreview {
   invoices: ProposedInvoice[];
   exceptions: BillingException[];
   /** Agreements in force with nothing billable this month of the chosen types (e.g. an owner with no approved charges). */
-  nothingToBill: { agreementId: string; partyId: string; unitNumber: string; partyName: string }[];
+  nothingToBill: { agreementId: string; partyId: string; unitNumber: string; partyName: string; endDate: ISODate | null }[];
   /**
    * Terms missing from an agreement that do not hold its invoice: a management agreement with no
    * agreed fee bills no fee (its approved charges are still billed). Shown so it can be completed.
    */
-  reviews: { agreementId: string; partyId: string; unitNumber: string; partyName: string; message: string }[];
+  reviews: { agreementId: string; partyId: string; unitNumber: string; partyName: string; message: string; endDate: ISODate | null }[];
+  /**
+   * Agreements that ended during the previous month (2026-11-24), listed so staff see why they are not
+   * billed: months after an agreement's end date are never billed. Filled by previewBilling; display only.
+   */
+  ended: { agreementId: string; partyId: string; unitNumber: string; partyName: string; endDate: ISODate }[];
 }
 
 export function resolveDueDay(
@@ -146,7 +154,7 @@ export function computeBillingPreview(input: {
   const categories = input.categories?.length ? LINE_CATEGORIES.filter((c) => input.categories!.includes(c)) : LINE_CATEGORIES;
   const wanted = new Set(categories);
   const periodEnd = monthEnd(periodStart);
-  const preview: BillingPreview = { periodStart, periodEnd, categories, invoices: [], exceptions: [], nothingToBill: [], reviews: [] };
+  const preview: BillingPreview = { periodStart, periodEnd, categories, invoices: [], exceptions: [], nothingToBill: [], reviews: [], ended: [] };
 
   const sorted = [...agreements].sort((a, b) =>
     a.unitNumber === b.unitNumber ? a.type.localeCompare(b.type) : a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }),
@@ -155,7 +163,7 @@ export function computeBillingPreview(input: {
   for (const ag of sorted) {
     if (ag.status === "CANCELLED") continue;
     if (!overlaps(ag.startDate, ag.endDate, periodStart, periodEnd)) continue;
-    const base = { agreementId: ag.id, partyId: ag.partyId, unitNumber: ag.unitNumber, partyName: ag.partyName };
+    const base = { agreementId: ag.id, partyId: ag.partyId, unitNumber: ag.unitNumber, partyName: ag.partyName, endDate: ag.endDate };
 
     // The agreement's charges of the chosen types that apply in this month.
     const lines: ProposedLine[] = [];
@@ -236,6 +244,7 @@ export function computeBillingPreview(input: {
       lines: fresh,
       total: fresh.reduce((s, l) => s + l.amount, 0),
       alreadyBilled: billed.map((l) => ({ category: l.category, description: l.description })),
+      endDate: ag.endDate,
     });
   }
   return preview;

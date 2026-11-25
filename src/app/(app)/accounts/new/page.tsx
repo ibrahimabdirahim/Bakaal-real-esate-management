@@ -9,6 +9,7 @@ import { NoBuilding } from "@/components/no-building";
 import { createPartyAction } from "../actions";
 import { AccountCreateForm } from "./account-create-form";
 import { formatMonth, monthStart, todayISO } from "@/lib/dates";
+import { READINESS } from "@/lib/move-out";
 
 export const metadata = { title: "Add New Account" };
 
@@ -43,6 +44,11 @@ export default async function NewAccountPage({ searchParams }: PageProps<"/accou
             </Notice>
           </div>
         )}
+        {canCreateAgreement && preset?.readiness && preset.readiness !== "READY" && (
+          <div className="mb-4" data-readiness-warning>
+            <Notice>{`Unit ${preset.unitNumber} is marked “${READINESS[preset.readiness]}” after its last move-out. You can still register the account; check the unit is ready before the new occupant moves in.`}</Notice>
+          </div>
+        )}
         {canCreateAgreement && typeof requested === "string" && !preset && (
           <div className="mb-4">
             <Notice tone="amber">The unit in the link was not found among the building&rsquo;s units in use (it may be retired). Choose a unit below.</Notice>
@@ -51,7 +57,7 @@ export default async function NewAccountPage({ searchParams }: PageProps<"/accou
         {canCreateAgreement ? (
           <AccountCreateForm
             action={createPartyAction}
-            units={units.map((u) => ({ value: u.id, label: `${u.unitNumber}${u.unitType ? ` — ${u.unitType}` : ""} (${OCCUPANCY_LABELS[u.occupancy].toLowerCase()})` }))}
+            units={units.map((u) => ({ value: u.id, label: `${u.unitNumber}${u.unitType ? ` — ${u.unitType}` : ""} (${OCCUPANCY_LABELS[u.occupancy].toLowerCase()}${u.readiness && u.readiness !== "READY" ? ` · ${READINESS[u.readiness].toLowerCase()}` : ""})` }))}
             initialUnitId={preset?.id}
             canEditSensitive={can(actor.role, "accounts.view_sensitive")}
             maxBytes={MAX_DOCUMENT_BYTES}

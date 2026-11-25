@@ -5,9 +5,10 @@ import type { ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 import { ActionForm, SubmitButton, inputClass, useFieldError } from "@/components/forms";
 import type { ActionState } from "@/server/action";
-import { UNIT_TYPES, matchUnitType } from "@/lib/unit-types";
+import { matchUnitTypeIn } from "@/lib/unit-types";
+import { UnitTypePicker } from "@/components/unit-type-picker";
 
-type Unit = { unitNumber: string; floor: string | null; unitType: string | null; notes: string | null; isActive: boolean };
+type Unit = { unitNumber: string; floor: string | null; unitType: string | null; notes: string | null };
 
 /**
  * What the unit's agreements say today. Occupancy belongs to agreements (DECISIONS C9, F27), so
@@ -50,8 +51,13 @@ export function UnitForm({
   unit,
   facts,
   cancelHref,
+  unitTypes,
+  canAddType,
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
+  /** The types offered: the built-in list and those added by staff. */
+  unitTypes: string[];
+  canAddType: boolean;
   unit?: Unit;
   facts?: UnitFacts;
   cancelHref: string;
@@ -73,12 +79,17 @@ export function UnitForm({
                 <input id="floor" name="floor" maxLength={30} defaultValue={value("floor")} placeholder="floor ..." className={field} />
               </Row>
               <Row label="Unit type (optional)" htmlFor="unitType" name="unitType">
-                <select id="unitType" name="unitType" defaultValue={submitted ? value("unitType") : (matchUnitType(savedType) ?? savedType ?? "")} className={field}>
-                  <option value="">Select unit type</option>
-                  {UNIT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                  {/* A type saved before this list existed: one that matches a listed type selects it (saving stores the listed spelling); any other stays selectable, so saving the unit keeps it. */}
-                  {savedType && !matchUnitType(savedType) && <option value={savedType}>{savedType}</option>}
-                </select>
+                {/* A type saved before this list existed: one that matches a listed type selects it (saving stores the listed spelling); any other stays selectable, so saving the unit keeps it. */}
+                <UnitTypePicker
+                  key={submitted ? JSON.stringify(submitted) : "saved"}
+                  id="unitType"
+                  name="unitType"
+                  options={unitTypes}
+                  defaultValue={submitted ? value("unitType") : (matchUnitTypeIn(savedType, unitTypes) ?? savedType ?? "")}
+                  legacy={savedType && !matchUnitTypeIn(savedType, unitTypes) ? savedType : null}
+                  canAdd={canAddType}
+                  flush
+                />
               </Row>
 
               <Row label="Occupancy" hint={facts ? "Follows the unit's agreements; it changes when an agreement starts or ends." : "A new unit is vacant until an agreement is recorded."}>
@@ -97,14 +108,6 @@ export function UnitForm({
                 <textarea id="notes" name="notes" rows={4} maxLength={2000} defaultValue={value("notes")} placeholder="notes ..." className={field} />
               </Row>
 
-              {unit && (
-                <Row label="In use">
-                  <label className="inline-flex items-center gap-2 py-1.5 text-sm text-ink">
-                    <input type="checkbox" name="isActive" defaultChecked={submitted ? submitted.isActive === "on" : unit.isActive} className="size-4 rounded border-slate-300" />
-                    Unit is in use (untick to retire it; history is kept)
-                  </label>
-                </Row>
-              )}
             </div>
             <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
               <Link href={cancelHref} className="inline-flex items-center justify-center rounded-lg border border-primary-600 bg-white px-6 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50">

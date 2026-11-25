@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { FinanceTabs } from "../finance/finance-tabs";
-import { Plus, Wallet } from "lucide-react";
+import { BillingActions, FinanceTabs } from "../finance/finance-tabs";
+import { Wallet } from "lucide-react";
 import { AccountBanner } from "../finance/account-banner";
 import { RowActions } from "@/components/row-actions";
 import { paymentActions } from "../finance/record-actions";
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
 import { listPayments } from "@/server/services/finance";
-import { ButtonLink, Card, FilterBar, FilterInput, FilterPills, FilterSubmit, Money, Notice, PageHeader, Pagination, Table, Td } from "@/components/ui";
+import { Card, FilterBar, FilterInput, FilterPills, FilterSubmit, Money, Notice, PageHeader, Pagination, Table, Td } from "@/components/ui";
 import { StatusBadge } from "@/components/status";
 import { formatDate, fromDbDate, isISODate } from "@/lib/dates";
 import { formatMoney, sumCents } from "@/lib/money";
@@ -52,12 +52,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         title="Payments"
         icon={Wallet}
         description="Every payment, one per row, in every status. A payment reduces an invoice's balance by the amount allocated to it; money not yet allocated is shown as unallocated."
-        actions={
-          <>
-            {can(actor.role, "invoices.create_manual") && <ButtonLink variant="secondary" href={partyId ? `/invoices/new?partyId=${partyId}` : "/invoices/new"} icon={Plus}>Create Invoice</ButtonLink>}
-            {can(actor.role, "payments.record") && <ButtonLink href={partyId ? `/payments/new?partyId=${partyId}` : "/payments/new"} icon={Plus}>Record Payment</ButtonLink>}
-          </>
-        }
+        actions={<BillingActions actor={actor} partyId={partyId} />}
       />
       <FinanceTabs actor={actor} current="payments" partyId={partyId} />
       {partyId && <AccountBanner actor={actor} partyId={partyId} clearHref="/payments" />}

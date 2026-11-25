@@ -1,40 +1,36 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import { requireActor } from "@/server/auth/session";
-import { can, type Permission } from "@/server/auth/permissions";
-import { EXPENSE_STATUS_FILTERS, REPORT_DEFS, reportFilterOptions, runReport, type FilterKey, type ReportKey } from "@/server/reports/catalog";
+import { can } from "@/server/auth/permissions";
+import { findBuilding } from "@/server/services/common";
+import { dashboard } from "@/server/services/reports";
+import { EXPENSE_STATUS_FILTERS, REPORT_CATEGORIES, REPORT_DEFS, REPORT_LINKS, reportFilterOptions, runReport, type FilterKey, type ReportCategory, type ReportKey } from "@/server/reports/catalog";
 import { AGEING_BUCKETS } from "@/server/ledger";
-import { CollapsibleCard, Notice, PageHeader } from "@/components/ui";
+import { Notice, PageHeader } from "@/components/ui";
 import { formatCell, formatSummary, type ReportSection } from "@/lib/report-doc";
-import { monthStart, todayISO } from "@/lib/dates";
+import { formatDate, monthStart, todayISO } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 import { EXPENSE_CATEGORY_LABELS } from "../expenses/labels";
 import { ReportFilters, type FilterField } from "./report-filters";
+import { ReportPicker } from "./report-picker";
 
 export const metadata = { title: "Reports" };
-
-/** The other reports and record lists, kept as they were (each page checks its own permission). */
-const MORE: { href: string; title: string; permission: Permission[] }[] = [
-  { href: "/reports/occupancy", title: "Occupancy and vacant units", permission: ["reports.operational"] },
-  { href: "/reports/rent-roll", title: "Rent roll and owner charges", permission: ["reports.financial"] },
-  { href: "/reports/collections", title: "Collections", permission: ["reports.financial"] },
-  { href: "/reports/reconciliation", title: "Balances owed check", permission: ["reports.financial"] },
-  { href: "/finance/ledger", title: "Amounts owed ledger", permission: ["invoices.view"] },
-  { href: "/staff/salary-payments", title: "Salary payments", permission: ["salary.view"] },
-  { href: "/documents", title: "Documents", permission: ["accounts.view", "agreements.view", "units.view", "payments.view", "expenses.view", "workorders.view", "staff.manage"] },
-];
 
 const ROWS_SHOWN = 200;
 
 /**
- * Reports (F55): choose a report on the left, set its filters, Submit. The results, the PDF and the
- * Excel file come from the same calculation (runReport), so they always agree.
+ * Reports (F55; workspace 2026-11-23): an overview from the dashboard figures, the reports by category,
+ * and one workspace — filters, Generate Report, the results, and the PDF and Excel exports, which come
+ * from the same calculation (runReport) as the screen, so they always agree.
  */
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const actor = await requireActor();
   const sp = await searchParams;
   const visible = REPORT_DEFS.filter((d) => can(actor.role, d.permission));
-  const more = MORE.filter((m) => m.permission.some((p) => can(actor.role, p)));
-  if (!visible.length && !can(actor.role, "reports.operational")) redirect("/no-access");
+  const links = REPORT_LINKS.filter((l) => l.permission.some((p) => can(actor.role, p)));
+  // A role with no report gets no Reports page (as before the 2026-11-23 redesign; the sidebar agrees).
+  if (!visible.length) redirect("/no-access");
   const def = visible.find((d) => d.key === sp.report) ?? visible[0];
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const today = todayISO();
@@ -46,7 +42,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const applied = def ? Object.fromEntries(def.filters.map((f) => [f, str(f) || defaults[f] || ""])) : {};
   const FIELD: Record<FilterKey, FilterField> = {
     partyId: { name: "partyId", label: "Tenant / account", type: "select", options: options.parties, placeholder: def?.key === "tenant" ? "Choose an account" : "All accounts", required: def?.key === "tenant" },
-    unitId: { name: "unitId", label: "Property (unit)", type: "select", options: def?.key === "expenses" ? [{ value: "BUILDING", label: "Building-wide (no unit)" }, ...options.units] : options.units, placeholder: def?.key === "property" ? "Choose a unit" : "All units", required: def?.key === "property" },
+    unitId: { name: "unitId", label: "Unit", type: "select", options: def?.key === "expenses" ? [{ value: "BUILDING", label: "Building-wide (no unit)" }, ...options.units] : options.units, placeholder: def?.key === "property" ? "Choose a unit" : "All units", required: def?.key === "property" },
     from: { name: "from", label: "Start date", type: "date", required: true },
     to: { name: "to", label: "End date", type: "date", required: true },
     asOf: { name: "asOf", label: "As at date", type: "date", required: true },
@@ -60,67 +56,127 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   if (def?.key === "expenses" && applied.status === "COSTS") applied.status = "";
   const fields = def ? def.filters.map((f) => FIELD[f]) : [];
   const ran = sp.run === "1" || def?.filters.every((f) => !FIELD[f].required || (f !== "partyId" && f !== "unitId"));
-  const result = def && ran ? await runReport(actor, def.key as ReportKey, applied) : null;
+  const [result, building, overview] = await Promise.all([
+    def && ran ? runReport(actor, def.key as ReportKey, applied) : Promise.resolve(null),
+    findBuilding(),
+    can(actor.role, "dashboard.view") ? dashboard(actor, "month") : Promise.resolve(null),
+  ]);
   const query = new URLSearchParams({ report: def?.key ?? "", ...Object.fromEntries(Object.entries(applied).filter(([, v]) => v)) }).toString();
+  const money = can(actor.role, "reports.financial") ? overview?.money : null;
+  const showOccupancy = !!overview && can(actor.role, "units.view");
+  const metricCount = (money ? 3 : 0) + (showOccupancy ? 1 : 0);
+  const COLS: Record<number, string> = { 1: "lg:grid-cols-1 lg:max-w-xs", 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
+
+  // The navigation: each category's reports and record pages the role may open.
+  const groups = (Object.keys(REPORT_CATEGORIES) as ReportCategory[])
+    .map((c) => ({
+      key: c,
+      label: REPORT_CATEGORIES[c],
+      reports: visible.filter((d) => d.category === c),
+      links: links.filter((l) => l.category === c),
+    }))
+    .filter((g) => g.reports.length + g.links.length > 0);
 
   return (
     <>
-      <PageHeader title="Reports" description="Every report is calculated from the source records when you submit it. Amounts owed are not cash; costs approved are not payments." />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <nav aria-label="Reports" className="h-fit rounded-[var(--radius-card)] border border-line bg-white p-2 shadow-[var(--shadow-card)]">
-          <ul className="space-y-0.5" data-report-list>
-            {visible.map((d) => (
-              <li key={d.key}>
-                <Link href={`/reports?report=${d.key}`} aria-current={d.key === def?.key ? "page" : undefined} className={`block rounded-md px-3 py-2 text-sm ${d.key === def?.key ? "bg-primary-600 font-medium text-white" : "text-ink hover:bg-surface"}`}>
-                  {d.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {more.length > 0 && (
+      <PageHeader title="Reports" description="Financial, property and management reports, calculated from the source records each time they are generated." />
+
+      {overview && metricCount > 0 && (
+        <section aria-label="Overview" className={`mb-6 grid grid-cols-2 divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)] lg:divide-x ${COLS[metricCount]}`} data-reports-overview>
+          {money && (
             <>
-              <p className="mt-3 border-t border-line px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">More reports</p>
-              <ul className="space-y-0.5">
-                {more.map((m) => (
-                  <li key={m.href}><Link href={m.href} className="block rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-surface hover:text-ink">{m.title}</Link></li>
-                ))}
-              </ul>
+              <Metric label="Billed this month" value={formatMoney(money.billed)} note={`Rent ${formatMoney(money.rentBilled)} · by billing month`} />
+              <Metric label="Received this month" value={formatMoney(money.collected)} note="Verified payments, less reversals" />
+              <Metric label="Outstanding now" value={formatMoney(money.outstanding)} note="Unpaid on issued invoices" />
             </>
           )}
+          {showOccupancy && (
+            <Metric label="Occupancy today" value={overview.totalUnits ? `${Math.round((overview.occupied / overview.totalUnits) * 100)}%` : "—"} note={`${overview.occupied} of ${overview.totalUnits} units in use occupied`} />
+          )}
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+        <nav aria-label="Reports" className="hidden h-fit lg:block" data-report-list>
+          {groups.map((g) => (
+            <div key={g.key} className="mb-5">
+              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">{g.label}</p>
+              <ul className="space-y-0.5">
+                {g.reports.map((d) => (
+                  <li key={d.key}>
+                    <Link
+                      href={`/reports?report=${d.key}`}
+                      aria-current={d.key === def?.key ? "page" : undefined}
+                      className={`block rounded-md px-3 py-1.5 text-sm ${d.key === def?.key ? "bg-primary-50 font-medium text-primary-700" : "text-slate-700 hover:bg-white hover:text-ink"}`}
+                    >
+                      {d.label}
+                    </Link>
+                  </li>
+                ))}
+                {g.links.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className="flex items-center justify-between gap-2 rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-white hover:text-ink" title={l.description}>
+                      {l.label}
+                      <ArrowUpRight className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-4">
+          <ReportPicker
+            current={def ? `/reports?report=${def.key}` : ""}
+            groups={groups.map((g) => ({ label: g.label, items: [...g.reports.map((d) => ({ value: `/reports?report=${d.key}`, label: d.label })), ...g.links.map((l) => ({ value: l.href, label: `${l.label} (opens its page)` }))] }))}
+          />
           {!def ? (
-            <Notice tone="blue">Your role can open the operational reports listed under More reports.</Notice>
+            <Notice tone="blue">Your role can open the record pages listed with the reports.</Notice>
           ) : (
-            <>
-              <CollapsibleCard title="Filters">
-                <p className="mb-4 text-sm text-muted">{def.description}</p>
+            <section className="rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]" aria-labelledby="report-title" data-report-workspace={def.key}>
+              <div className="border-b border-line px-5 py-4">
+                <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{REPORT_CATEGORIES[def.category]}</p>
+                <h2 id="report-title" className="mt-0.5 text-lg font-semibold text-ink">{def.label}</h2>
+                <p className="mt-0.5 text-sm text-muted">{def.description}</p>
+              </div>
+              <div className="border-b border-line bg-surface/40 px-5 py-4">
                 <ReportFilters key={query} report={def.key} fields={fields} applied={applied} downloadQuery={query} canDownload={!!result && "doc" in result} />
-              </CollapsibleCard>
-              <CollapsibleCard title={result && "doc" in result ? result.doc.title : def.label}>
+              </div>
+              <div className="px-5 py-5">
                 {!result ? (
-                  <p className="text-sm text-muted">Set the filters and press Submit.</p>
+                  <p className="text-sm text-muted">Choose the filters and Generate Report.</p>
                 ) : "error" in result ? (
                   <Notice tone="red">{result.error}</Notice>
                 ) : "needs" in result ? (
                   <Notice tone="blue">{result.needs}</Notice>
                 ) : (
                   <div className="space-y-6" data-report-results={def.key}>
-                    <div>
-                      <p className="text-sm font-medium text-ink" data-report-period>{result.doc.period}</p>
-                      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                        {result.doc.filters.map(([k, v]) => <li key={k}><span className="font-medium text-slate-600">{k}:</span> {v}</li>)}
-                        <li>Generated {result.doc.generatedAt}</li>
+                    <header className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p className="text-base font-semibold text-ink">{result.doc.title}</p>
+                        <p className="text-sm text-slate-700" data-report-period>{result.doc.period}</p>
+                      </div>
+                      <dl className="text-xs text-muted sm:text-right">
+                        <div><dt className="inline">Property: </dt><dd className="inline">{building?.name ?? "—"}</dd></div>
+                        <div><dt className="inline">Generated: </dt><dd className="inline">{result.doc.generatedAt}</dd></div>
+                      </dl>
+                    </header>
+                    {/* The applied filters, leaving out any that only repeat the period shown above. */}
+                    {result.doc.filters.some(([, v]) => !result.doc.period.includes(v)) && (
+                      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" data-report-filters-applied>
+                        {result.doc.filters.filter(([, v]) => !result.doc.period.includes(v)).map(([k, v]) => (
+                          <li key={k}><span className="font-medium text-slate-600">{k}:</span> {v}</li>
+                        ))}
                       </ul>
-                    </div>
+                    )}
                     {result.doc.summary.length > 0 && (
-                      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" data-report-summary>
+                      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-4 sm:grid-cols-3 xl:grid-cols-5" data-report-summary>
                         {result.doc.summary.map((s) => (
-                          <div key={s.label} className="rounded-lg border border-line bg-surface/50 px-3 py-2.5">
+                          <div key={s.label} className="min-w-0">
                             <dt className="text-xs text-muted">{s.label}</dt>
-                            <dd className="mt-0.5 font-semibold text-navy-900 tabular-nums">{formatSummary(s.value, s.type)}</dd>
-                            {s.note && <dd className="text-[11px] text-muted">{s.note}</dd>}
+                            <dd className="mt-0.5 text-base font-semibold text-navy-900 tabular-nums">{formatSummary(s.value, s.type)}</dd>
+                            {s.note && <dd className="text-[11px] leading-snug text-muted">{s.note}</dd>}
                           </div>
                         ))}
                       </dl>
@@ -129,12 +185,23 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                     {result.doc.notes.map((n) => <p key={n} className="text-xs text-muted">{n}</p>)}
                   </div>
                 )}
-              </CollapsibleCard>
-            </>
+              </div>
+            </section>
           )}
+          {overview && metricCount > 0 && <p className="text-xs text-muted">{`Overview: ${formatDate(monthStart(today))} – ${formatDate(today)} (month to date) and today, from the same figures as the dashboard.`}</p>}
         </div>
       </div>
     </>
+  );
+}
+
+function Metric({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="border-b border-line px-4 py-3 last:border-b-0 lg:border-b-0" data-metric={label}>
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-0.5 text-lg font-semibold text-navy-900 tabular-nums">{value}</p>
+      <p className="text-[11px] text-muted">{note}</p>
+    </div>
   );
 }
 
@@ -150,11 +217,15 @@ function SectionTable({ s, showAll, allHref }: { s: ReportSection; showAll: bool
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-sm">
             <thead className="bg-surface text-left text-xs text-muted">
-              <tr>{s.columns.map((c) => <th key={c.key} scope="col" className={`px-3 py-2 font-medium whitespace-nowrap ${num(c.type) ? "text-right" : ""}`}>{c.label}</th>)}</tr>
+              <tr>
+                {s.columns.map((c) => (
+                  <th key={c.key} scope="col" className={`px-3 py-2 font-medium whitespace-nowrap ${num(c.type) ? "text-right" : ""}`}>{c.label}</th>
+                ))}
+              </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((r, i) => (
-                <tr key={i}>
+                <tr key={i} className="hover:bg-surface/40">
                   {s.columns.map((c, j) => {
                     const text = formatCell(r[c.key] ?? null, c.type);
                     return (
@@ -168,13 +239,22 @@ function SectionTable({ s, showAll, allHref }: { s: ReportSection; showAll: bool
             </tbody>
             {s.totals && (
               <tfoot className="border-t-2 border-line bg-surface/60 font-semibold">
-                <tr>{s.columns.map((c) => <td key={c.key} className={`px-3 py-2 ${num(c.type) ? "text-right whitespace-nowrap tabular-nums" : ""}`}>{s.totals![c.key] == null ? "" : formatCell(s.totals![c.key] ?? null, c.type)}</td>)}</tr>
+                <tr>
+                  {s.columns.map((c) => (
+                    <td key={c.key} className={`px-3 py-2 ${num(c.type) ? "text-right whitespace-nowrap tabular-nums" : ""}`}>{s.totals![c.key] == null ? "" : formatCell(s.totals![c.key] ?? null, c.type)}</td>
+                  ))}
+                </tr>
               </tfoot>
             )}
           </table>
         </div>
       )}
-      {s.rows.length > rows.length && <p className="mt-2 text-xs text-muted">{`Showing ${rows.length} of ${s.rows.length} rows. `}<Link href={allHref} className="text-primary-600 hover:underline">Show all</Link> — the downloads always include every row.</p>}
+      {s.rows.length > rows.length && (
+        <p className="mt-2 text-xs text-muted">
+          {`Showing ${rows.length} of ${s.rows.length} rows. `}
+          <Link href={allHref} className="text-primary-600 hover:underline">Show all</Link> — the exports always include every row.
+        </p>
+      )}
       {s.note && <p className="mt-2 text-xs text-muted">{s.note}</p>}
     </section>
   );

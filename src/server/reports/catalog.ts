@@ -5,7 +5,7 @@ import { requirePermission, type Actor } from "@/server/auth/actor";
 import { can, type Permission } from "@/server/auth/permissions";
 import { db } from "@/server/db";
 import { findBuilding } from "@/server/services/common";
-import { accountStatement } from "@/server/services/reports";
+import { accountStatement, collectionsReport, occupancyReport, reconciliationCheck, rentRoll } from "@/server/services/reports";
 import { AGEING_BUCKETS, ageingBucket } from "@/server/ledger";
 import { formatDate, formatDateTime, isISODate, monthStart, todayISO, type ISODate } from "@/lib/dates";
 import { sumCents } from "@/lib/money";
@@ -13,17 +13,42 @@ import { checkRange, dayBefore, monthsOf, sameSpanLastYear, within, yearRange, t
 import type { ReportColumn, ReportDoc, ReportRow, ReportSection } from "@/lib/report-doc";
 import { balancesAsOf, invoiceAsOf, loadReportData, occupancyOn, paymentAsOf, receivedIn, type ReportData } from "./data";
 
-export type ReportKey = "tenant" | "property" | "arrears" | "expenses" | "month" | "year" | "grouping";
+export type ReportKey = "tenant" | "property" | "arrears" | "expenses" | "month" | "year" | "grouping" | "collections" | "rentroll" | "reconciliation" | "occupancy" | "vacant";
 export type FilterKey = "partyId" | "unitId" | "from" | "to" | "asOf" | "year" | "years" | "category" | "status" | "bucket";
 
-export const REPORT_DEFS: { key: ReportKey; label: string; description: string; permission: Permission; filters: FilterKey[] }[] = [
-  { key: "tenant", label: "Tenant Statement", description: "An account's invoices, payments, credits and reversals with the running balance.", permission: "reports.financial", filters: ["partyId", "from", "to"] },
-  { key: "property", label: "Property Statement", description: "A unit's billing, payments allocated to it, credits, expenses and balance.", permission: "reports.financial", filters: ["unitId", "from", "to"] },
-  { key: "arrears", label: "Arrears Report", description: "Unpaid invoices as at a date, by days overdue.", permission: "reports.financial", filters: ["asOf", "unitId", "partyId", "bucket"] },
-  { key: "expenses", label: "Expenses Report", description: "Expenses in a period by category and unit; costs approved versus paid.", permission: "reports.financial", filters: ["from", "to", "unitId", "category", "status"] },
-  { key: "month", label: "Month on Month Report", description: "Each month of a year: billed, received, credits, expenses, arrears and occupancy.", permission: "reports.financial", filters: ["year"] },
-  { key: "year", label: "Year on Year Report", description: "Calendar years compared, with the same span of the previous year for a year in progress.", permission: "reports.financial", filters: ["year", "years"] },
-  { key: "grouping", label: "Property Grouping Report", description: "The building and each unit: occupancy, agreements, billed, received, outstanding and expenses.", permission: "reports.financial", filters: ["from", "to"] },
+/** The categories of the Reports workspace (2026-11-23), in this order. */
+export const REPORT_CATEGORIES = {
+  financial: "Financial",
+  property: "Property",
+  management: "Management",
+  transactions: "Transactions and expenses",
+  documents: "Documents",
+} as const;
+export type ReportCategory = keyof typeof REPORT_CATEGORIES;
+
+export const REPORT_DEFS: { key: ReportKey; label: string; description: string; permission: Permission; filters: FilterKey[]; category: ReportCategory }[] = [
+  { key: "tenant", category: "financial", label: "Tenant Statement", description: "An account's invoices, payments, credits and reversals with the running balance.", permission: "reports.financial", filters: ["partyId", "from", "to"] },
+  { key: "property", category: "financial", label: "Property Statement", description: "A unit's billing, payments allocated to it, credits, expenses and balance.", permission: "reports.financial", filters: ["unitId", "from", "to"] },
+  { key: "collections", category: "financial", label: "Collections Report", description: "Verified money received in a period, each reversal on the day it was made; by method.", permission: "reports.financial", filters: ["from", "to"] },
+  { key: "arrears", category: "financial", label: "Arrears Report", description: "Unpaid invoices as at a date, by days overdue.", permission: "reports.financial", filters: ["asOf", "unitId", "partyId", "bucket"] },
+  { key: "reconciliation", category: "financial", label: "Balances Owed Check", description: "Each account's statement balance against its invoice balances less unallocated payments; they must agree.", permission: "reports.financial", filters: [] },
+  { key: "rentroll", category: "financial", label: "Rent Roll and Owner Charges", description: "Agreements in force on a date with their rent, management fee and approved charges per month.", permission: "reports.financial", filters: ["asOf"] },
+  { key: "occupancy", category: "property", label: "Occupancy Report", description: "Every unit's occupancy on a date, from the agreements in force (date-aware).", permission: "reports.operational", filters: ["asOf"] },
+  { key: "vacant", category: "property", label: "Vacant Units Report", description: "Units in use with no agreement in force on a date, their readiness and any agreement already scheduled.", permission: "reports.operational", filters: ["asOf"] },
+  { key: "grouping", category: "property", label: "Property Grouping Report", description: "The building and each unit: occupancy, agreements, billed, received, outstanding and expenses.", permission: "reports.financial", filters: ["from", "to"] },
+  { key: "month", category: "management", label: "Month on Month Report", description: "Each month of a year: billed, received, credits, expenses, arrears and occupancy.", permission: "reports.financial", filters: ["year"] },
+  { key: "year", category: "management", label: "Year on Year Report", description: "Calendar years compared, with the same span of the previous year for a year in progress.", permission: "reports.financial", filters: ["year", "years"] },
+  { key: "expenses", category: "transactions", label: "Expenses Report", description: "Expenses in a period by category and unit; costs approved versus paid.", permission: "reports.financial", filters: ["from", "to", "unitId", "category", "status"] },
+];
+
+/**
+ * Record pages listed with the reports (they are full pages with their own filters and permission
+ * checks, not report documents): opened from the workspace in their category.
+ */
+export const REPORT_LINKS: { href: string; label: string; description: string; category: ReportCategory; permission: Permission[] }[] = [
+  { href: "/finance/ledger", category: "financial", label: "Amounts Owed Ledger", description: "Every invoice, credit, payment and reversal with the running balance.", permission: ["invoices.view"] },
+  { href: "/staff/salary-payments", category: "transactions", label: "Salary Payments", description: "Salary payments with their approval and payment status.", permission: ["salary.view"] },
+  { href: "/documents", category: "documents", label: "Documents", description: "Every document you may see, with the record it belongs to.", permission: ["accounts.view", "agreements.view", "units.view", "payments.view", "expenses.view", "workorders.view", "staff.manage"] },
 ];
 
 export const EXPENSE_STATUS_FILTERS = { COSTS: "Approved and paid (costs)", APPROVED: "Approved, not yet paid", PAID: "Paid", SUBMITTED: "Awaiting approval", DRAFT: "Drafts", REJECTED: "Rejected", ALL: "Every status" } as const;
@@ -86,6 +111,21 @@ export async function runReport(actor: Actor, key: ReportKey, p: ReportParams, t
       const r = checkRange(p.from, p.to, fallback);
       if ("error" in r) return r;
       return { doc: await grouping(data, r.range, base) };
+    }
+    case "collections": {
+      const r = checkRange(p.from, p.to, fallback);
+      if ("error" in r) return r;
+      return { doc: await collections(actor, r.range, base) };
+    }
+    case "reconciliation":
+      return { doc: await reconciliation(actor, today, base) };
+    case "rentroll":
+    case "occupancy":
+    case "vacant": {
+      const asOf = p.asOf || today;
+      if (!isISODate(asOf)) return { error: "Enter a valid as-at date." };
+      if (key === "rentroll") return { doc: await rentRollDoc(actor, asOf, base) };
+      return { doc: await occupancyDoc(actor, data, asOf, key === "vacant", base) };
     }
   }
 }
@@ -178,7 +218,7 @@ function propertyStatement(data: ReportData, unitId: string, r: Range, base: Bas
     filters: [["Unit", unit ? `${unit.unitNumber}${unit.unitType ? ` · ${unit.unitType}` : ""}${unit.isActive ? "" : " (retired)"}` : "—"], ["Occupancy at the end", occ.length ? occ.map((a) => `${a.type.toLowerCase()} — ${a.party.displayName}`).join("; ") : "Vacant"]],
     summary: [
       { label: `Outstanding at the start (end of ${formatDate(dayBefore(r.from))})`, value: opening, type: "money" },
-      { label: "Billed (invoices issued)", value: billed, type: "money" },
+      { label: "Billed (by invoice date)", value: billed, type: "money", note: "Invoices issued in the period" },
       { label: "Payments applied to its invoices", value: paidIn, type: "money", note: "Allocations made, less allocations reversed" },
       { label: "Credits", value: credited, type: "money" },
       { label: `Outstanding at the end (${formatDate(r.to)})`, value: closing.outstanding, type: "money" },
@@ -343,7 +383,7 @@ function monthOnMonth(data: ReportData, year: number, today: ISODate, base: Base
     period: `${year}${months.length < 12 ? ` (January to ${formatDate(today)})` : ""}`,
     filters: [["Year", String(year)]],
     summary: [
-      { label: "Billed", value: sum("billed"), type: "money" },
+      { label: "Billed", value: sum("billed"), type: "money", note: "By billing month (manual invoices: invoice date)" },
       { label: "Received, net", value: sum("received"), type: "money" },
       { label: "Credits", value: sum("credits"), type: "money" },
       { label: "Expenses", value: sum("costs"), type: "money" },
@@ -437,7 +477,7 @@ async function grouping(data: ReportData, r: Range, base: Base): Promise<ReportD
       { label: "Occupied", value: occ.occupied, type: "number" },
       { label: "Vacant", value: occ.available - occ.occupied, type: "number" },
       { label: "Occupancy", value: occ.rate, type: "percent" },
-      { label: "Billed", value: t("billed"), type: "money" },
+      { label: "Billed (by invoice date)", value: t("billed"), type: "money", note: "The Month on Month report counts by billing month" },
       { label: "Received (applied)", value: t("received"), type: "money" },
       { label: "Outstanding at end", value: t("outstanding"), type: "money" },
       { label: "Expenses (units + building)", value: t("costs") + buildingCosts, type: "money" },
@@ -445,14 +485,14 @@ async function grouping(data: ReportData, r: Range, base: Base): Promise<ReportD
     sections: [
       {
         title: "Property",
-        columns: [col("property", "Property"), col("units", "Units", "number"), col("occupied", "Occupied", "number"), col("vacant", "Vacant", "number"), col("agreements", "Agreements in force", "number"), col("billed", "Billed (KES)", "money"), col("received", "Received (KES)", "money"), col("outstanding", "Outstanding (KES)", "money"), col("pastDue", "Arrears (KES)", "money"), col("costs", "Expenses (KES)", "money")],
+        columns: [col("property", "Property"), col("units", "Units", "number"), col("occupied", "Occupied", "number"), col("vacant", "Vacant", "number"), col("agreements", "Agreements in force", "number"), col("billed", "Billed by invoice date (KES)", "money"), col("received", "Received, applied (KES)", "money"), col("outstanding", "Outstanding (KES)", "money"), col("pastDue", "Arrears (KES)", "money"), col("costs", "Expenses (KES)", "money")],
         rows: [{ property: name, units: occ.available, occupied: occ.occupied, vacant: occ.available - occ.occupied, agreements: occ.live.length, billed: t("billed"), received: t("received"), outstanding: t("outstanding"), pastDue: t("pastDue"), costs: t("costs") + buildingCosts }],
         empty: "No property set up.",
         note: "BAKAAL manages one property; building-wide expenses (not linked to a unit) are included in its total.",
       },
       {
         title: "Units",
-        columns: [col("unit", "Unit"), col("status", "Status"), col("agreements", "Agreements", "number"), col("account", "Account(s)"), col("billed", "Billed (KES)", "money"), col("received", "Received (KES)", "money"), col("outstanding", "Outstanding (KES)", "money"), col("pastDue", "Arrears (KES)", "money"), col("costs", "Expenses (KES)", "money")],
+        columns: [col("unit", "Unit"), col("status", "Status"), col("agreements", "Agreements", "number"), col("account", "Account(s)"), col("billed", "Billed by invoice date (KES)", "money"), col("received", "Received, applied (KES)", "money"), col("outstanding", "Outstanding (KES)", "money"), col("pastDue", "Arrears (KES)", "money"), col("costs", "Expenses (KES)", "money")],
         rows: unitRows,
         totals: { unit: "Total (units)", status: "", agreements: null, account: "", billed: t("billed"), received: t("received"), outstanding: t("outstanding"), pastDue: t("pastDue"), costs: t("costs") },
         empty: "No units registered.",
@@ -471,3 +511,143 @@ export async function reportFilterOptions(actor: Actor) {
   return { parties: parties.map((p) => ({ value: p.id, label: p.displayName + (p.archivedAt ? " (archived)" : "") })), units: units.map((u) => ({ value: u.id, label: u.unitNumber })) };
 }
 
+
+
+// ---------------------------------------------------------------- reports over the existing services (2026-11-23)
+// Each is laid out from the service the older page used, unchanged, so the figures are the same wherever
+// they appear; they gain the workspace, the PDF and the Excel file.
+
+async function collections(actor: Actor, r: Range, base: Base): Promise<ReportDoc> {
+  const c = await collectionsReport(actor, r.from, r.to);
+  const METHOD: Record<string, string> = { MPESA: "M-Pesa", BANK: "Bank", CASH: "Cash" };
+  return {
+    ...base,
+    period: range(r),
+    filters: [["Period", range(r)]],
+    summary: [
+      { label: "Received", value: c.received, type: "money", note: `${c.rows.filter((x) => x.kind === "RECEIPT").length} verified receipt(s), by date received` },
+      { label: "Reversed", value: c.reversed, type: "money", note: "On the day each was reversed" },
+      { label: "Net collected", value: c.total, type: "money", note: "Received less reversed" },
+      ...c.byMethod.map((m) => ({ label: METHOD[m.method] ?? m.method, value: m.total, type: "money" as const })),
+    ],
+    sections: [
+      {
+        title: "Receipts and reversals",
+        columns: [col("date", "Date", "date"), col("receipt", "Receipt"), col("party", "Tenant / account"), col("method", "Method"), col("reference", "Reference"), col("kind", "Entry"), col("amount", "Amount (KES)", "money"), col("allocated", "Allocated now (KES)", "money"), col("unallocated", "Unallocated now (KES)", "money")],
+        rows: c.rows.map((x) => ({ date: x.date, receipt: x.receiptNumber || "—", party: x.party, method: METHOD[x.method] ?? x.method, reference: x.reference, kind: x.kind === "REVERSAL" ? "Reversal" : x.reversedLater ? "Receipt (reversed later)" : "Receipt", amount: x.amount, allocated: x.allocated, unallocated: x.unallocated, _href: x.href })),
+        totals: { date: null, receipt: "Net collected", party: "", method: "", reference: "", kind: "", amount: c.total, allocated: null, unallocated: null },
+        empty: "No money was received or reversed in this period.",
+        note: "Verified payments only; pending and rejected payments are not money received. A receipt reversed later still counts on the day it was received, and its reversal counts on the day it was made.",
+      },
+    ],
+    notes: ["Collections are cash received; invoices (amounts billed) are not collections."],
+  };
+}
+
+async function reconciliation(actor: Actor, today: ISODate, base: Base): Promise<ReportDoc> {
+  const rows = await reconciliationCheck(actor);
+  const off = rows.filter((x) => !x.matches);
+  return {
+    ...base,
+    period: `As at ${formatDate(today)}`,
+    filters: [["As at", formatDate(today)]],
+    summary: [
+      { label: "Accounts checked", value: rows.length, type: "number" },
+      { label: "Not agreeing", value: off.length, type: "number", note: off.length ? "Investigate before relying on these balances" : "Every account agrees" },
+    ],
+    sections: [
+      {
+        title: "Accounts",
+        columns: [col("party", "Tenant / account"), col("statement", "Statement balance (KES)", "money"), col("invoices", "Invoice balances (KES)", "money"), col("unallocated", "Unallocated payments (KES)", "money"), col("result", "Result")],
+        rows: rows.map((x) => ({ party: x.party, statement: x.statementBalance, invoices: x.invoiceBalances, unallocated: x.unallocated, result: x.matches ? "Agrees" : "Does not agree", _href: `/accounts/${x.partyId}` })),
+        empty: "No account has any invoice or payment yet.",
+        note: "Statement balance must equal invoice balances less unallocated verified payments.",
+      },
+    ],
+    notes: [],
+  };
+}
+
+async function rentRollDoc(actor: Actor, asOf: ISODate, base: Base): Promise<ReportDoc> {
+  const rows = await rentRoll(actor, asOf);
+  const TYPE: Record<string, string> = { RENTAL: "Rental", OWNERSHIP: "Ownership", MANAGEMENT: "Management" };
+  const t = (k: "rent" | "managementFee" | "otherCharges" | "monthlyTotal") => sumCents(rows.map((x) => x[k]));
+  return {
+    ...base,
+    period: `As at ${formatDate(asOf)}`,
+    filters: [["As at", formatDate(asOf)]],
+    summary: [
+      { label: "Agreements in force", value: rows.length, type: "number" },
+      { label: "Rent per month", value: t("rent"), type: "money" },
+      { label: "Management fees per month", value: t("managementFee"), type: "money" },
+      { label: "Approved charges per month", value: t("otherCharges"), type: "money" },
+      { label: "Total per month", value: t("monthlyTotal"), type: "money" },
+    ],
+    sections: [
+      {
+        title: "Agreements in force",
+        columns: [col("unit", "Unit"), col("party", "Account"), col("type", "Agreement"), col("start", "From", "date"), col("end", "To", "date"), col("due", "Due day", "number"), col("rent", "Rent (KES)", "money"), col("fee", "Management fee (KES)", "money"), col("other", "Charges (KES)", "money"), col("total", "Per month (KES)", "money")],
+        rows: rows.map((x) => ({ unit: x.unitNumber, party: x.party, type: TYPE[x.type] ?? x.type, start: x.startDate, end: x.endDate, due: x.dueDay, rent: x.rent, fee: x.managementFee, other: x.otherCharges, total: x.monthlyTotal })),
+        totals: { unit: "Total", party: "", type: "", start: null, end: null, due: null, rent: t("rent"), fee: t("managementFee"), other: t("otherCharges"), total: t("monthlyTotal") },
+        empty: `No agreement is in force on ${formatDate(asOf)}.`,
+        note: "The agreed terms of each agreement (not amounts billed or received). Owners are charged approved charges and management fees, never rent.",
+      },
+    ],
+    notes: ["A deposit is an agreed term and is not included here: it is not billed or recorded as received."],
+  };
+}
+
+async function occupancyDoc(actor: Actor, data: ReportData, on: ISODate, vacantOnly: boolean, base: Base): Promise<ReportDoc> {
+  const all = await occupancyReport(actor, on); // the occupancy rules of the unit register (date-aware)
+  const inUse = all.filter((u) => u.isActive);
+  const vacant = inUse.filter((u) => u.occupancy === "VACANT");
+  const READY: Record<string, string> = { READY: "Ready", INSPECTION_PENDING: "Inspection pending", MAINTENANCE_REQUIRED: "Maintenance required", CLEANING_REQUIRED: "Cleaning required" };
+  const summary: ReportDoc["summary"] = [
+    { label: "Units in use", value: inUse.length, type: "number", note: `${all.length - inUse.length} retired, not counted` },
+    { label: "Occupied", value: inUse.length - vacant.length, type: "number" },
+    { label: "Vacant", value: vacant.length, type: "number" },
+    { label: "Occupancy", value: inUse.length ? (inUse.length - vacant.length) / inUse.length : null, type: "percent" },
+  ];
+  if (vacantOnly) {
+    const next = (unitId: string) => data.agreements.filter((a) => a.unitId === unitId && a.start > on).sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
+    const last = (unitId: string) => data.agreements.filter((a) => a.unitId === unitId && a.end != null && a.end < on).sort((a, b) => b.end!.localeCompare(a.end!))[0] ?? null;
+    const unitOf = (id: string) => data.units.find((u) => u.id === id);
+    return {
+      ...base,
+      period: `As at ${formatDate(on)}`,
+      filters: [["As at", formatDate(on)]],
+      summary,
+      sections: [
+        {
+          title: "Vacant units",
+          columns: [col("unit", "Unit"), col("floor", "Floor"), col("type", "Unit type"), col("readiness", "Readiness"), col("lastEnd", "Last agreement ended", "date"), col("nextStart", "Next agreement starts", "date"), col("nextAccount", "Next account")],
+          rows: vacant.map((u) => {
+            const n = next(u.id);
+            const l = last(u.id);
+            const readiness = unitOf(u.id)?.readiness;
+            return { unit: u.unitNumber, floor: u.floor || "—", type: u.unitType || "—", readiness: readiness ? READY[readiness] : "Not recorded", lastEnd: l?.end ?? null, nextStart: n?.start ?? null, nextAccount: n ? n.party.displayName : "—", _href: `/units/${u.id}` };
+          }),
+          empty: `No unit in use is vacant on ${formatDate(on)}.`,
+          note: "Vacant = no agreement in force on the date (the same rule as occupancy). A unit with an agreement starting later is vacant until it starts; retired units are not listed.",
+        },
+      ],
+      notes: [],
+    };
+  }
+  return {
+    ...base,
+    period: `As at ${formatDate(on)}`,
+    filters: [["As at", formatDate(on)]],
+    summary,
+    sections: [
+      {
+        title: "Units",
+        columns: [col("unit", "Unit"), col("floor", "Floor"), col("type", "Unit type"), col("status", "Status"), col("tenant", "Tenant"), col("owner", "Owner")],
+        rows: all.map((u) => ({ unit: u.unitNumber, floor: u.floor || "—", type: u.unitType || "—", status: u.isActive ? u.status : "Retired", tenant: u.tenant || "—", owner: u.owner || "—", _href: `/units/${u.id}` })),
+        empty: "No units registered.",
+        note: "Occupancy follows the agreements in force on the date (start and end dates included; cancelled agreements never count).",
+      },
+    ],
+    notes: [],
+  };
+}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { actor, assertTestDatabase, resetTestData } from "@/server/testing";
-import { addAgreementCharge, createAgreement, createParty, createUnit, endAgreement, type AgreementInput } from "@/server/services/property";
+import { actor, assertTestDatabase, resetTestData, endRentalByMoveOut } from "@/server/testing";
+import { addAgreementCharge, createAgreement, createParty, createUnit, type AgreementInput } from "@/server/services/property";
 import { approvePolicy, issueBilling, previewBilling, proposePolicy } from "@/server/services/billing";
 import {
   allocatePayment,
@@ -87,7 +87,7 @@ describe("financial workflows against PostgreSQL", () => {
     const { u1 } = await setup();
     await expect(previewBilling(finance, "2099-01-01")).rejects.toThrow(/Future months/);
     const p = await createParty(admin, { displayName: "No Due Day", phone: null, email: null, idNumber: null, notes: null });
-    await endAgreement(manager, (await db.agreement.findFirstOrThrow({ where: { unitId: u1.id } })).id, "2026-08-31", "moved out");
+    await endRentalByMoveOut(manager, (await db.agreement.findFirstOrThrow({ where: { unitId: u1.id } })).id, "2026-08-31", "moved out");
     await createAgreement(manager, { ...agreementDefaults, type: "RENTAL", unitId: u1.id, partyId: p.id, startDate: "2026-09-01", rentAmount: 1000000, dueDay: null });
     const preview = await previewBilling(finance, "2026-09-01");
     expect(preview.exceptions.map((e) => e.code)).toContain("NO_DUE_DATE");
@@ -96,7 +96,7 @@ describe("financial workflows against PostgreSQL", () => {
   it("uses a building due-day policy only after it is approved", async () => {
     const { u1 } = await setup();
     const p = await createParty(admin, { displayName: "Policy Tenant", phone: null, email: null, idNumber: null, notes: null });
-    await endAgreement(manager, (await db.agreement.findFirstOrThrow({ where: { unitId: u1.id } })).id, "2026-08-31", "moved out");
+    await endRentalByMoveOut(manager, (await db.agreement.findFirstOrThrow({ where: { unitId: u1.id } })).id, "2026-08-31", "moved out");
     await createAgreement(manager, { ...agreementDefaults, type: "RENTAL", unitId: u1.id, partyId: p.id, startDate: "2026-09-01", rentAmount: 1000000, dueDay: null });
     const policy = await proposePolicy(admin, { key: "DEFAULT_DUE_DAY", value: "7", effectiveFrom: "2026-01-01", note: null });
     expect((await previewBilling(finance, "2026-09-01")).invoices).toHaveLength(0);
@@ -234,7 +234,7 @@ describe("financial workflows against PostgreSQL", () => {
   it("stops recurring billing after an agreement ends but keeps the debt", async () => {
     const { tenant, rental } = await setup();
     await issueBilling(finance, "2026-09-01");
-    await endAgreement(manager, rental.id, "2026-09-30", "Tenant moved out");
+    await endRentalByMoveOut(manager, rental.id, "2026-09-30", "Tenant moved out");
     await expect(
       addAgreementCharge(manager, rental.id, { category: "SHARED_CHARGE", description: "Water", amount: 100, effectiveFrom: "2026-10-01", effectiveTo: null }),
     ).rejects.toThrow(/ended agreement/);

@@ -60,6 +60,8 @@ export type NavGroup = {
   label: string;
   icon: keyof typeof NAV_ICONS;
   href?: string;
+  /** For a direct entry: other addresses that belong to it (e.g. Units & Accounts for /accounts). */
+  also?: string[];
   links: { href: string; label: string; /** Other addresses that belong to this page (its tabs and sub-pages). */ also?: string[] }[];
 };
 
@@ -75,7 +77,7 @@ const within = (pathname: string, href: string) => (href === "/" ? pathname === 
 function activeHref(groups: NavGroup[], pathname: string) {
   let best: { href: string; length: number } | null = null;
   for (const g of groups) {
-    for (const l of g.href ? [{ href: g.href, label: g.label }] : g.links) {
+    for (const l of g.href ? [{ href: g.href, label: g.label, also: g.also }] : g.links) {
       for (const prefix of [l.href, ...("also" in l ? (l.also ?? []) : [])]) {
         if (within(pathname, prefix) && (!best || prefix.length > best.length)) best = { href: l.href, length: prefix.length };
       }
@@ -318,10 +320,11 @@ export function AppChrome({
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
-  units: "Units",
+  units: "Units & Accounts",
   accounts: "Accounts",
   agreements: "Agreements",
-  billing: "Billing runs",
+  "move-outs": "Move-outs",
+  billing: "Billing tools",
   invoices: "Invoices",
   payments: "Payments",
   finance: "Billing & Payments",
@@ -354,10 +357,12 @@ export function Breadcrumbs() {
   const pathname = usePathname();
   const parts = pathname.split("/").filter(Boolean);
   const crumbs = [{ href: "/", label: "Dashboard" }];
-  // Agreements live under Accounts in the navigation (F50).
+  // Accounts and agreements belong to Units & Accounts; agreements live under Accounts (F50).
+  if (parts[0] === "accounts" || parts[0] === "agreements" || parts[0] === "move-outs") crumbs.push({ href: "/units", label: "Units & Accounts" });
   if (parts[0] === "agreements") crumbs.push({ href: "/accounts", label: "Accounts" });
   parts.forEach((p, i) => {
-    const label = parts[i - 1] === "reports" && p === "expenses" ? "Expense report" : (SEGMENT_LABELS[p] ?? "Details");
+    const label =
+      parts[i - 1] === "reports" && p === "expenses" ? "Expense report" : parts[0] === "units" && i === 1 && p === "new" ? "Register Unit & Account" : (SEGMENT_LABELS[p] ?? "Details");
     crumbs.push({ href: `/${parts.slice(0, i + 1).join("/")}`, label });
   });
   return (

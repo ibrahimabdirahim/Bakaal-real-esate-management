@@ -17,7 +17,7 @@ import { archivePartyAction, deletePartyAction, updatePartyAction } from "../act
 import { AGREEMENT_TYPE_LABELS } from "../../agreements/labels";
 import { METHOD_LABELS } from "../../payments/labels";
 import { InvoiceStatusBadge } from "../../invoices/badges";
-import { StatusBadge } from "@/components/status";
+import { AgreementStatusBadge, StatusBadge } from "@/components/status";
 import { RowActions } from "@/components/row-actions";
 import { invoiceActions, paymentActions } from "../../finance/record-actions";
 import { CheckCircle2, FileSignature, Trash2, Users } from "lucide-react";
@@ -201,7 +201,13 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         </Card>
         {canManage && !archived && (
           <Card id="edit" className="scroll-mt-20" title="Edit account details" description="You are editing this existing account. Saving updates it; it does not create a new account.">
-            <PartyForm action={updatePartyAction.bind(null, party.id)} party={party} canEditSensitive={canSeeSensitive} cancelHref={`/accounts/${party.id}`} />
+            {/* Only the fields the form edits: the account's agreements (with Decimal amounts) are never sent to the browser form. */}
+            <PartyForm
+              action={updatePartyAction.bind(null, party.id)}
+              party={{ displayName: party.displayName, phone: party.phone, email: party.email, idNumber: party.idNumber, notes: party.notes }}
+              canEditSensitive={canSeeSensitive}
+              cancelHref={`/accounts/${party.id}`}
+            />
           </Card>
         )}
       </div>
@@ -263,7 +269,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                 </Td>
                 <Td>{a.type === "RENTAL" && a.depositAmount != null ? <Money cents={cents(a.depositAmount)} /> : "—"}</Td>
                 <Td>{a.dueDay ?? "Policy / review"}</Td>
-                <Td><StatusBadge kind="agreement" status={a.status} /></Td>
+                <Td><AgreementStatusBadge status={a.status} endDate={a.endDate} /></Td>
                 <Td><Link href={`/agreements/${a.id}`} className="font-medium text-primary-600 hover:underline">Open</Link></Td>
               </tr>
             ))}

@@ -6,7 +6,7 @@ import { BusinessError, requirePermission, type Actor } from "@/server/auth/acto
 import { cents, getBuilding, nextNumber } from "@/server/services/common";
 import { billedKey, computeBillingPreview, LINE_CATEGORIES, type ApprovedPolicy, type BillableAgreement, type BillingPreview, type LineCategory } from "@/server/billing/compute";
 import { centsToDecimalString, type Cents } from "@/lib/money";
-import { fromDbDate, monthEnd, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
+import { addMonths, fromDbDate, monthEnd, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
 
 export async function approvedPolicies(tx: DbOrTx, buildingId: string): Promise<ApprovedPolicy[]> {
   const rows = await tx.buildingPolicy.findMany({ where: { buildingId, approvedAt: { not: null } } });
@@ -85,7 +85,17 @@ export async function previewBilling(actor: Actor, periodStart: ISODate, scope: 
   checkPeriod(periodStart);
   const { categories, partyIds } = checkScope(scope);
   const building = await getBuilding();
-  return computeBillingPreview({ periodStart, categories, ...(await loadInputs(db, building.id, periodStart, partyIds)) });
+  const preview = computeBillingPreview({ periodStart, categories, ...(await loadInputs(db, building.id, periodStart, partyIds)) });
+  // Display only: agreements that ended during the previous month are not billed for this one (no agreement is
+  // billed after its end date); listed so the preview says so. Issuing recalculates everything itself.
+  const prevStart = addMonths(periodStart, -1);
+  const ended = await db.agreement.findMany({
+    where: { buildingId: building.id, status: { not: "CANCELLED" }, endDate: { gte: toDbDate(prevStart), lt: toDbDate(periodStart) }, ...(partyIds.length ? { partyId: { in: partyIds } } : {}) },
+    include: { unit: { select: { unitNumber: true } }, party: { select: { displayName: true } } },
+    orderBy: { endDate: "desc" },
+  });
+  preview.ended = ended.map((a) => ({ agreementId: a.id, partyId: a.partyId, unitNumber: a.unit.unitNumber, partyName: a.party.displayName, endDate: fromDbDate(a.endDate!) }));
+  return preview;
 }
 
 /** The outcome of a billing run, in the words of the result report. */

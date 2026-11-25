@@ -77,7 +77,7 @@ export async function loadReportData() {
       workOrder: e.workOrder?.number ?? null,
       paymentReference: e.paymentReference,
     })),
-    units: units.map((u) => ({ id: u.id, unitNumber: u.unitNumber, isActive: u.isActive, floor: u.floor, unitType: u.unitType })),
+    units: units.map((u) => ({ id: u.id, unitNumber: u.unitNumber, isActive: u.isActive, floor: u.floor, unitType: u.unitType, readiness: u.readiness })),
     agreements: agreements.map((a) => ({
       id: a.id,
       unitId: a.unitId,

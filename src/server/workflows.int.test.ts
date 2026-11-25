@@ -2,11 +2,11 @@
 // and every place the same figure appears: dashboard, account, reports, ledger, audit log.
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { actor, assertTestDatabase, resetTestData } from "@/server/testing";
+import { actor, assertTestDatabase, resetTestData, endRentalByMoveOut } from "@/server/testing";
 import { listAuditEvents, saveBuilding } from "@/server/services/admin";
 import { audit } from "@/server/audit";
 import { linkableRecords } from "@/server/services/common";
-import { createAgreement, createParty, createUnit, deleteParty, endAgreement, listUnits, type AgreementInput } from "@/server/services/property";
+import { createAgreement, createParty, createUnit, deleteParty, listUnits, type AgreementInput } from "@/server/services/property";
 import { issueBilling, previewBilling } from "@/server/services/billing";
 import { allocatePayment, createManualInvoice, discardDraftInvoice, findDiscardedInvoice, partyFinancialSummary, recordPayment, verifyPayment } from "@/server/services/finance";
 import { accountStatement, arrearsReport, collectionsReport, dashboard, occupancyReport, reconciliationCheck, recentActivity, rentRoll } from "@/server/services/reports";
@@ -127,7 +127,7 @@ describe("workflow D — agreement ending", () => {
     const ag = await createAgreement(manager, rental(unit.id, tenant.id, { startDate: addMonths(thisMonth, -3) }));
     await issueBilling(finance, addMonths(thisMonth, -3));
     await issueBilling(finance, addMonths(thisMonth, -2));
-    await endAgreement(manager, ag.id, monthEnd(addMonths(thisMonth, -2)), "Tenant moved out");
+    await endRentalByMoveOut(manager, ag.id, monthEnd(addMonths(thisMonth, -2)), "Tenant moved out");
 
     await expect(issueBilling(finance, addMonths(thisMonth, -1))).rejects.toThrow(/nothing new to invoice/);
     await expect(issueBilling(finance, thisMonth)).rejects.toThrow(/nothing new to invoice/);

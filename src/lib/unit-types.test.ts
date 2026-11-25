@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNIT_TYPES, matchUnitType, unitTypeProblem } from "./unit-types";
+import { UNIT_TYPES, matchUnitType, matchUnitTypeIn, normalizeUnitTypeName, unitTypeKey, unitTypeNameProblem, unitTypeProblem } from "./unit-types";
 
 describe("unit types", () => {
   it("lists the seven types in the agreed order", () => {
@@ -26,5 +26,23 @@ describe("unit types", () => {
   it("lets a unit keep a type saved before the list, but not change to another unlisted one", () => {
     expect(unitTypeProblem("Studio", "Studio")).toBeNull();
     expect(unitTypeProblem("Penthouse", "Studio")).toMatch(/must be one of/);
+  });
+
+  it("added types (2026-11-20): accepted once listed; names are trimmed and compared ignoring case and spacing", () => {
+    const offered = [...UNIT_TYPES, "Studio", "Penthouse"];
+    expect(unitTypeProblem("Studio", null, offered)).toBeNull();
+    expect(unitTypeProblem("Duplex", null, offered)).toMatch(/must be one of/);
+    expect(normalizeUnitTypeName("  Duplex   Flat ")).toBe("Duplex Flat");
+    expect(unitTypeKey(" STUDIO ")).toBe(unitTypeKey("studio"));
+    expect(matchUnitTypeIn(" penthouse ", offered)).toBe("Penthouse");
+    expect(matchUnitTypeIn("2  BEDROOM", offered)).toBe("2 Bedroom");
+    expect(matchUnitTypeIn("Duplex", offered)).toBeNull();
+  });
+
+  it("refuses an empty, over-long or unsafe new type name", () => {
+    for (const ok of ["Studio", "Duplex", "Shop / Office", "Bedsitter (self-contained)", "2+1 Bedroom", "Mama's Shop", "Chambre à coucher"]) expect(unitTypeNameProblem(ok)).toBeNull();
+    expect(unitTypeNameProblem("   ")).toMatch(/Enter the unit type name/);
+    expect(unitTypeNameProblem("x".repeat(41))).toMatch(/40 characters/);
+    for (const bad of ["<script>", "Studio; DROP", "=HYPERLINK(1)", "-Studio", "Studio\u0000", "\"Quoted\""]) expect(unitTypeNameProblem(bad), bad).toMatch(/letters, numbers/);
   });
 });

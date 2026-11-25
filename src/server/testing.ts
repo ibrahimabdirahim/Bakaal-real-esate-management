@@ -17,11 +17,23 @@ export async function resetTestData() {
   await db.$executeRawUnsafe(`TRUNCATE TABLE
     "PaymentAllocation", "Payment", "CreditNote", "BilledCharge", "InvoiceLine", "Invoice", "BillingRun",
     "AgreementCharge", "Agreement", "BuildingPolicy", "Expense", "StaffTask", "StaffMember",
-    "WorkOrder", "Unit", "Party", "Session", "User", "Building", "DocumentSequence", "Document" CASCADE`);
+    "MeterReading", "MoveOut", "WorkOrder", "Unit", "UnitType", "Party", "Session", "User", "Building", "DocumentSequence", "Document" CASCADE`);
   // Test uploads live in their own folder (see src/server/storage.ts); never the real documents.
   await rm(path.join(process.cwd(), "storage", "test-documents"), { recursive: true, force: true });
 }
 
 export function actor(role: RoleName, id = `${role.toLowerCase()}-1`): Actor {
   return { id, email: `${id}@test.local`, name: `${role} ${id}`, role };
+}
+
+/**
+ * Ends a tenant's rental agreement the only way the application allows (2026-11-23): a move-out started,
+ * its reason recorded, and finalised on `endDate` (the agreement's end date). For tests that need an ended
+ * rental; the rules of End agreement (billed months, start date) apply as before.
+ */
+export async function endRentalByMoveOut(actor: Actor, agreementId: string, endDate: string, reason: string) {
+  const { finalizeMoveOut, saveNotice, startMoveOut } = await import("@/server/services/move-out");
+  const m = await startMoveOut(actor, agreementId);
+  await saveNotice(actor, m.id, { noticeDate: null, expectedDate: null, noticeSubmittedBy: null, noticeReceivedById: null, reason: "OTHER", reasonOther: reason.padEnd(3, "."), notes: null });
+  return finalizeMoveOut(actor, m.id, { actualDate: endDate, readiness: null });
 }

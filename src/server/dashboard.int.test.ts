@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { actor, assertTestDatabase, resetTestData } from "@/server/testing";
 import { saveBuilding } from "@/server/services/admin";
-import { createAgreement, createParty, createUnit, listUnits, updateUnit, type AgreementInput, type UnitFilter } from "@/server/services/property";
+import { createAgreement, createParty, createUnit, listUnits, retireUnit, type AgreementInput, type UnitFilter } from "@/server/services/property";
 import { issueBilling } from "@/server/services/billing";
 import { allocatePayment, recordPayment, verifyPayment } from "@/server/services/finance";
 import { createExpense, decideExpense, type ExpenseInput } from "@/server/services/operations";
@@ -71,7 +71,7 @@ describe("dashboard figures", () => {
     await createAgreement(manager, rental(let1.id, p1.id));
     await tenantWithUnit("U2"); // vacant
     const { unit: old } = await tenantWithUnit("U3");
-    await updateUnit(admin, old.id, { unitNumber: "U3", floor: null, unitType: null, notes: null, isActive: false }); // retired, vacant
+    await retireUnit(admin, old.id, { reason: "REMOVED", otherReason: null, notes: null }); // retired, vacant
     const d = await dashboard(finance, "month");
     const count = async (occupancy: UnitFilter) => (await listUnits(finance, { occupancy })).length;
     expect({ occupied: d.occupied, vacant: d.vacant, inUse: d.totalUnits, retired: d.unavailableUnits }).toEqual({ occupied: 1, vacant: 1, inUse: 2, retired: 1 });

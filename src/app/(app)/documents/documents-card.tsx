@@ -5,7 +5,7 @@ import { listDocuments, OWNER_RULES, type DocumentOwner } from "@/server/service
 import { MAX_DOCUMENT_BYTES } from "@/server/storage";
 import { Card, EmptyState } from "@/components/ui";
 import type { UploadSlot } from "@/components/document-uploader";
-import { CATEGORY_LABELS, formatBytes } from "@/lib/documents";
+import { CATEGORY_LABELS, formatBytes, type DocumentCategoryName } from "@/lib/documents";
 import { formatDateTime } from "@/lib/dates";
 import { addDocumentsAction, removeDocumentAction } from "./actions";
 import { AddDocumentsForm, RemoveDocumentForm } from "./document-forms";
@@ -19,6 +19,8 @@ export async function DocumentsCard({
   closed = false,
   title = "Documents",
   className = "",
+  only,
+  description = "Stored privately. Files open only for staff allowed to see this record.",
 }: {
   actor: Actor;
   ownerType: DocumentOwner;
@@ -28,12 +30,18 @@ export async function DocumentsCard({
   closed?: boolean;
   title?: string;
   className?: string;
+  /** Show only these categories (e.g. one step of a move-out); by default every category. */
+  only?: DocumentCategoryName[];
+  description?: string;
 }) {
   if (!can(actor.role, OWNER_RULES[ownerType].view)) return null; // e.g. staff files are for staff managers only
-  const { documents, history, canOpenHistory, hidden, canManage } = await listDocuments(actor, ownerType, ownerId);
+  const listed = await listDocuments(actor, ownerType, ownerId);
+  const { canOpenHistory, hidden, canManage } = listed;
+  const documents = only ? listed.documents.filter((d) => only.includes(d.category)) : listed.documents;
+  const history = only ? listed.history.filter((d) => only.includes(d.category)) : listed.history;
   const allowed = slots.filter((s) => OWNER_RULES[ownerType].categories.includes(s.category));
   return (
-    <Card title={<span className="flex items-center gap-2"><Paperclip className="size-4 text-primary-600" aria-hidden /> {title}</span>} className={className} description="Stored privately. Files open only for staff allowed to see this record.">
+    <Card title={<span className="flex items-center gap-2"><Paperclip className="size-4 text-primary-600" aria-hidden /> {title}</span>} className={className} description={description}>
       {documents.length === 0 ? (
         <EmptyState icon={Paperclip}>{hidden ? "No documents you have access to." : "No documents attached yet."}</EmptyState>
       ) : (

@@ -5,7 +5,7 @@
 // (C11), so every expense needs an approver with the expenses.approve permission, who
 // must not be the person who submitted it.
 
-import { db } from "@/server/db";
+import { db, type Tx } from "@/server/db";
 import { audit } from "@/server/audit";
 import { attachStaged } from "@/server/services/documents";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
@@ -13,7 +13,7 @@ import { can } from "@/server/auth/permissions";
 import { cents, getBuilding, nextNumber } from "@/server/services/common";
 import { userNames } from "@/server/services/finance";
 import { centsToDecimalString, formatMoney, type Cents } from "@/lib/money";
-import { toDbDate, todayISO, type ISODate } from "@/lib/dates";
+import { fromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
 import { expensePaidDate, expenseServiceDate, inRange } from "@/server/money-dates";
 
 // ---------------------------------------------------------------- expenses
@@ -318,6 +318,12 @@ export async function listTasks(actor: Actor, status: "OPEN" | "DONE" | "CANCELL
 export async function createTask(actor: Actor, input: { title: string; staffMemberId: string | null; dueDate: ISODate | null; notes: string | null }) {
   requirePermission(actor, "tasks.manage");
   return db.$transaction(async (tx) => {
+    // A task goes to current staff only: someone whose end date has passed is a former staff member.
+    if (input.staffMemberId) {
+      const s = await tx.staffMember.findUnique({ where: { id: input.staffMemberId }, select: { fullName: true, endDate: true } });
+      if (!s) throw new BusinessError("Choose a staff member.");
+      if (s.endDate && fromDbDate(s.endDate) < todayISO()) throw new BusinessError(`${s.fullName} has left (former staff). Assign the task to a current staff member.`);
+    }
     const t = await tx.staffTask.create({ data: { ...input, dueDate: input.dueDate ? toDbDate(input.dueDate) : null, createdById: actor.id } });
     await audit(tx, actor, { action: "task.create", entityType: "StaffTask", entityId: t.id, summary: `Created task "${t.title}"` });
     return t;
@@ -350,12 +356,15 @@ export async function createWorkOrder(actor: Actor, input: WorkOrderInput) {
   requirePermission(actor, "workorders.manage");
   if (!input.unitId && !input.location) throw new BusinessError("Choose a unit or describe the common area.");
   const building = await getBuilding();
-  return db.$transaction(async (tx) => {
-    const number = await nextNumber(tx, "WO", "WO", Number(todayISO().slice(0, 4)));
-    const w = await tx.workOrder.create({ data: { number, buildingId: building.id, ...input, createdById: actor.id } });
-    await audit(tx, actor, { action: "workorder.create", entityType: "WorkOrder", entityId: w.id, summary: `Opened work order ${number}: ${w.title}`, after: input });
-    return w;
-  });
+  return db.$transaction((tx) => insertWorkOrder(tx, actor, building.id, input, null));
+}
+
+/** Opens a work order inside the caller's transaction (also from a tenant move-out, which it then references). */
+export async function insertWorkOrder(tx: Tx, actor: Actor, buildingId: string, input: WorkOrderInput, moveOutId: string | null) {
+  const number = await nextNumber(tx, "WO", "WO", Number(todayISO().slice(0, 4)));
+  const w = await tx.workOrder.create({ data: { number, buildingId, ...input, moveOutId, createdById: actor.id } });
+  await audit(tx, actor, { action: "workorder.create", entityType: "WorkOrder", entityId: w.id, summary: `Opened work order ${number}: ${w.title}`, after: { ...input, moveOutId } });
+  return w;
 }
 
 const NEXT_STATUSES: Record<string, string[]> = {
@@ -383,6 +392,8 @@ export async function updateWorkOrder(
 ) {
   requirePermission(actor, "workorders.manage");
   return db.$transaction(async (tx) => {
+    // Locked, so two people saving at once apply one status change at a time (as decideQuote does).
+    await tx.$queryRaw`SELECT id FROM "WorkOrder" WHERE id = ${id} FOR UPDATE`;
     const before = await tx.workOrder.findUniqueOrThrow({ where: { id } });
     if (before.status === "COMPLETED" || before.status === "CANCELLED") throw new BusinessError("This work order is closed.");
     if (input.status !== before.status && !allowedNextStatuses(before.status).includes(input.status)) {

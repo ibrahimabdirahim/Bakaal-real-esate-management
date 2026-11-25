@@ -9,6 +9,7 @@ import {
   CalendarClock,
   ArrowRightLeft,
   CalendarX,
+  DoorOpen,
   Ban,
   Check,
   ChevronDown,
@@ -60,6 +61,7 @@ const ICONS: [RegExp, LucideIcon][] = [
   [/^(prepare|send)\b/i, Bell],
   [/^retire\b/i, Archive],
   [/^return to use\b/i, RotateCcw],
+  [/^move-out\b/i, DoorOpen],
   [/^end\b/i, CalendarX],
   [/^add\b/i, FilePlus2],
 ];
@@ -74,6 +76,16 @@ const iconFor = (label: string) => ICONS.find(([re]) => re.test(label))?.[1] ?? 
 export function RowActions({ label, items, buttonLabel = "Actions", prominent = false, dots = false }: { label: string; items: RowAction[]; buttonLabel?: string; /** A page-level menu (e.g. More actions): the size of the page's other buttons. */ prominent?: boolean; /** A compact "⋯" button (the menu is the same; its name stays in aria-label). */ dots?: boolean }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  // Choosing a link closes the menu: the next page may show the same menu in the same place (e.g. the
+  // Billing Tools of every Billing & Payments page), and React keeps it — it must not stay open there.
+  const close = () => {
+    try {
+      menu.current?.hidePopover();
+    } catch {
+      // Already closed.
+    }
+  };
   const place = (menu: HTMLElement) => {
     const r = button.current!.getBoundingClientRect();
     const width = Math.min(288, window.innerWidth - 16);
@@ -99,6 +111,7 @@ export function RowActions({ label, items, buttonLabel = "Actions", prominent = 
         {dots ? <Ellipsis className="size-5" aria-hidden /> : <>{buttonLabel} <ChevronDown className={prominent ? "size-4" : "size-3.5"} aria-hidden /></>}
       </button>
       <div
+        ref={menu}
         id={id}
         popover="auto"
         role="menu"
@@ -113,7 +126,7 @@ export function RowActions({ label, items, buttonLabel = "Actions", prominent = 
             // A file (documents): an ordinary link, not an in-app navigation; viewing opens a new tab.
             const download = it.href.includes("download=1");
             return (
-              <a key={it.label} role="menuitem" href={it.href} {...(download ? {} : { target: "_blank", rel: "noopener" })} className={`${row} hover:bg-surface focus-visible:bg-surface focus-visible:outline-none`}>
+              <a key={it.label} role="menuitem" href={it.href} onClick={close} {...(download ? {} : { target: "_blank", rel: "noopener" })} className={`${row} hover:bg-surface focus-visible:bg-surface focus-visible:outline-none`}>
                 {icon}
                 <span>{it.label}</span>
               </a>
@@ -121,7 +134,7 @@ export function RowActions({ label, items, buttonLabel = "Actions", prominent = 
           }
           if ("href" in it) {
             return (
-              <Link key={it.label} role="menuitem" href={it.href} className={`${row} hover:bg-surface focus-visible:bg-surface focus-visible:outline-none ${it.tone === "danger" ? "text-red-700" : ""}`}>
+              <Link key={it.label} role="menuitem" href={it.href} onClick={close} className={`${row} hover:bg-surface focus-visible:bg-surface focus-visible:outline-none ${it.tone === "danger" ? "text-red-700" : ""}`}>
                 {icon}
                 <span>{it.label}</span>
               </Link>

@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import { actor, assertTestDatabase, resetTestData } from "@/server/testing";
 import { PermissionError } from "@/server/auth/actor";
 import { getBuildingSettings, saveBuilding } from "@/server/services/admin";
-import { createAgreement, createParty, createUnit, listUnits, unitRegistration, updateUnit, type AgreementInput } from "@/server/services/property";
+import { createAgreement, createParty, createUnit, listUnits, retireUnit, unitRegistration, updateUnit, type AgreementInput } from "@/server/services/property";
 import { dashboard } from "@/server/services/reports";
 
 assertTestDatabase();
@@ -70,7 +70,7 @@ describe("building capacity", () => {
     await saveBuilding(admin, { name: "Test Building", address: null, totalUnits: 10 });
     for (const n of ["A-1", "A-2", "A-3", "A-4"]) await createUnit(manager, unit(n));
     const retired = await createUnit(manager, unit("A-5"));
-    await updateUnit(manager, retired.id, { ...unit("A-5"), isActive: false });
+    await retireUnit(manager, retired.id, { reason: "REMOVED", otherReason: null, notes: null });
     expect(await unitRegistration(operations)).toEqual({ configured: true, capacity: 10, registered: 4, remaining: 6, overBy: 0, percent: 40, retired: 1 });
   });
 
@@ -101,14 +101,14 @@ describe("unit numbers", () => {
   it("refuses renaming a unit to another unit's number, but allows changing its own case", async () => {
     const a = await createUnit(manager, unit("A-1"));
     await createUnit(manager, unit("A-2"));
-    await expect(updateUnit(manager, a.id, { ...unit("a-2"), isActive: true })).rejects.toThrow(/already exists/);
-    await updateUnit(manager, a.id, { ...unit("a-1"), isActive: true });
+    await expect(updateUnit(manager, a.id, unit("a-2"))).rejects.toThrow(/already exists/);
+    await updateUnit(manager, a.id, unit("a-1"));
     expect((await db.unit.findUniqueOrThrow({ where: { id: a.id } })).unitNumber).toBe("a-1");
   });
 
   it("refuses a duplicate of a retired unit's number", async () => {
     const old = await createUnit(manager, unit("B-7"));
-    await updateUnit(manager, old.id, { ...unit("B-7"), isActive: false });
+    await retireUnit(manager, old.id, { reason: "REMOVED", otherReason: null, notes: null });
     await expect(createUnit(manager, unit("b-7"))).rejects.toThrow(/retired unit/);
   });
 

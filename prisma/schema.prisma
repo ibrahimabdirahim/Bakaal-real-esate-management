@@ -102,6 +102,17 @@ model Building {
   billingRuns BillingRun[]
 }
 
+/// Unit types added by staff (2026-11-20), offered after the built-in list (src/lib/unit-types.ts).
+/// `key` is the name in lower case with single spaces: unique, so "Studio" and " studio " are one type.
+model UnitType {
+  id          String   @id @default(cuid())
+  name        String
+  key         String   @unique
+  description String?
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
 model Unit {
   id         String   @id @default(cuid())
   buildingId String
@@ -114,9 +125,13 @@ model Unit {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  agreements Agreement[]
-  invoices   Invoice[]
-  workOrders WorkOrder[]
+  agreements    Agreement[]
+  invoices      Invoice[]
+  workOrders    WorkOrder[]
+  /// Whether a vacant unit is ready to let (2026-11-20). Separate from occupancy, which comes from agreements; null = not recorded.
+  readiness     UnitReadiness?
+  moveOuts      MoveOut[]
+  meterReadings MeterReading[]
 
   @@unique([buildingId, unitNumber])
 }
@@ -135,6 +150,7 @@ model Party {
   agreements Agreement[]
   invoices   Invoice[]
   payments   Payment[]
+  moveOuts   MoveOut[]
 }
 
 enum AgreementType {
@@ -181,6 +197,7 @@ model Agreement {
   charges       AgreementCharge[]
   invoices      Invoice[]
   billedCharges BilledCharge[]
+  moveOuts      MoveOut[]
 
   @@index([unitId, type])
   @@index([partyId])
@@ -233,15 +250,15 @@ model BuildingPolicy {
 // ---------------------------------------------------------------------------
 
 model BillingRun {
-  id           String   @id @default(cuid())
-  buildingId   String
-  building     Building @relation(fields: [buildingId], references: [id])
-  periodStart  DateTime @db.Date
-  issuedById   String
-  issuedAt     DateTime @default(now())
-  invoiceCount Int
-  skippedCount Int
-  notes        String?
+  id                 String           @id @default(cuid())
+  buildingId         String
+  building           Building         @relation(fields: [buildingId], references: [id])
+  periodStart        DateTime         @db.Date
+  issuedById         String
+  issuedAt           DateTime         @default(now())
+  invoiceCount       Int
+  skippedCount       Int
+  notes              String?
   /// Charge types billed (F65). Empty on runs before F65, which billed every type.
   chargeTypes        ChargeCategory[] @default([])
   /// Accounts the run was limited to; empty = every account.
@@ -548,6 +565,9 @@ model WorkOrder {
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   closedAt      DateTime?
+  /// The tenant move-out whose inspection found this work (optional).
+  moveOutId     String?
+  moveOut       MoveOut?          @relation(fields: [moveOutId], references: [id])
 
   expenses Expense[]
 }
@@ -561,6 +581,7 @@ enum DocumentOwner {
   EXPENSE
   WORK_ORDER
   STAFF_MEMBER
+  MOVE_OUT
 }
 
 enum DocumentCategory {
@@ -571,6 +592,15 @@ enum DocumentCategory {
   RECEIPT
   SUPPLIER_INVOICE
   OTHER
+  MOVE_OUT_NOTICE
+  CORRESPONDENCE
+  INSPECTION_REPORT
+  INSPECTION_PHOTO
+  METER_EVIDENCE
+  HANDOVER_REPORT
+  KEY_HANDOVER
+  DAMAGE_EVIDENCE
+  FINANCIAL_SETTLEMENT
 }
 
 /// Metadata of an uploaded file. The file itself is in private storage under `storageKey`
@@ -594,4 +624,89 @@ model Document {
 
   @@index([ownerType, ownerId])
   @@index([uploadedById, attachedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Tenant move-out (2026-11-20)
+// ---------------------------------------------------------------------------
+
+enum MoveOutStatus {
+  IN_PROGRESS
+  COMPLETED
+  /// Stopped before it was finalised (e.g. started in error); kept, read-only. The agreement is unaffected.
+  CANCELLED
+}
+
+enum UnitReadiness {
+  READY
+  INSPECTION_PENDING
+  MAINTENANCE_REQUIRED
+  CLEANING_REQUIRED
+}
+
+/// A tenant's move-out from a rental agreement: notice and planning, inspection, handover and the
+/// financial review, then finalisation (which ends the agreement through the existing rules). One per
+/// agreement. Every change is audited; a completed move-out cannot be changed (database rule).
+model MoveOut {
+  id                 String        @id @default(cuid())
+  /// One move-out in progress or completed per agreement (database exclusion constraint); cancelled ones are kept beside it.
+  agreementId        String
+  agreement          Agreement     @relation(fields: [agreementId], references: [id])
+  partyId            String
+  party              Party         @relation(fields: [partyId], references: [id])
+  unitId             String
+  unit               Unit          @relation(fields: [unitId], references: [id])
+  status             MoveOutStatus @default(IN_PROGRESS)
+  noticeDate         DateTime?     @db.Date
+  expectedDate       DateTime?     @db.Date
+  /// The move-out date the agreement was ended on (set when finalised).
+  actualDate         DateTime?     @db.Date
+  reason             String?
+  reasonOther        String?
+  noticeSubmittedBy  String?
+  noticeReceivedById String?
+  notes              String?
+  /// Inspection details, checklist items and damage records (validated by the application).
+  inspection         Json?
+  /// Handover details, key and access inventory, and the handover checklist.
+  handover           Json?
+  /// Notes recorded at the financial review, including the deposit review (documentation only).
+  financialReview    Json?
+  initiatedById      String
+  completedById      String?
+  completedAt        DateTime?
+  cancelledById      String?
+  cancelledAt        DateTime?
+  /// Why it was cancelled (a listed reason, with a description for Other).
+  cancelReason       String?
+  cancelReasonOther  String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  meterReadings MeterReading[]
+  workOrders    WorkOrder[]
+
+  @@index([agreementId])
+  @@index([unitId])
+  @@index([partyId])
+}
+
+/// A meter reading on a unit (append-only: a correction is a new reading). The previous reading of a
+/// meter is the latest earlier one, whichever move-out (if any) recorded it.
+model MeterReading {
+  id           String   @id @default(cuid())
+  unitId       String
+  unit         Unit     @relation(fields: [unitId], references: [id])
+  moveOutId    String?
+  moveOut      MoveOut? @relation(fields: [moveOutId], references: [id])
+  /// ELECTRICITY, WATER or OTHER.
+  meterType    String
+  meterRef     String?
+  reading      Decimal  @db.Decimal(14, 3)
+  readingDate  DateTime @db.Date
+  notes        String?
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  @@index([unitId, meterType, readingDate])
 }

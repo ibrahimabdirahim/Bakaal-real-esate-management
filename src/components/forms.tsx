@@ -172,6 +172,7 @@ export function SubmitButton({
   confirmTitle = "Please confirm",
   confirmLabel,
   className,
+  disabled = false,
 }: {
   children: ReactNode;
   variant?: keyof typeof BUTTON_STYLES;
@@ -183,6 +184,8 @@ export function SubmitButton({
   confirmLabel?: string;
   /** Replaces the button's look (e.g. an item in an Actions menu); behaviour is unchanged. */
   className?: string;
+  /** Not yet allowed (e.g. a required confirmation is not ticked); it is also disabled while submitting. */
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -201,7 +204,7 @@ export function SubmitButton({
         type="submit"
         name={name}
         value={value}
-        disabled={pending}
+        disabled={pending || disabled}
         onClick={(e) => {
           // requestSubmit() below submits without a click, so this only intercepts the user's click.
           if (!confirm) return;
@@ -215,7 +218,7 @@ export function SubmitButton({
           }
           dialogRef.current?.showModal();
         }}
-        className={className ? `${className} transition disabled:cursor-wait disabled:opacity-60` : `inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-wait disabled:opacity-60 ${BUTTON_STYLES[variant]}`}
+        className={className ? `${className} transition disabled:opacity-60 ${pending ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"}` : `inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-60 ${pending ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"} ${BUTTON_STYLES[variant]}`}
       >
         {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
         {pending ? "Working…" : children}

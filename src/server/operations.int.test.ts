@@ -102,6 +102,16 @@ describe("staff, salary privacy and tasks", () => {
     await expect(setTaskStatus(operations, t.id, "CANCELLED")).rejects.toThrow(/already closed/);
     expect((await dashboard(manager, "month")).pending.find((p) => p.key === "tasks")).toBeUndefined();
   });
+
+  it("assigns tasks to current staff only: a former staff member (end date passed) is refused; leaving today still counts as current", async () => {
+    const base = { position: "Cleaner", phone: null, salaryAmount: null, startDate: null, notes: null };
+    const left = await saveStaff(manager, null, { ...base, fullName: "Left Already", endDate: addDays(todayISO(), -1) });
+    const lastDay = await saveStaff(manager, null, { ...base, fullName: "Last Day", endDate: todayISO() });
+    await expect(createTask(operations, { title: "Sweep", staffMemberId: left.id, dueDate: null, notes: null })).rejects.toThrow(/former staff/);
+    expect(await db.staffTask.count()).toBe(0);
+    await createTask(operations, { title: "Sweep", staffMemberId: lastDay.id, dueDate: null, notes: null });
+    await expect(createTask(operations, { title: "Sweep", staffMemberId: "missing", dueDate: null, notes: null })).rejects.toThrow(/Choose a staff member/);
+  });
 });
 
 describe("expense payment and salary expenses", () => {

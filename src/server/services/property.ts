@@ -1,18 +1,19 @@
 // Units, accounts (people/companies) and agreements.
 
-import { db, type DbOrTx } from "@/server/db";
+import { db, type DbOrTx, type Tx } from "@/server/db";
 import { audit } from "@/server/audit";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/permissions";
 import { cents, describeDbError, findBuilding, getBuilding, lockActiveParty } from "@/server/services/common";
 import { registrationProgress } from "@/lib/capacity";
-import { unitTypeProblem } from "@/lib/unit-types";
+import { matchUnitTypeIn, normalizeUnitTypeName, UNIT_TYPES, unitTypeKey, unitTypeNameProblem, unitTypeProblem } from "@/lib/unit-types";
 import { attachStaged } from "@/server/services/documents";
 import { billMonth } from "@/server/services/billing";
 import { CONTACT_FIELD_LABELS, changedContactFields, matchingContactFields, normalizeEmail, normalizeIdNumber, normalizePhone, type ContactDetails, type ContactField } from "@/lib/contact";
-import { occupancyOn, type Occupancy } from "@/server/services/occupancy";
-import { centsToDecimalString, type Cents } from "@/lib/money";
-import { fromDbDate, monthStart, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
+import { isInForce, occupancyOn, type Occupancy } from "@/server/services/occupancy";
+import { centsToDecimalString, sumCents, type Cents } from "@/lib/money";
+import { fromDbDate, monthEnd, monthStart, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
+import { endingRange, type EndingFilter } from "@/lib/agreement-expiry";
 import type { AccountContext, ContextAgreement, ContextUnit } from "@/lib/account-context";
 
 // ---------------------------------------------------------------- units
@@ -29,7 +30,7 @@ export async function listUnits(actor: Actor, filter: { q?: string; occupancy?: 
       buildingId: building.id,
       ...(filter.q ? { OR: [{ unitNumber: { contains: filter.q, mode: "insensitive" } }, { unitType: { contains: filter.q, mode: "insensitive" } }] } : {}),
     },
-    include: { agreements: { include: { party: { select: { id: true, displayName: true } } } } },
+    include: { agreements: { include: { party: { select: { id: true, displayName: true } }, moveOuts: { where: { status: "IN_PROGRESS" }, select: { id: true } } } } },
   });
   const rows = units.map((u) => {
     const spans = u.agreements.map((a) => ({
@@ -48,9 +49,19 @@ export async function listUnits(actor: Actor, filter: { q?: string; occupancy?: 
       unitType: u.unitType,
       isActive: u.isActive,
       occupancy,
+      /** Readiness for the next occupant (move-out), separate from occupancy; null = not recorded. */
+      readiness: u.readiness,
+      /**
+       * Move-Out from the register (2026-11-23): the rental agreement in force today that is still active (the
+       * one a move-out can be started on), and its move-out in progress if there is one; null otherwise
+       * (no tenant, an owner or managed unit, an agreement already ended or scheduled to end).
+       */
+      moveOut: rental && rental.status === "ACTIVE" ? { agreementId: rental.id, inProgressId: rental.moveOuts[0]?.id ?? null } : null,
       tenant: rental ? rental.party : null,
       owner: owner ? owner.party : null,
       monthlyRent: rental ? cents(rental.rentAmount) : null,
+      /** Has ever had an agreement (cancelled ones, entered in error, do not count): false = never had an account. */
+      everAssigned: spans.some((a) => a.status !== "CANCELLED"),
     };
   });
   rows.sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }));
@@ -84,6 +95,142 @@ export async function getUnit(actor: Actor, id: string) {
   return { unit, invoices, occupancy: occupancyOn(unit.agreements.map((a) => ({ ...a, startDate: fromDbDate(a.startDate), endDate: optionalFromDbDate(a.endDate) })), todayISO()) };
 }
 
+// ---------------------------------------------------------------- retiring a unit (2026-11-20)
+
+/** Why a unit is retired (the reason is required; Other needs a description). */
+export const RETIREMENT_REASONS = {
+  REMOVED: "Unit removed from property",
+  RENOVATION: "Property renovation or reconstruction",
+  SOLD: "Property sold or transferred",
+  NOT_MANAGED: "Unit no longer under BAKAAL management",
+  MERGED: "Unit merged with another unit",
+  OTHER: "Other",
+} as const;
+export type RetirementReason = keyof typeof RETIREMENT_REASONS;
+
+/** Agreements that stop a unit being retired: not cancelled, and in force today or starting later (the existing rule). */
+const blockingAgreements = (unitId: string) => ({ unitId, status: { not: "CANCELLED" as const }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(todayISO()) } }] });
+const OPEN_WORK = ["OPEN", "ASSIGNED", "IN_PROGRESS"] as const;
+
+/** What is still owed on the unit's issued invoices (any account), after allocated payments and credit notes. */
+async function unitOutstanding(tx: DbOrTx, unitId: string): Promise<Cents> {
+  const invoices = await tx.invoice.findMany({ where: { unitId, status: "ISSUED" }, select: { total: true, allocations: { where: { reversedAt: null }, select: { amount: true } }, creditNotes: { select: { amount: true } } } });
+  return sumCents(invoices.map((i) => Math.max(0, cents(i.total)! - sumCents(i.allocations.map((a) => cents(a.amount)!)) - sumCents(i.creditNotes.map((c) => cents(c.amount)!)))));
+}
+
+/**
+ * What the Retire Unit review shows: the unit, who holds it today, the agreements that must be ended
+ * first (none = it may be retired), and, for roles that may see them, the money still owed on the unit
+ * and its open work orders (shown, never changed: retiring neither clears debt nor closes work).
+ */
+export async function retirementOverview(actor: Actor, id: string) {
+  requirePermission(actor, "units.manage");
+  const unit = await db.unit.findUnique({ where: { id }, include: { building: { select: { name: true } } } });
+  if (!unit) return null;
+  const today = todayISO();
+  const [blocking, latest, workOrders] = await Promise.all([
+    db.agreement.findMany({ where: blockingAgreements(id), include: { party: { select: { id: true, displayName: true } } }, orderBy: [{ type: "asc" }, { startDate: "asc" }] }),
+    db.agreement.findFirst({ where: { unitId: id, status: { not: "CANCELLED" } }, include: { party: { select: { id: true, displayName: true } } }, orderBy: { startDate: "desc" } }),
+    can(actor.role, "workorders.view") ? db.workOrder.findMany({ where: { unitId: id, status: { in: [...OPEN_WORK] } }, select: { id: true, number: true, title: true, status: true }, orderBy: { createdAt: "asc" } }) : Promise.resolve(null),
+  ]);
+  const spans = blocking.map((a) => ({ ...a, startDate: fromDbDate(a.startDate), endDate: optionalFromDbDate(a.endDate) }));
+  const inForce = spans.filter((a) => isInForce(a, today));
+  return {
+    unit: { id: unit.id, unitNumber: unit.unitNumber, floor: unit.floor, unitType: unit.unitType, isActive: unit.isActive, building: unit.building.name },
+    occupancy: occupancyOn(spans, today),
+    /** The account(s) holding the unit today, with their category (tenant, owner, managed owner). */
+    holders: [...new Map(inForce.map((a) => [a.party.id, { id: a.party.id, name: a.party.displayName, types: accountTypesOf(inForce.filter((x) => x.partyId === a.partyId).map((x) => x.type)) }])).values()],
+    blockers: spans.map((a) => ({ id: a.id, type: a.type, party: a.party, startDate: a.startDate, endDate: a.endDate, startsLater: a.startDate > today })),
+    lastAgreement: latest ? { id: latest.id, type: latest.type, party: latest.party, status: latest.status, endDate: optionalFromDbDate(latest.endDate) } : null,
+    outstanding: can(actor.role, "invoices.view") ? await unitOutstanding(db, id) : null,
+    openWorkOrders: workOrders,
+  };
+}
+export type RetirementOverview = NonNullable<Awaited<ReturnType<typeof retirementOverview>>>;
+
+/**
+ * Retires a unit (2026-11-20). Only when no agreement is in force or starting later (the existing rule):
+ * a tenancy, ownership record or management agreement is ended first through the agreement workflow,
+ * never here. Nothing else changes: no agreement is cancelled, no account, invoice, payment, balance,
+ * work order or document is touched, and no financial adjustment is made. The unit row is locked, so
+ * a repeated or simultaneous request finds it already retired. The audit entry is the retirement
+ * record: reason, notes and the unit's situation at that moment.
+ */
+export async function retireUnit(actor: Actor, id: string, input: { reason: string; otherReason: string | null; notes: string | null }) {
+  requirePermission(actor, "units.manage");
+  const reason = Object.keys(RETIREMENT_REASONS).find((k) => k === input.reason) as RetirementReason | undefined;
+  if (!reason) throw new BusinessError("Choose the reason for retiring the unit.");
+  const other = input.otherReason?.trim() || null;
+  if (reason === "OTHER" && (!other || other.length < 3)) throw new BusinessError("Describe the reason for retiring the unit.");
+  if (other && other.length > 300) throw new BusinessError("Keep the reason to 300 characters or fewer.");
+  const notes = input.notes?.trim() || null;
+  if (notes && notes.length > 1000) throw new BusinessError("Keep the notes to 1,000 characters or fewer.");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Unit" WHERE id = ${id} FOR UPDATE`;
+    const unit = await tx.unit.findUnique({ where: { id }, include: { building: { select: { name: true } } } });
+    if (!unit) throw new BusinessError("This unit does not exist.");
+    if (!unit.isActive) throw new BusinessError(`Unit ${unit.unitNumber} is already retired.`);
+    const blocking = await tx.agreement.findMany({ where: blockingAgreements(id), include: { party: { select: { displayName: true } } } });
+    if (blocking.length) {
+      const list = blocking.map((a) => `${AGREEMENT_TYPE_WORDS[a.type]} with ${a.party.displayName}`).join("; ");
+      throw new BusinessError(`Unit ${unit.unitNumber} cannot be retired while an agreement is in force or starting later (${list}). End it through the agreement first; retiring never ends or cancels an agreement.`);
+    }
+    const latest = await tx.agreement.findFirst({ where: { unitId: id, status: { not: "CANCELLED" } }, include: { party: { select: { id: true, displayName: true } } }, orderBy: { startDate: "desc" } });
+    const snapshot = {
+      unitNumber: unit.unitNumber,
+      building: unit.building.name,
+      floor: unit.floor,
+      unitType: unit.unitType,
+      reason,
+      reasonText: reason === "OTHER" ? other : RETIREMENT_REASONS[reason],
+      notes,
+      statusAtRetirement: "Vacant (no agreement in force)",
+      lastAgreement: latest ? { id: latest.id, type: latest.type, partyId: latest.party.id, account: latest.party.displayName, status: latest.status, endDate: optionalFromDbDate(latest.endDate) } : null,
+      outstandingOnUnit: centsToDecimalString(await unitOutstanding(tx, id)),
+      openWorkOrders: await tx.workOrder.count({ where: { unitId: id, status: { in: [...OPEN_WORK] } } }),
+    };
+    const after = await tx.unit.update({ where: { id }, data: { isActive: false } });
+    await audit(tx, actor, {
+      action: "unit.retire",
+      entityType: "Unit",
+      entityId: id,
+      summary: `Retired unit ${unit.unitNumber}: ${snapshot.reasonText}`,
+      reason: snapshot.reasonText,
+      before: { isActive: true },
+      after: snapshot,
+    });
+    return after;
+  });
+}
+
+/** Returns a retired unit to use (a separate, confirmed and audited action; nothing else changes). */
+export async function returnUnitToUse(actor: Actor, id: string, reason: string | null) {
+  requirePermission(actor, "units.manage");
+  const why = reason?.trim() || null;
+  if (why && why.length > 300) throw new BusinessError("Keep the reason to 300 characters or fewer.");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Unit" WHERE id = ${id} FOR UPDATE`;
+    const unit = await tx.unit.findUnique({ where: { id } });
+    if (!unit) throw new BusinessError("This unit does not exist.");
+    if (unit.isActive) throw new BusinessError(`Unit ${unit.unitNumber} is already in use.`);
+    const after = await tx.unit.update({ where: { id }, data: { isActive: true } });
+    await audit(tx, actor, { action: "unit.return_to_use", entityType: "Unit", entityId: id, summary: `Returned unit ${unit.unitNumber} to use`, reason: why, before: { isActive: false }, after: { isActive: true } });
+    return after;
+  });
+}
+
+/** The latest retirement record of a unit (who, when, why), or null (e.g. retired before records were kept). */
+export async function unitRetirementRecord(actor: Actor, id: string) {
+  requirePermission(actor, "units.view");
+  const event = await db.auditEvent.findFirst({ where: { entityType: "Unit", entityId: id, action: "unit.retire" }, orderBy: { occurredAt: "desc" } });
+  if (!event) return null;
+  const after = (event.after ?? {}) as { reasonText?: string | null; notes?: string | null; statusAtRetirement?: string; lastAgreement?: { id: string; type: string; partyId: string; account: string; status: string; endDate: string | null } | null };
+  const by = event.actorId ? await db.user.findUnique({ where: { id: event.actorId }, select: { name: true } }) : null;
+  return { at: event.occurredAt, by: by?.name ?? event.actorEmail ?? "—", reason: after.reasonText ?? event.reason ?? "—", notes: after.notes ?? null, statusAtRetirement: after.statusAtRetirement ?? null, lastAgreement: after.lastAgreement ?? null };
+}
+
+const AGREEMENT_TYPE_WORDS = { RENTAL: "rental agreement", OWNERSHIP: "ownership record", MANAGEMENT: "management agreement" } as const;
+
 export interface UnitInput {
   unitNumber: string;
   floor: string | null;
@@ -108,38 +255,77 @@ async function requireFreeUnitNumber(tx: DbOrTx, buildingId: string, unitNumber:
 
 const unitNumberTaken = (input: UnitInput) => `Unit number ${input.unitNumber} already exists in this building.`;
 
+/** Every unit type offered on the unit forms: the built-in list, then those added by staff (oldest first). */
+export async function unitTypeOptions(tx: DbOrTx = db): Promise<string[]> {
+  const added = await tx.unitType.findMany({ orderBy: { createdAt: "asc" }, select: { name: true } });
+  return [...UNIT_TYPES, ...added.map((t) => t.name)];
+}
+
+/**
+ * Adds a unit type (2026-11-20) for those who may manage units. The name is trimmed to single spaces;
+ * a type differing only in letter case or spacing from a built-in or added one is refused (the
+ * database's unique key refuses it too, also when two people add it at once). Existing units and
+ * types are not changed.
+ */
+export async function createUnitType(actor: Actor, input: { name: string; description: string | null }) {
+  requirePermission(actor, "units.manage");
+  const problem = unitTypeNameProblem(input.name);
+  if (problem) throw new BusinessError(problem);
+  const name = normalizeUnitTypeName(input.name);
+  const description = input.description?.trim() || null;
+  if (description && description.length > 200) throw new BusinessError("Keep the description to 200 characters or fewer.");
+  const taken = (existing: string) => new BusinessError(`“${existing}” is already a unit type. Choose it from the list.`);
+  try {
+    return await db.$transaction(async (tx) => {
+      const existing = matchUnitTypeIn(name, await unitTypeOptions(tx));
+      if (existing) throw taken(existing);
+      const type = await tx.unitType.create({ data: { name, key: unitTypeKey(name), description, createdById: actor.id } });
+      await audit(tx, actor, { action: "unit_type.create", entityType: "UnitType", entityId: type.id, summary: `Added unit type ${name}`, after: type });
+      return type;
+    });
+  } catch (e) {
+    if (e instanceof BusinessError) throw e;
+    if (describeDbError(e) === "A record with these details already exists.") throw taken(name);
+    throw new BusinessError(describeDbError(e) ?? "Could not add the unit type.");
+  }
+}
+
+/** Creates a unit inside the caller's transaction (its number free in the building), with its audit entry. */
+async function insertUnit(tx: Tx, actor: Actor, buildingId: string, input: UnitInput) {
+  await requireFreeUnitNumber(tx, buildingId, input.unitNumber);
+  const unit = await tx.unit.create({ data: { buildingId, ...input } });
+  await audit(tx, actor, { action: "unit.create", entityType: "Unit", entityId: unit.id, summary: `Created unit ${unit.unitNumber}`, after: unit });
+  return unit;
+}
+
 export async function createUnit(actor: Actor, input: UnitInput) {
   requirePermission(actor, "units.manage");
-  const typeProblem = unitTypeProblem(input.unitType);
+  const typeProblem = unitTypeProblem(input.unitType, null, await unitTypeOptions());
   if (typeProblem) throw new BusinessError(typeProblem);
   const building = await getBuilding();
   try {
-    return await db.$transaction(async (tx) => {
-      await requireFreeUnitNumber(tx, building.id, input.unitNumber);
-      const unit = await tx.unit.create({ data: { buildingId: building.id, ...input } });
-      await audit(tx, actor, { action: "unit.create", entityType: "Unit", entityId: unit.id, summary: `Created unit ${unit.unitNumber}`, after: unit });
-      return unit;
-    });
+    return await db.$transaction((tx) => insertUnit(tx, actor, building.id, input));
   } catch (e) {
     if (e instanceof BusinessError) throw e;
     throw new BusinessError(describeDbError(e) === "A record with these details already exists." ? unitNumberTaken(input) : (describeDbError(e) ?? "Could not create the unit."));
   }
 }
 
-export async function updateUnit(actor: Actor, id: string, input: UnitInput & { isActive: boolean }) {
+/**
+ * Edits a unit's details. Retiring and returning to use are their own reviewed, audited actions
+ * (retireUnit, returnUnitToUse), so they never happen as a side effect of an edit; a retired unit's
+ * details are not edited (return it to use first).
+ */
+export async function updateUnit(actor: Actor, id: string, input: UnitInput) {
   requirePermission(actor, "units.manage");
   try {
     return await db.$transaction(async (tx) => {
       const before = await tx.unit.findUniqueOrThrow({ where: { id } });
-      const typeProblem = unitTypeProblem(input.unitType, before.unitType);
+      if (!before.isActive) throw new BusinessError("This unit is retired, so its details are not edited. Return it to use first if it is in use again.");
+      const typeProblem = unitTypeProblem(input.unitType, before.unitType, await unitTypeOptions(tx));
       if (typeProblem) throw new BusinessError(typeProblem);
       await requireFreeUnitNumber(tx, before.buildingId, input.unitNumber, id);
-      // A retired unit cannot receive agreements; it must not keep one either (occupancy and billing would disagree).
-      if (before.isActive && !input.isActive) {
-        const inForce = await tx.agreement.count({ where: { unitId: id, status: { not: "CANCELLED" }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(todayISO()) } }] } });
-        if (inForce) throw new BusinessError("This unit has an agreement in force or starting later. End it (or cancel it if it was entered in error) before retiring the unit.");
-      }
-      const unit = await tx.unit.update({ where: { id }, data: input });
+      const unit = await tx.unit.update({ where: { id }, data: { unitNumber: input.unitNumber, floor: input.floor, unitType: input.unitType, notes: input.notes } });
       await audit(tx, actor, { action: "unit.update", entityType: "Unit", entityId: id, summary: `Updated unit ${unit.unitNumber}`, before, after: unit });
       return unit;
     });
@@ -507,7 +693,11 @@ export function validateAgreement(input: AgreementInput): string | null {
 }
 
 /** Inserts an agreement and its audit event inside the caller's transaction (no permission check). */
-async function insertAgreement(tx: DbOrTx, actor: Actor, input: AgreementInput, buildingId: string) {
+async function insertAgreement(tx: Tx, actor: Actor, input: AgreementInput, buildingId: string) {
+  // A share lock on the unit (2026-11-23): Retire Unit takes FOR UPDATE on the same row, so a retirement
+  // and a new agreement for the unit never overlap — whichever comes second sees the other's result
+  // (retired: refused here; the new agreement: retirement refused).
+  await tx.$queryRaw`SELECT id FROM "Unit" WHERE id = ${input.unitId} FOR SHARE`;
   const unit = await tx.unit.findUnique({ where: { id: input.unitId }, select: { buildingId: true, isActive: true } });
   if (!unit || unit.buildingId !== buildingId) throw new BusinessError("Choose a unit of this building.");
   if (!unit.isActive) throw new BusinessError("This unit is retired and cannot receive new agreements.");
@@ -576,7 +766,7 @@ export async function getAgreement(actor: Actor, id: string) {
   requirePermission(actor, "agreements.view");
   const ag = await db.agreement.findUnique({
     where: { id },
-    include: { unit: true, party: true, charges: { orderBy: { effectiveFrom: "asc" } } },
+    include: { unit: true, party: true, charges: { orderBy: { effectiveFrom: "asc" } }, moveOuts: { orderBy: { createdAt: "desc" }, select: { id: true, status: true, createdAt: true, cancelledAt: true, cancelReason: true, cancelReasonOther: true } } },
   });
   if (!ag) return null;
   const invoices = can(actor.role, "invoices.view")
@@ -585,15 +775,18 @@ export async function getAgreement(actor: Actor, id: string) {
   return { agreement: ag, invoices };
 }
 
-export async function listAgreements(actor: Actor, filter: { status?: string; type?: string } = {}) {
+export async function listAgreements(actor: Actor, filter: { status?: string; type?: string; ending?: EndingFilter } = {}) {
   requirePermission(actor, "agreements.view");
+  // Ending (2026-11-24): by end date in the building's calendar, whatever the stored status (a move-out
+  // finalised with a later date is still ending), never a cancelled one; soonest first.
+  const ending = filter.ending ? endingRange(filter.ending, todayISO()) : null;
   return db.agreement.findMany({
     where: {
-      ...(filter.status ? { status: filter.status as "ACTIVE" } : {}),
+      ...(ending ? { status: { not: "CANCELLED" as const }, endDate: { gte: toDbDate(ending.from), lte: toDbDate(ending.to) } } : filter.status ? { status: filter.status as "ACTIVE" } : {}),
       ...(filter.type ? { type: filter.type as "RENTAL" } : {}),
     },
     include: { unit: true, party: true },
-    orderBy: [{ status: "asc" }, { startDate: "desc" }],
+    orderBy: ending ? [{ endDate: "asc" }, { startDate: "desc" }] : [{ status: "asc" }, { startDate: "desc" }],
   });
 }
 
@@ -675,6 +868,18 @@ export function missingTermsFor(input: NewAccountInput): string[] {
  *   approved service/shared charges go on the management agreement.
  */
 export async function createAccount(actor: Actor, input: NewAccountInput) {
+  checkNewAccount(actor, input);
+  const building = await getBuilding();
+  try {
+    return await db.$transaction((tx) => insertAccount(tx, actor, building.id, input));
+  } catch (e) {
+    if (e instanceof BusinessError) throw e;
+    throw new BusinessError(describeDbError(e) ?? "Could not create the account.");
+  }
+}
+
+/** The permission and term checks done before an account is saved (nothing is read or written). */
+function checkNewAccount(actor: Actor, input: NewAccountInput) {
   requirePermission(actor, "accounts.manage");
   requirePermission(actor, "agreements.manage");
   if (!ACCOUNT_TYPES.includes(input.accountType)) throw new BusinessError("Choose an account type.");
@@ -683,32 +888,62 @@ export async function createAccount(actor: Actor, input: NewAccountInput) {
     const problem = ag && validateAgreement(ag);
     if (problem) throw new BusinessError(problem);
   }
+  checkCharges(input.charges ?? [], management ?? main);
+}
+
+/** Saves a checked account with its agreements, charges, documents and optional first invoice, inside the caller's transaction. */
+async function insertAccount(tx: Tx, actor: Actor, buildingId: string, input: NewAccountInput) {
+  const building = { id: buildingId };
+  const { main, management } = agreementsFor(input);
   const charges = input.charges ?? [];
-  checkCharges(charges, management ?? main);
+  await lockAccountContacts(tx);
+  const matches = await findDuplicates(tx, input.party);
+  if (matches.length) throw new DuplicateAccountError(matches);
+  const party = await tx.party.create({ data: input.party });
+  await audit(tx, actor, { action: "account.create", entityType: "Party", entityId: party.id, summary: `Created account ${party.displayName} (${ACCOUNT_TYPE_LABELS[input.accountType]})`, after: { ...maskParty(party), accountType: input.accountType } });
+  const mainAg = await insertAgreement(tx, actor, { ...main, partyId: party.id }, building.id);
+  const managementAg = management ? await insertAgreement(tx, actor, { ...management, partyId: party.id }, building.id) : null;
+  const chargedAg = managementAg ?? mainAg;
+  for (const c of charges) await insertCharge(tx, actor, chargedAg, c);
+  await attachStaged(tx, actor, input.documents.account, "PARTY", party.id);
+  await attachStaged(tx, actor, input.documents.agreement, "AGREEMENT", mainAg.id);
+  if (input.documents.management.length && !managementAg) throw new BusinessError("Management agreement documents need a management agreement.");
+  if (managementAg) await attachStaged(tx, actor, input.documents.management, "AGREEMENT", managementAg.id);
+  // The first invoice: this month, this account, every charge type. A part month, a missing due date or fee is
+  // held for review exactly as in a billing run; if issuing fails, the account is not created either.
+  const firstBilling = input.billNow && can(actor.role, "billing.issue") ? await billMonth(tx, actor, building.id, monthStart(todayISO()), { categories: [], partyIds: [party.id] }, "REGISTRATION") : null;
+  return { party, agreement: mainAg, management: managementAg, flags: missingTermsFor(input), firstBilling };
+}
+
+/** Thrown inside a check-only registration so its transaction is rolled back after every step succeeded. */
+class CheckOnly extends Error {}
+
+/**
+ * Register Unit & Account (2026-11-20): a new unit, and optionally its account with the agreement(s)
+ * of the account type, in ONE transaction, using the same steps as Add unit and Add New Account (same
+ * checks, audit entries and first-invoice rule). If any part fails nothing is saved: no unit without
+ * its account. With `checkOnly` the whole registration is carried out and then rolled back, so the
+ * review step reports exactly what saving would report (duplicate unit or account, agreement terms)
+ * without creating anything. Without an account the unit is simply registered (vacant).
+ */
+export async function registerUnit(actor: Actor, unit: UnitInput, account: Omit<NewAccountInput, "unitId"> | null, { checkOnly = false }: { checkOnly?: boolean } = {}) {
+  requirePermission(actor, "units.manage");
+  const typeProblem = unitTypeProblem(unit.unitType, null, await unitTypeOptions());
+  if (typeProblem) throw new BusinessError(typeProblem);
+  // The unit's id is not known yet: the account's checks do not depend on it.
+  if (account) checkNewAccount(actor, { ...account, unitId: "" });
   const building = await getBuilding();
   try {
     return await db.$transaction(async (tx) => {
-      await lockAccountContacts(tx);
-      const matches = await findDuplicates(tx, input.party);
-      if (matches.length) throw new DuplicateAccountError(matches);
-      const party = await tx.party.create({ data: input.party });
-      await audit(tx, actor, { action: "account.create", entityType: "Party", entityId: party.id, summary: `Created account ${party.displayName} (${ACCOUNT_TYPE_LABELS[input.accountType]})`, after: { ...maskParty(party), accountType: input.accountType } });
-      const mainAg = await insertAgreement(tx, actor, { ...main, partyId: party.id }, building.id);
-      const managementAg = management ? await insertAgreement(tx, actor, { ...management, partyId: party.id }, building.id) : null;
-      const chargedAg = managementAg ?? mainAg;
-      for (const c of charges) await insertCharge(tx, actor, chargedAg, c);
-      await attachStaged(tx, actor, input.documents.account, "PARTY", party.id);
-      await attachStaged(tx, actor, input.documents.agreement, "AGREEMENT", mainAg.id);
-      if (input.documents.management.length && !managementAg) throw new BusinessError("Management agreement documents need a management agreement.");
-      if (managementAg) await attachStaged(tx, actor, input.documents.management, "AGREEMENT", managementAg.id);
-      // The first invoice: this month, this account, every charge type. A part month, a missing due date or fee is
-      // held for review exactly as in a billing run; if issuing fails, the account is not created either.
-      const firstBilling = input.billNow && can(actor.role, "billing.issue") ? await billMonth(tx, actor, building.id, monthStart(todayISO()), { categories: [], partyIds: [party.id] }, "REGISTRATION") : null;
-      return { party, agreement: mainAg, management: managementAg, flags: missingTermsFor(input), firstBilling };
+      const created = await insertUnit(tx, actor, building.id, unit);
+      const result = account ? await insertAccount(tx, actor, building.id, { ...account, unitId: created.id }) : null;
+      if (checkOnly) throw new CheckOnly();
+      return { unit: created, account: result, checked: false as const };
     });
   } catch (e) {
+    if (e instanceof CheckOnly) return { unit: null, account: null, checked: true as const, flags: account ? missingTermsFor({ ...account, unitId: "" }) : [] };
     if (e instanceof BusinessError) throw e;
-    throw new BusinessError(describeDbError(e) ?? "Could not create the account.");
+    throw new BusinessError(describeDbError(e) === "A record with these details already exists." ? unitNumberTaken(unit) : (describeDbError(e) ?? "Could not register the unit."));
   }
 }
 
@@ -824,43 +1059,94 @@ async function requireNoManagementBeyond(tx: DbOrTx, ownership: { unitId: string
 /**
  * Ends an agreement (proposed Rule 8): recurring billing stops after the end date;
  * all invoices and debts are kept. Any final charges need a reviewed manual invoice.
+ * A RENTAL agreement is not ended here: a tenant's rental agreement ends only when its move-out is
+ * finalised (2026-11-23; also refused by the database). Ownership and management agreements end here.
  */
 export async function endAgreement(actor: Actor, id: string, endDate: ISODate, reason: string) {
   requirePermission(actor, "agreements.manage");
   try {
-    return await db.$transaction(async (tx) => {
-      const before = await tx.agreement.findUniqueOrThrow({ where: { id }, include: { unit: true, party: true } });
-      if (before.status !== "ACTIVE") throw new BusinessError("Only an active agreement can be ended.");
-      if (endDate < fromDbDate(before.startDate)) throw new BusinessError("The end date cannot be before the agreement started.");
-      if (before.type === "OWNERSHIP") await requireNoManagementBeyond(tx, before, endDate);
-      const lastBilled = await tx.invoice.findFirst({ where: { agreementId: id, kind: "RECURRING" }, orderBy: { periodStart: "desc" } });
-      if (lastBilled?.periodEnd && fromDbDate(lastBilled.periodEnd) > endDate) {
-        throw new BusinessError(`This agreement has already been billed to ${fromDbDate(lastBilled.periodEnd)}. Choose an end date on or after that, or correct the later invoice with a credit note first.`);
-      }
-      const ag = await tx.agreement.update({ where: { id }, data: { endDate: toDbDate(endDate), status: "ENDED", endReason: reason } });
-      await audit(tx, actor, {
-        action: "agreement.end",
-        entityType: "Agreement",
-        entityId: id,
-        summary: `Ended ${before.type.toLowerCase()} agreement for unit ${before.unit.unitNumber} (${before.party.displayName}) on ${endDate}`,
-        before: { status: before.status, endDate: optionalFromDbDate(before.endDate) },
-        after: { status: ag.status, endDate },
-        reason,
-      });
-      return ag;
-    });
+    return await db.$transaction((tx) => endAgreementIn(tx, actor, id, endDate, reason));
   } catch (e) {
     if (e instanceof BusinessError) throw e;
     throw new BusinessError(describeDbError(e) ?? "Could not end the agreement.");
   }
 }
 
+/**
+ * Ends an agreement inside the caller's transaction, with every rule of End agreement: only an active
+ * agreement; not before it started; an ownership record not before its management agreement; not before a
+ * month already billed (billedThroughProblem). A rental agreement only through its own move-out in progress
+ * (`viaMoveOut`, given by finalizeMoveOut, which holds that move-out's lock). Nothing else changes.
+ */
+export async function endAgreementIn(tx: Tx, actor: Actor, id: string, endDate: ISODate, reason: string, viaMoveOut?: { moveOutId: string }) {
+  await tx.$queryRaw`SELECT id FROM "Agreement" WHERE id = ${id} FOR UPDATE`;
+  const before = await tx.agreement.findUniqueOrThrow({ where: { id }, include: { unit: true, party: true } });
+  if (before.type === "RENTAL") {
+    const m = viaMoveOut ? await tx.moveOut.findUnique({ where: { id: viaMoveOut.moveOutId }, select: { agreementId: true, status: true } }) : null;
+    if (!m || m.agreementId !== id || m.status !== "IN_PROGRESS") {
+      throw new BusinessError("A tenant's rental agreement is ended by finalising the tenant's move-out. Open the agreement and choose Initiate Move-Out (or continue the one in progress).");
+    }
+  }
+  if (before.status !== "ACTIVE") throw new BusinessError("Only an active agreement can be ended.");
+  if (endDate < fromDbDate(before.startDate)) throw new BusinessError("The end date cannot be before the agreement started.");
+  if (before.type === "OWNERSHIP") await requireNoManagementBeyond(tx, before, endDate);
+  const billed = await billedThroughProblem(tx, id, endDate);
+  if (billed) throw new BusinessError(billed);
+  const ag = await tx.agreement.update({ where: { id }, data: { endDate: toDbDate(endDate), status: "ENDED", endReason: reason } });
+  await audit(tx, actor, {
+    action: "agreement.end",
+    entityType: "Agreement",
+    entityId: id,
+    summary: `Ended ${before.type.toLowerCase()} agreement for unit ${before.unit.unitNumber} (${before.party.displayName}) on ${endDate}`,
+    before: { status: before.status, endDate: optionalFromDbDate(before.endDate) },
+    after: { status: ag.status, endDate },
+    reason,
+  });
+  return ag;
+}
+
+/**
+ * Billing issue I-2 (fixed 2026-11-23; rule approved: "full credit only"). An agreement cannot end before
+ * the end of a month it has already been billed for, unless that month's billing has been fully reversed by
+ * credit notes. A month counts as billed when it has a BilledCharge (monthly runs, bulk billing and manual
+ * Rent with its billing month all record one) or an issued monthly invoice whose period reaches past the
+ * end date. It stops blocking only when the credit notes on its invoice add up to the invoice's whole total;
+ * a partial credit does not shorten the billed period (no proration rule exists), payments never count, and a
+ * credit note on another invoice does not count. Nothing is changed here; null = no problem.
+ */
+export async function billedThroughProblem(tx: DbOrTx, agreementId: string, endDate: ISODate): Promise<string | null> {
+  const [charges, recurring] = await Promise.all([
+    tx.billedCharge.findMany({ where: { agreementId, periodStart: { gt: toDbDate(monthStart(endDate)) } }, select: { periodStart: true, invoiceId: true } }),
+    tx.invoice.findMany({ where: { agreementId, kind: "RECURRING", status: "ISSUED", periodEnd: { gt: toDbDate(endDate) } }, select: { id: true, periodStart: true, periodEnd: true } }),
+  ]);
+  // The month containing the end date counts too when it was billed: its billing runs to the month's end.
+  const sameMonth = endDate < monthEnd(endDate) ? await tx.billedCharge.findMany({ where: { agreementId, periodStart: toDbDate(monthStart(endDate)) }, select: { periodStart: true, invoiceId: true } }) : [];
+  const through = new Map<string, ISODate>(); // invoice id -> last day billed by it
+  const later = (a: ISODate | undefined, b: ISODate) => (a && a > b ? a : b);
+  for (const c of [...charges, ...sameMonth]) through.set(c.invoiceId, later(through.get(c.invoiceId), monthEnd(fromDbDate(c.periodStart))));
+  for (const i of recurring) through.set(i.id, later(through.get(i.id), fromDbDate(i.periodEnd!)));
+  if (through.size === 0) return null;
+  const invoices = await tx.invoice.findMany({ where: { id: { in: [...through.keys()] } }, select: { id: true, number: true, total: true, creditNotes: { select: { amount: true } } } });
+  const open = invoices
+    .filter((i) => sumCents(i.creditNotes.map((c) => cents(c.amount)!)) < cents(i.total)!)
+    .map((i) => ({ number: i.number ?? "a draft invoice", through: through.get(i.id)! }))
+    .sort((a, b) => (a.through < b.through ? 1 : -1));
+  if (open.length === 0) return null;
+  const last = open[0].through;
+  const names = [...new Set(open.map((o) => o.number))].join(", ");
+  return `This agreement has already been billed to ${last} (invoice ${names}). Choose an end date on or after ${last}, or first fully credit the invoice${open.length > 1 ? "s" : ""} for the months after the end date; a partial credit does not shorten the billed period.`;
+}
+
 /** Cancels an agreement entered in error. Only allowed before anything was invoiced. */
 export async function cancelAgreement(actor: Actor, id: string, reason: string) {
   requirePermission(actor, "agreements.manage");
   return db.$transaction(async (tx) => {
+    // Locked like Initiate Move-Out, so a move-out cannot be started while the agreement is being cancelled.
+    await tx.$queryRaw`SELECT id FROM "Agreement" WHERE id = ${id} FOR UPDATE`;
     const before = await tx.agreement.findUniqueOrThrow({ where: { id }, include: { unit: true } });
     if (before.status === "CANCELLED") throw new BusinessError("This agreement is already cancelled.");
+    const moving = await tx.moveOut.count({ where: { agreementId: id, status: "IN_PROGRESS" } });
+    if (moving > 0) throw new BusinessError("A tenant move-out is in progress on this agreement. Cancel the move-out first, then cancel the agreement.");
     const invoiced = await tx.invoice.count({ where: { agreementId: id } });
     if (invoiced > 0) throw new BusinessError("This agreement has invoices, so it cannot be cancelled. End it instead.");
     if (before.type === "OWNERSHIP") await requireNoManagementBeyond(tx, before, null);

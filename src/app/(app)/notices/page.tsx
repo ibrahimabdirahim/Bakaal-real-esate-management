@@ -6,7 +6,7 @@ import { Card, Money, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { formatDate, todayISO } from "@/lib/dates";
 import { formatMoney, sumCents } from "@/lib/money";
 import { Bell } from "lucide-react";
-import { BillingSections, FinanceTabs } from "../finance/finance-tabs";
+import { BillingActions, FinanceTabs } from "../finance/finance-tabs";
 
 export const metadata = { title: "Messages" };
 
@@ -29,9 +29,9 @@ export default async function NoticesPage() {
         icon={Bell}
         title="Messages: notices and reminders"
         description="Arrears notices for accounts with balances past their due date, rechecked live; paid accounts drop off automatically. Use the figures here to contact the account holder: the system does not send messages itself, so there is no delivery history."
+        actions={<BillingActions actor={actor} />}
       />
-      <FinanceTabs actor={actor} current="billing" />
-      <BillingSections actor={actor} current="notices" />
+      <FinanceTabs actor={actor} current="tools" />
       <div className="mb-4">
         <Notice tone="blue">
           The system does not send e-mail or SMS: message delivery is deferred until a provider is approved. Copy the suggested text below to send a reminder manually, and keep a record of what was sent.

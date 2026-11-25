@@ -8,7 +8,7 @@ import { BrandLogo } from "@/components/brand";
 type Perm = { /** Shown when the role has any of these; omitted = every signed-in user. */ permission?: Permission | Permission[] };
 type NavItem = NavGroup["links"][number] & Perm;
 
-// Seven main entries (owner request, F45). Each child is an existing page with its own server-side check;
+// The main entries (owner request, F45; Units & Accounts, Maintenance and Staff & Tasks are direct entries since 2026-11-20). Each child is an existing page with its own server-side check;
 // a page appears once. `also` lists addresses that belong to that entry (tabs and sub-pages).
 const NAV: (Omit<NavGroup, "links"> & Perm & { links: NavItem[] })[] = [
   { key: "dashboard", label: "Dashboard", icon: "dashboard", href: "/", permission: "dashboard.view", links: [] },
@@ -21,28 +21,13 @@ const NAV: (Omit<NavGroup, "links"> & Perm & { links: NavItem[] })[] = [
       { href: "/expenses", label: "Expenses", permission: "expenses.view" },
     ],
   },
-  {
-    key: "tenants",
-    label: "Tenants",
-    icon: "accounts",
-    links: [
-      // Agreements are created with the account (Add account) and managed from each account and unit;
-      // the /agreements pages stay (links, history, renewals) and count as Accounts here (F50).
-      { href: "/accounts", label: "Accounts", also: ["/agreements"], permission: "accounts.view" },
-    ],
-  },
-  {
-    key: "property",
-    label: "Property/Unit",
-    icon: "units",
-    links: [
-      { href: "/units", label: "Units", permission: "units.view" },
-      // Work orders are the Maintenance page.
-      { href: "/maintenance", label: "Maintenance", permission: "workorders.view" },
-      // The one staff entry (F51): Staff Management, with Staff, Staff Payments, Salary Management and Tasks as its tabs (by permission).
-      { href: "/staff", label: "Staff & Tasks", permission: "staff.view" },
-    ],
-  },
+  // Units & Accounts (2026-11-20): one entry for the unit register and the accounts and agreements on
+  // its units. The account register (/accounts) and agreement pages stay, reached from it, and count as it.
+  { key: "units", label: "Units & Accounts", icon: "units", href: "/units", also: ["/accounts", "/agreements"], permission: "units.view", links: [] },
+  // Work orders are the Maintenance page.
+  { key: "maintenance", label: "Maintenance", icon: "maintenance", href: "/maintenance", permission: "workorders.view", links: [] },
+  // The one staff entry (F51): Staff Management, with Staff, Staff Payments, Salary Management and Tasks as its tabs (by permission).
+  { key: "staff", label: "Staff & Tasks", icon: "staff", href: "/staff", permission: "staff.view", links: [] },
   {
     key: "reports",
     label: "Reports",

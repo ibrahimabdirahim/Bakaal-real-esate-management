@@ -4,8 +4,8 @@
 // that has no agreement, whatever the form submitted.
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { actor, assertTestDatabase, resetTestData } from "@/server/testing";
-import { accountContext, createAccount, createUnit, endAgreement, type NewAccountInput } from "@/server/services/property";
+import { actor, assertTestDatabase, resetTestData, endRentalByMoveOut } from "@/server/testing";
+import { accountContext, createAccount, createUnit, type NewAccountInput } from "@/server/services/property";
 import { issueBilling } from "@/server/services/billing";
 import { createManualInvoice } from "@/server/services/finance";
 import { chooseUnit } from "@/lib/account-context";
@@ -79,7 +79,7 @@ describe("account lookup", () => {
   it("uses the agreement in force on the date: an ended or future agreement is not filled in as current", async () => {
     const u = await unit("D1");
     const { party, agreement } = await account({ party: person("Dated", "0700 100 007"), accountType: "TENANT", unitId: u.id, tenancy: tenancy(800000) });
-    await endAgreement(manager, agreement.id, monthEnd(addMonths(thisMonth, -1)), "Moved out");
+    await endRentalByMoveOut(manager, agreement.id, monthEnd(addMonths(thisMonth, -1)), "Moved out");
     expect(chooseUnit((await accountContext(finance, party.id, addMonths(thisMonth, -1)))!).kind).toBe("one"); // last month: in force
     const now = chooseUnit((await accountContext(finance, party.id, today))!);
     expect(now.kind).toBe("notInForce"); // offered for a final settlement, but not filled in

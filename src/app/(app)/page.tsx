@@ -26,7 +26,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { requirePage } from "@/server/auth/session";
 import type { Actor } from "@/server/auth/actor";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -42,6 +42,7 @@ import { CHART_COLORS, GroupedBarChart, Legend, RingChart } from "@/components/c
 import { AGEING_BUCKETS } from "@/server/ledger";
 import { formatMoney } from "@/lib/money";
 import { addDays, formatDate, formatDateTime, formatMonth, monthEnd, monthStart, todayISO } from "@/lib/dates";
+import { daysLeftText } from "@/lib/agreement-expiry";
 
 export const metadata = { title: "Dashboard" };
 
@@ -175,7 +176,7 @@ function CardLink({ href, children }: { href: string; children: React.ReactNode 
   );
 }
 
-function AttentionRow({ icon: Icon, label, count, href, tone, note }: { icon: LucideIcon; label: string; count: number; href: string; tone: "red" | "amber" | "blue"; note?: string }) {
+function AttentionRow({ icon: Icon, label, count, href, tone, note, children }: { icon: LucideIcon; label: string; count: number; href: string; tone: "red" | "amber" | "blue"; note?: string; /** Details shown under the row (e.g. the next agreements to end). */ children?: ReactNode }) {
   const badge = count === 0 ? "bg-slate-100 text-slate-500" : { red: "bg-red-500 text-white", amber: "bg-amber-500 text-white", blue: "bg-primary-600 text-white" }[tone];
   const iconTone = { red: "text-red-500", amber: "text-amber-500", blue: "text-primary-600" }[tone];
   return (
@@ -189,6 +190,7 @@ function AttentionRow({ icon: Icon, label, count, href, tone, note }: { icon: Lu
         <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${badge}`}>{count}</span>
         <ChevronRight className="size-4 shrink-0 text-slate-400 group-hover:text-primary-600" aria-hidden />
       </Link>
+      {children}
     </li>
   );
 }
@@ -509,7 +511,31 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
               {d.openWorkOrders != null && (
                 <AttentionRow icon={Wrench} label="Open work orders" count={d.openWorkOrders} href="/maintenance" tone={d.urgentWorkOrders ? "red" : "blue"} note={d.urgentWorkOrders ? `${d.urgentWorkOrders} high or urgent` : undefined} />
               )}
-              {d.expiringAgreements != null && <AttentionRow icon={FileSignature} label={`Agreements ending within ${EXPIRING_SOON_DAYS} days`} count={d.expiringAgreements} href="/agreements" tone="amber" />}
+              {d.expiringAgreements != null && <AttentionRow icon={FileSignature} label={`Agreements ending within ${EXPIRING_SOON_DAYS} days`} count={d.expiringAgreements} href="/agreements?ending=30" tone="amber" note={d.expiringSoon && d.expiringAgreements ? `${d.expiringSoon.week} within 7 days · ${d.expiringSoon.today} today` : undefined}>
+                  {/* The next agreements to end (2026-11-24): unit, account, end date and days left; each opens its agreement. */}
+                  {d.expiringNext && d.expiringNext.length > 0 && (
+                    <ul className="mb-2 ml-9 space-y-1" data-expiring-next>
+                      {d.expiringNext.map((a) => {
+                        const left = daysLeftText(a.endDate, today);
+                        const soon = a.endDate <= addDays(today, 7);
+                        return (
+                          <li key={a.id}>
+                            {/* Two short lines: the card's column is narrow beside Recent activity. */}
+                            <Link href={`/agreements/${a.id}`} className="block rounded px-1 py-0.5 text-xs hover:bg-surface">
+                              <span className="block truncate">
+                                <span className="font-medium text-ink">{a.unitNumber}</span> · {a.account}
+                                {a.movingOut && <span className="text-muted"> (moving out)</span>}
+                              </span>
+                              <span className="block text-muted">
+                                {formatDate(a.endDate)} · <span className={soon ? "font-medium text-amber-700" : ""}>{left}</span>
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </AttentionRow>}
               {extraAttention.map((p) => (
                 <AttentionRow key={p.key} icon={EXTRA_ATTENTION[p.key]} label={p.text.charAt(0).toUpperCase() + p.text.slice(1)} count={p.count} href={p.href} tone={p.tone} note={p.detail ?? undefined} />
               ))}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, CalendarClock, Coins, FilePlus2, FileText, Hourglass, Wallet } from "lucide-react";
+import { BookOpen, CalendarClock, Coins, FileText, Hourglass } from "lucide-react";
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
 import { findBuilding } from "@/server/services/common";
@@ -13,7 +13,7 @@ import { StatusBadge } from "@/components/status";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatMonth, fromDbDate, todayISO } from "@/lib/dates";
 import { NoBuilding } from "@/components/no-building";
-import { FinanceTabs } from "./finance-tabs";
+import { BillingActions, FinanceTabs } from "./finance-tabs";
 
 export const metadata = { title: "Billing & Payments" };
 
@@ -38,9 +38,9 @@ export default async function FinanceOverviewPage({ searchParams }: PageProps<"/
         description={period === "custom" ? `Custom range · ${p.label}` : `${p.label} · ${formatDate(d.from)} – ${formatDate(d.to)}`}
         actions={
           <>
-            {can(actor.role, "payments.view") && <ButtonLink variant="secondary" href={`/finance/ledger?${range}`} icon={BookOpen}>Amounts owed ledger</ButtonLink>}
-            {can(actor.role, "invoices.create_manual") && <ButtonLink variant="secondary" href="/invoices/new" icon={FilePlus2}>Create invoice</ButtonLink>}
-            {can(actor.role, "payments.record") && <ButtonLink href="/payments/new" icon={Wallet}>Record payment</ButtonLink>}
+            {can(actor.role, "payments.view") && <ButtonLink variant="secondary" href={`/finance/ledger?${range}`} icon={BookOpen}>Amounts Owed Ledger</ButtonLink>}
+            {/* The same actions as every Billing & Payments page (2026-11-24 audit). */}
+            <BillingActions actor={actor} exportQuery={range} />
           </>
         }
       />
@@ -145,7 +145,7 @@ export default async function FinanceOverviewPage({ searchParams }: PageProps<"/
           className="h-full"
           title="Upcoming billing"
           description="Invoices due from today, and this month's billing not yet issued (approved rules only)"
-          actions={can(actor.role, "billing.preview") ? <Link href="/billing" className="text-sm font-medium text-primary-600 hover:underline">Billing runs</Link> : null}
+          actions={can(actor.role, "billing.preview") ? <Link href="/billing" className="text-sm font-medium text-primary-600 hover:underline">Generate Bills</Link> : null}
         >
           {upcoming.length === 0 ? (
             <EmptyState icon={CalendarClock}>Nothing due or waiting to be billed.</EmptyState>

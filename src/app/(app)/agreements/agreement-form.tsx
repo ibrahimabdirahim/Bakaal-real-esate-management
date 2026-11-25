@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ActionForm, Select, SubmitButton, TextArea, TextInput } from "@/components/forms";
+import { Notice } from "@/components/ui";
 import type { ActionState } from "@/server/action";
 import { AGREEMENT_TYPE_LABELS } from "./labels";
 
@@ -12,13 +13,18 @@ export function AgreementForm({
   units,
   parties,
   defaults,
+  notReady = {},
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   units: Option[];
   parties: Option[];
   defaults: { unitId?: string; partyId?: string };
+  /** Units whose readiness (after a move-out) is not Ready: unit id → number and readiness label. Informational only. */
+  notReady?: Record<string, { unitNumber: string; readiness: string }>;
 }) {
   const [type, setType] = useState<"RENTAL" | "OWNERSHIP" | "MANAGEMENT">("RENTAL");
+  const [unitId, setUnitId] = useState(defaults.unitId ?? "");
+  const flagged = notReady[unitId];
   return (
     <ActionForm action={action}>
       <Select
@@ -37,9 +43,15 @@ export function AgreementForm({
         }
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Select label="Unit" name="unitId" required defaultValue={defaults.unitId ?? ""} placeholder="Choose a unit" options={units} />
+        <Select label="Unit" name="unitId" required value={unitId} onChange={(e) => setUnitId(e.target.value)} placeholder="Choose a unit" options={units} />
         <Select label={type === "RENTAL" ? "Tenant" : "Owner"} name="partyId" required defaultValue={defaults.partyId ?? ""} placeholder="Choose an account" options={parties} />
       </div>
+      {/* Readiness after the unit's last move-out (2026-11-24): a notice only, never a block; it changes nothing. */}
+      {flagged && (
+        <div data-readiness-warning>
+          <Notice>{`Unit ${flagged.unitNumber} is currently marked “${flagged.readiness}” following its last move-out. You can still continue creating this agreement.`}</Notice>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <TextInput label="Start date" name="startDate" type="date" required />
         <TextInput label="End date" name="endDate" type="date" hint="Leave empty if open-ended" />

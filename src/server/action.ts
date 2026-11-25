@@ -18,6 +18,8 @@ export type ActionState =
       duplicates?: { id: string; displayName: string; archived: boolean; reasons: string[] }[];
       /** The submitted values, shown again so the user does not have to retype them. */
       values?: Record<string, string>;
+      /** A check-only submission passed every check without saving (e.g. Register Unit & Account's review step), with notes for review. */
+      reviewed?: { notes: string[] };
     }
   | undefined;
 

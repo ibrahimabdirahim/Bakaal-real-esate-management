@@ -10,7 +10,9 @@ import { ActionForm, Select, SubmitButton, TextInput } from "@/components/forms"
 import { formatDate, fromDbDate, optionalFromDbDate, todayISO } from "@/lib/dates";
 import { AGREEMENT_TYPE_LABELS, CHARGE_CATEGORY_LABELS } from "../labels";
 import { addChargeAction, cancelAgreementAction, endAgreementAction, endChargeAction } from "../actions";
-import { StatusBadge } from "@/components/status";
+import { startMoveOutAction } from "../../move-outs/actions";
+import { cancelReasonText } from "@/lib/move-out";
+import { AgreementStatusBadge } from "@/components/status";
 import { FileSignature } from "lucide-react";
 
 export default async function AgreementPage({ params }: PageProps<"/agreements/[id]">) {
@@ -21,6 +23,9 @@ export default async function AgreementPage({ params }: PageProps<"/agreements/[
   const { agreement: a, invoices } = data;
   const manage = can(actor.role, "agreements.manage") && a.status === "ACTIVE";
   const today = todayISO();
+  // Move-outs (2026-11-23): the one in progress or completed, and any cancelled ones (kept, read-only).
+  const current = a.moveOuts.find((m) => m.status !== "CANCELLED");
+  const cancelled = a.moveOuts.filter((m) => m.status === "CANCELLED");
 
   return (
     <>
@@ -29,7 +34,7 @@ export default async function AgreementPage({ params }: PageProps<"/agreements/[
         back={{ href: `/accounts/${a.partyId}?tab=agreement`, label: a.party.displayName }}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge kind="agreement" status={a.status} />
+            <AgreementStatusBadge status={a.status} endDate={a.endDate} />
             <Link href={`/accounts/${a.partyId}`} className="text-primary-600 hover:underline">{a.party.displayName}</Link>
           </span>
         }
@@ -132,8 +137,51 @@ export default async function AgreementPage({ params }: PageProps<"/agreements/[
         </Card>
       )}
 
+      {a.type === "RENTAL" && (manage || a.moveOuts.length > 0) && (
+        <Card title="Tenant move-out" id="move-out" className="mt-6 scroll-mt-20">
+          {current ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-slate-600">
+                {current.status === "COMPLETED"
+                  ? "The move-out was finalised and the agreement ended through it. Its inspection, handover, readings and documents are kept."
+                  : "A move-out is in progress. The agreement stays active, and is billed as usual, until the move-out is finalised."}
+              </p>
+              <ButtonLink variant={current.status === "COMPLETED" ? "secondary" : "primary"} href={`/move-outs/${current.id}`}>
+                {current.status === "COMPLETED" ? "View Move-Out" : "Continue Move-Out"}
+              </ButtonLink>
+            </div>
+          ) : manage ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="max-w-2xl text-sm text-slate-600">
+                Record the tenant&apos;s notice, inspection, meter readings, keys and a financial review, then finalise to end this agreement on the move-out date. Starting a move-out changes nothing on the agreement, account or invoices.
+              </p>
+              <ActionForm action={startMoveOutAction.bind(null, a.id)}>
+                <SubmitButton>Initiate Move-Out</SubmitButton>
+              </ActionForm>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">No move-out in progress.</p>
+          )}
+          {cancelled.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3" data-cancelled-move-outs>
+              <p className="text-xs font-medium text-muted">Cancelled move-outs (kept for the record)</p>
+              <ul className="mt-1 space-y-1 text-sm">
+                {cancelled.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/move-outs/${c.id}`} className="text-primary-600 hover:underline">{`Started ${formatDate(todayISO(c.createdAt))}`}</Link>
+                    <span className="text-muted">{` · cancelled ${c.cancelledAt ? formatDate(todayISO(c.cancelledAt)) : ""}: ${cancelReasonText(c.cancelReason, c.cancelReasonOther) ?? "—"}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+
       {manage && a.status === "ACTIVE" && (
         <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+          {/* Rental agreements end through the move-out (above); ownership and management agreements here. */}
+          {a.type !== "RENTAL" && (
           <Card title="End agreement" id="end" className="scroll-mt-20">
             <Notice tone="blue">
               Recurring billing stops after the end date. Earlier invoices and unpaid debts are kept. A part-month is not billed automatically; if a final charge is authorised, prepare a final settlement invoice for review.
@@ -144,6 +192,7 @@ export default async function AgreementPage({ params }: PageProps<"/agreements/[
               <SubmitButton variant="danger" confirm="End this agreement?">End agreement</SubmitButton>
             </ActionForm>
           </Card>
+          )}
           {invoices.length === 0 && (
             <Card title="Cancel (entered in error)" id="cancel" className="scroll-mt-20">
               <p className="text-sm text-slate-600">Only possible while no invoice exists for this agreement. The record is kept, marked cancelled.</p>

@@ -1,19 +1,19 @@
 import Link from "next/link";
-import { BillingSections, FinanceTabs } from "../finance/finance-tabs";
+import { BillingActions, FinanceTabs } from "../finance/finance-tabs";
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
 import { getBillingRun, listBillingRuns, outcomeCounts, previewBilling } from "@/server/services/billing";
 import { LINE_CATEGORIES, type BillingPreview, type LineCategory } from "@/server/billing/compute";
 import { BusinessError } from "@/server/auth/actor";
-import { Badge, Card, Money, Notice, Table, Td } from "@/components/ui";
+import { Badge, Card, Money, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
-import { addMonths, formatDate, formatDateTime, formatMonth, fromDbDate, monthStart, todayISO } from "@/lib/dates";
+import { addMonths, formatDate, formatDateTime, formatMonth, fromDbDate, monthEnd, monthStart, todayISO } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { AGREEMENT_TYPE_LABELS, CHARGE_CATEGORY_LABELS } from "../agreements/labels";
 import { issueBillingAction } from "./actions";
 import { CheckCircle2 } from "lucide-react";
 
-export const metadata = { title: "Billing runs" };
+export const metadata = { title: "Generate Bills" };
 
 const EXCEPTION_LABELS = {
   PARTIAL_PERIOD: "Part month",
@@ -27,8 +27,9 @@ const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : typeo
 const typesLabel = (types: LineCategory[]) => (types.length === 0 || types.length === LINE_CATEGORIES.length ? "All charge types" : types.map((t) => CHARGE_CATEGORY_LABELS[t]).join(", "));
 
 /**
- * Billing runs and bulk billing (F65): choose the month, the charge types and the accounts (all, or
- * chosen ones), preview, then confirm. The preview creates nothing; on confirm the server
+ * Generate Bills (F65; one entry point since 2026-11-24, Billing Tools): choose the month, the charge
+ * types and the accounts (all, or chosen ones — bulk billing), preview, then confirm. ?view=history shows
+ * the billing runs instead (Billing History). The preview creates nothing; on confirm the server
  * recalculates and bills only charges not yet billed for the month, then shows the run's report.
  */
 export default async function BillingPage({ searchParams }: PageProps<"/billing">) {
@@ -41,18 +42,20 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
   const choose = sp.choose === "1";
   const partyIds = choose ? many(sp.partyId).filter((id) => /^[a-z0-9_-]{1,64}$/i.test(id)) : [];
   const run = typeof sp.run === "string" ? await getBillingRun(actor, sp.run) : null;
+  const history = sp.view === "history";
 
   let all: BillingPreview | null = null;
   let preview: BillingPreview | null = null;
   let error: string | null = null;
-  try {
+  // Billing History needs no preview.
+  if (!history) try {
     all = await previewBilling(actor, period, { categories });
     preview = choose ? (partyIds.length ? await previewBilling(actor, period, { categories, partyIds }) : null) : all;
   } catch (e) {
     if (e instanceof BusinessError) error = e.message;
     else throw e;
   }
-  const runs = await listBillingRuns(actor);
+  const runs = history ? await listBillingRuns(actor) : [];
   const canIssue = can(actor.role, "billing.issue");
 
   // Accounts with an agreement in force this month (for "choose accounts"), each once.
@@ -65,14 +68,26 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
   const counts = preview ? outcomeCounts(preview) : null;
   const held = preview ? preview.exceptions.filter((e) => e.code !== "ALREADY_INVOICED") : [];
   const already = preview ? preview.exceptions.filter((e) => e.code === "ALREADY_INVOICED") : [];
+  // Agreements ending within the billing month (an invoice only when the end date is the month's last day;
+  // otherwise held for review as a part month) — shown so the end is not a surprise next month.
+  const endsThisMonth = (d: string | null) => !!d && d >= period && d <= monthEnd(period);
+  const endingCount = preview ? new Set([...preview.invoices, ...held].filter((x) => endsThisMonth(x.endDate)).map((x) => x.agreementId)).size : 0;
   const eligible = preview ? new Set([...preview.invoices, ...preview.exceptions, ...preview.nothingToBill, ...preview.reviews].map((x) => x.partyId)).size : 0;
   const scopeText = `${formatMonth(period)} · ${typesLabel(categories)} · ${choose ? `${partyIds.length} chosen account(s)` : "all accounts"}`;
 
   return (
     <>
-      <h1 className="sr-only">Billing runs</h1>
-      <FinanceTabs actor={actor} current="billing" />
-      <BillingSections actor={actor} current="runs" />
+      <PageHeader
+        title={history ? "Billing History" : "Generate Bills"}
+        back={{ href: "/invoices", label: "Billing & Payments" }}
+        description={
+          history
+            ? "Every billing run: the month, charge types and accounts billed, who issued it, and what was created or skipped."
+            : "One workflow for every recurring charge: rent, service and shared charges, and management fees. Choose the month, the charge types and the accounts (all, or chosen ones), preview, then confirm. Nothing is billed twice."
+        }
+        actions={<BillingActions actor={actor} month={period} />}
+      />
+      <FinanceTabs actor={actor} current="tools" />
 
       {run && (
         <Card title="Billing run result" className="mb-6" description={`${formatMonth(fromDbDate(run.periodStart))} · ${typesLabel(run.chargeTypes)} · ${run.partyIds.length ? `${run.partyIds.length} chosen account(s)` : "all accounts"} · ${run.source === "REGISTRATION" ? "first invoice when the account was added" : "billing run"} · ${run.issuedBy}, ${formatDateTime(run.issuedAt)}`}>
@@ -108,6 +123,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
         </Card>
       )}
 
+      {!history && (<>
       <Card title="1. What to bill">
         <form method="get" action="/billing" className="space-y-4" aria-label="What to bill">
           <div className="flex flex-wrap items-end gap-6">
@@ -159,14 +175,16 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
 
       {preview && counts && (
         <Card title="2. Preview — nothing is created until you confirm" description={scopeText} className="mt-6">
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6" data-billing-preview>
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-billing-preview>
             {[
               ["Accounts in scope", eligible],
-              ["Invoices to create", preview.invoices.length],
+              ["Invoices to create (eligible)", preview.invoices.length],
               ["Total to bill", formatMoney(counts.total)],
+              ["Ending this month", endingCount],
               ["Already billed (skipped)", counts.alreadyBilled],
-              ["No charge of these types", counts.notApplicable],
               ["Needs review", counts.review],
+              ["No charge of these types (skipped)", counts.notApplicable],
+              ["Agreement ended (not billed)", preview.ended.length],
             ].map(([k, v]) => (
               <div key={String(k)} className="rounded-lg border border-line bg-surface/50 px-3 py-2">
                 <dt className="text-xs text-muted">{k}</dt>
@@ -201,6 +219,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
                 <Td>
                   {i.partyName}
                   <span className="block text-xs text-slate-500">{AGREEMENT_TYPE_LABELS[i.agreementType]}</span>
+                  {endsThisMonth(i.endDate) && <span className="block text-xs font-medium text-amber-700" data-ending>{`Agreement ends ${formatDate(i.endDate)} — last month billed`}</span>}
                 </Td>
                 <Td wrap>
                   <ul>
@@ -229,7 +248,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
                 <Td>{e.unitNumber}</Td>
                 <Td>{e.partyName}</Td>
                 <Td><Badge tone="amber">{EXCEPTION_LABELS[e.code]}</Badge></Td>
-                <Td wrap className="text-slate-700">{e.message} <Link href={`/agreements/${e.agreementId}`} className="text-primary-600 hover:underline">Open agreement</Link></Td>
+                <Td wrap className="text-slate-700">
+                  {e.message}
+                  {endsThisMonth(e.endDate) && <span className="block text-xs font-medium text-amber-700" data-ending>{`Agreement ends ${formatDate(e.endDate)}.`}</span>}{" "}
+                  <Link href={`/agreements/${e.agreementId}`} className="text-primary-600 hover:underline">Open agreement</Link>
+                </Td>
               </tr>
             ))}
             {preview.reviews.map((r) => (
@@ -258,13 +281,31 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
         </Card>
       )}
 
+      {preview && preview.ended.length > 0 && (
+        <Card title={`Agreement ended — not billed for ${formatMonth(period)}`} className="mt-6" id="ended-agreements">
+          <Table head={["Unit", "Account", "Ended", "Why"]}>
+            {preview.ended.map((e) => (
+              <tr key={e.agreementId}>
+                <Td>{e.unitNumber}</Td>
+                <Td>{e.partyName}</Td>
+                <Td>{formatDate(e.endDate)}</Td>
+                <Td wrap className="text-slate-700">No agreement is billed after its end date. Earlier invoices and any balance are kept. <Link href={`/agreements/${e.agreementId}`} className="text-primary-600 hover:underline">Open agreement</Link></Td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+
       {preview && preview.nothingToBill.length > 0 && (
         <Card title="No charge of the chosen types — not applicable" className="mt-6">
           <p className="text-sm text-slate-600">{preview.nothingToBill.map((n) => `${n.partyName} (Unit ${n.unitNumber})`).join(" · ")}</p>
         </Card>
       )}
 
-      <Card title="Billing run history" className="mt-6">
+      </>)}
+
+      {history && (
+      <Card title="Billing runs" id="billing-history">
         <Table head={["Month", "Charge types", "Accounts", "Source", "Issued", "Invoices", "Total", "Already billed", "Held for review", ""]} empty="No billing runs yet.">
           {runs.map((r) => (
             <tr key={r.id}>
@@ -277,11 +318,12 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
               <Td>{r.totalAmount != null ? <Money cents={r.totalAmount} /> : "—"}</Td>
               <Td>{r.alreadyBilledCount ?? "—"}</Td>
               <Td>{r.reviewCount ?? r.skippedCount}</Td>
-              <Td className="w-px"><Link href={`/billing?run=${r.id}&month=${fromDbDate(r.periodStart)}`} className="text-sm text-primary-600 hover:underline">Report</Link></Td>
+              <Td className="w-px"><Link href={`/billing?view=history&run=${r.id}`} className="text-sm text-primary-600 hover:underline">Report</Link></Td>
             </tr>
           ))}
         </Table>
       </Card>
+      )}
     </>
   );
 }

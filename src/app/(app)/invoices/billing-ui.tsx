@@ -44,7 +44,7 @@ export function NoInvoices({ createHref, filtered }: { createHref: string | null
         <FileText className="size-7" aria-hidden />
       </span>
       <p className="mt-2 text-base font-semibold text-ink">No invoices found</p>
-      <p className="max-w-sm text-sm text-slate-500">{filtered ? "Try adjusting your filters or create a new invoice." : "No invoices for this billing period yet. Create one, or generate the month's bills from More actions."}</p>
+      <p className="max-w-sm text-sm text-slate-500">{filtered ? "Try adjusting your filters or create a new invoice." : "No invoices for this billing period yet. Create one, or generate the month's bills from Billing Tools → Generate Bills."}</p>
       {createHref && (
         <span className="mt-3">
           <ButtonLink href={createHref} icon={Plus}>Create Invoice</ButtonLink>

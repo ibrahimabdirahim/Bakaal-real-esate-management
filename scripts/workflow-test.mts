@@ -3,6 +3,7 @@
 // throw-away staff accounts, and submits forms exactly as a browser without JavaScript
 // would. Usage: npm run build && npm run test:workflow
 import { spawn } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { db } from "@/server/db";
 import { hashPassword } from "@/server/auth/password";
@@ -119,9 +120,11 @@ try {
     addressBlocked.html.includes("Too many failed sign-ins from this network") && otherAddress.status === 303,
     `${addressBlocked.status} / ${otherAddress.status}`,
   );
+  // The newest migration folder (names start with their timestamp), so this check follows new migrations.
+  const latestMigration = readdirSync("prisma/migrations", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort().at(-1);
   const health = await fetch(`${BASE}/api/health`, { redirect: "manual" });
   const healthBody = health.status === 200 ? await health.json() : null;
-  check("the health check answers without a session: database ok and the latest migration applied", health.status === 200 && healthBody?.status === "ok" && healthBody?.storage === "ok" && healthBody?.latestMigration === "20261029120000_billed_charges", JSON.stringify(healthBody));
+  check("the health check answers without a session: database ok and the latest migration applied", health.status === 200 && healthBody?.status === "ok" && healthBody?.storage === "ok" && healthBody?.latestMigration === latestMigration, JSON.stringify(healthBody));
 
   const manager = await login("manager@workflow.test");
   check("manager signs in", !!manager.cookie && manager.status === 303);
@@ -130,22 +133,24 @@ try {
   const admin = (await login("admin@workflow.test")).cookie;
   const M = manager.cookie;
 
-  const unit = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "W-1", floor: "1", unitType: "Store", notes: "" });
+  // Register Unit & Account (2026-11-20): Unit Only, confirmed (the review step is checked further down).
+  const unitOnly = { registrationType: "UNIT_ONLY", step: "confirm", unitNotes: "" };
+  const unit = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "W-1", floor: "1", unitType: "Store", ...unitOnly });
   const unitId = idFrom(unit.location, "/units/");
   check("create unit redirects to the unit", unit.status === 303 && !!unitId, `${unit.status} ${unit.location}`);
-  const dup = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "W-1", floor: "", unitType: "", notes: "" });
+  const dup = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "W-1", floor: "", unitType: "", ...unitOnly });
   check("duplicate unit number is refused with a message", dup.html.includes("already exists"));
-  const dupCase = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "w-1", floor: "", unitType: "", notes: "" });
+  const dupCase = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "w-1", floor: "", unitType: "", ...unitOnly });
   check("a unit number differing only in case is refused", dupCase.html.includes("registered as “W-1”"));
   check("a refused unit keeps what was typed and creates nothing", dupCase.html.includes('value="w-1"') && (await db.unit.count({ where: { unitNumber: { equals: "w-1", mode: "insensitive" } } })) === 1);
-  const blankUnit = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "   ", floor: "", unitType: "", notes: "" });
+  const blankUnit = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "   ", floor: "", unitType: "", ...unitOnly });
   check("a blank Unit ID/Name is refused", blankUnit.html.includes("Unit ID/Name is required.") && (await db.unit.count()) === 1);
   const addForm = (await getPage("/units/new", M)).html;
   check(
-    "Add Unit: title, the fields, Cancel back to Units and Save Unit; no rent row; occupancy and tax are shown but not submitted",
-    addForm.includes(">Add Unit</h1>") && addForm.includes("Enter the unit details for this property.") && addForm.includes(">Save Unit<") && />Cancel</.test(addForm) &&
-      addForm.includes('href="/units"') && addForm.includes(">Unit ID/Name") && addForm.includes(">Notes (optional)") && !addForm.includes("Rent Amount") && !addForm.includes("Set in the rental agreement") && addForm.includes("Not set up") &&
-      !/name="(rentAmount|taxRate|occupied|billType|billAmount)"/.test(addForm),
+    "Register Unit & Account: title, Unit & Account / Unit Only, the unit fields, the building, Review & Continue and Cancel back to Units; no rent or tax on the unit",
+    addForm.includes(">Register Unit &amp; Account<") && addForm.includes("Register a unit and its tenant or owner in one step.") && addForm.includes('value="UNIT_AND_ACCOUNT"') && addForm.includes('value="UNIT_ONLY"') &&
+      addForm.includes(">Review &amp; Continue<") && />Cancel</.test(addForm) && addForm.includes('href="/units"') && addForm.includes(">Unit ID / Name") && addForm.includes('name="unitNotes"') &&
+      addForm.includes(`>${(await db.building.findFirstOrThrow()).name}<`) && !/name="(taxRate|occupied|billType|billAmount)"/.test(addForm) && addForm.includes("data-registration-summary"),
   );
 
   // Building capacity and registration progress.
@@ -163,13 +168,13 @@ try {
   check("a manager cannot change the capacity by replaying the form", (await db.building.findFirstOrThrow()).totalUnits === 5);
   const unitsAfter = await getPage("/units", M);
   check(
-    "units page shows capacity, registered and remaining",
-    unitsAfter.html.includes("Total building units") && unitsAfter.html.includes("1 of 5 units registered (20%)") && unitsAfter.html.includes("Remaining to register"),
+    "Units & Accounts shows the units registered against the building's capacity, and what remains (Total Units card)",
+    unitsAfter.html.includes(">Total Units<") && /data-units-summary[\s\S]*?>1<[\s\S]*?of 5 in the building · 4 to register/.test(unitsAfter.html),
   );
-  const unit2 = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "W-2", floor: "", unitType: "", notes: "" });
+  const unit2 = await submit("/units/new", M, 'name="unitNumber"', { unitNumber: "W-2", floor: "", unitType: "", ...unitOnly });
   const unit2Page = await getPage(unit2.location, M);
   check("after adding a unit the progress is updated immediately", unit2.location.endsWith("?created=1") && unit2Page.html.includes("2 of 5 units registered; 3 remaining to register"));
-  check("units page reflects the new count", (await getPage("/units", M)).html.includes("2 of 5 units registered (40%)"));
+  check("Units & Accounts reflects the new count", (await getPage("/units", M)).html.includes("of 5 in the building · 3 to register"));
   const capacityDash = await getPage("/", M);
   check(
     "the dashboard shows the building, unpaid balances, payments with collection rate, occupancy, arrears and more actions",
@@ -346,6 +351,23 @@ try {
     issue.status === 303 && issue.location.includes("/billing?run=") && runReport.html.includes("Completed: 1 invoice(s) issued") && runReport.html.includes(">Already billed (skipped)<") && runReport.html.includes(">Failed<"),
     `${issue.status} ${issue.location}`,
   );
+  // Generate Bills (one workflow, 2026-11-24): the old per-type and bulk links still open it with their choice made;
+  // several charge types and chosen accounts preview together; Billing History is a separate view.
+  const oneType = (await getPage(`/billing?month=${start}&types=RENT`, finance)).html;
+  const chosen = (await getPage(`/billing?month=${start}&choose=1`, finance)).html;
+  const mixed = (await getPage(`/billing?month=${start}&types=RENT&types=SERVICE_CHARGE&choose=1&partyId=${partyId}`, finance)).html;
+  check(
+    "Generate Bills: the old Generate-Rent and Bulk links still open it with that choice; several charge types with chosen accounts preview together",
+    oneType.includes(">Generate Bills<") && /<input[^>]*checked=""[^>]*value="RENT"/.test(oneType) && !/<input[^>]*checked=""[^>]*value="SERVICE_CHARGE"/.test(oneType) &&
+      chosen.includes("Tick one or more accounts, then press Preview") && mixed.includes("Rent, Service charge · 1 chosen account(s)") && mixed.includes("data-billing-preview"),
+  );
+  const historyView = (await getPage("/billing?view=history", finance)).html;
+  const generateView = (await getPage(`/billing?month=${start}`, finance)).html;
+  check(
+    "Billing History lists the runs (with their report) apart from the Generate Bills workflow",
+    historyView.includes(">Billing History<") && historyView.includes('id="billing-history"') && historyView.includes("/billing?view=history&amp;run=") && !historyView.includes('aria-label="What to bill"') &&
+      generateView.includes('aria-label="What to bill"') && !generateView.includes('id="billing-history"'),
+  );
   const again = await getPage(`/billing?month=${start}`, finance);
   check("re-running the month offers nothing new: the charges are listed as already billed", again.html.includes("Already billed for this month — skipped") && !again.html.includes(">Issue ") && again.html.includes("Nothing new to bill"));
   const invoice = await db.invoice.findFirstOrThrow({ where: { agreementId } });
@@ -418,15 +440,24 @@ try {
   const ws = await getPage("/finance", finance);
   check(
     "the workspace overview separates billed, verified, pending and outstanding money; unallocated money shows on Payments",
-    ws.status === 200 && ["Billed", "Verified payments", "Pending verification", "Outstanding"].every((t) => ws.html.includes(`>${t}<`)) && ws.html.includes("Create invoice") && ws.html.includes("Record payment") &&
+    ws.status === 200 && ["Billed", "Verified payments", "Pending verification", "Outstanding"].every((t) => ws.html.includes(`>${t}<`)) && ws.html.includes(">Create Invoice<") && ws.html.includes(">Record Payment<") && ws.html.includes(">Billing Tools<") && ws.html.includes(">Amounts Owed Ledger<") &&
       (await getPage("/payments", finance)).html.includes("Unallocated (for review)"),
   );
   const billingHome = (await getPage("/invoices", finance)).html;
+  const TOOLS = [">Generate Bills<", ">Billing History<", ">Credit Notes<", ">Notices &amp; Arrears<", ">Export Billing Report (CSV)<"];
   check(
-    "Billing & Payments opens on the current month with the four summary cards and a More actions menu that leads to real operations",
+    "Billing & Payments: the four summary cards; Create Invoice and Record Payment, and one compact Billing Tools menu (no long list of Generate actions)",
     billingHome.includes(">Billing &amp; Payments<") && billingHome.includes("data-billing-summary") && ["Total tenants", "Total billed", "Paid / credited", "Outstanding balance"].every((t) => billingHome.includes(t)) &&
-      billingHome.includes("More actions") && billingHome.includes("&amp;types=RENT") && billingHome.includes("&amp;types=MANAGEMENT_FEE") && billingHome.includes("&amp;choose=1") && billingHome.includes("/api/billing-report?download=1"),
-    [">Billing &amp; Payments<", "data-billing-summary", "Total tenants", "Total billed", "Paid / credited", "Outstanding balance", "More actions", "&amp;types=RENT", "&amp;types=MANAGEMENT_FEE", "&amp;choose=1", "/api/billing-report?download=1"].filter((t) => !billingHome.includes(t)).join(" | "),
+      billingHome.includes(">Create Invoice<") && billingHome.includes(">Record Payment<") && billingHome.includes(">Billing Tools<") && TOOLS.every((t) => billingHome.includes(t)) &&
+      billingHome.includes("/api/billing-report?download=1") && !billingHome.includes("More actions") && !billingHome.includes("Generate Rent Invoices") && !billingHome.includes("Bulk Create Invoices") && !billingHome.includes('aria-label="Billing sections"'),
+    [">Billing &amp; Payments<", ">Create Invoice<", ">Record Payment<", ">Billing Tools<", ...TOOLS, "/api/billing-report?download=1"].filter((t) => !billingHome.includes(t)).join(" | ") +
+      ` present:${["More actions", "Generate Rent Invoices", "Bulk Create Invoices", 'aria-label="Billing sections"'].filter((t) => billingHome.includes(t)).join(",")}`,
+  );
+  const toolPages = await Promise.all(["/payments", "/notices", "/invoices?view=credit-notes", "/billing", "/billing?view=history"].map(async (path) => [path, (await getPage(path, finance)).html] as const));
+  check(
+    "every Billing & Payments page has the same header actions and Billing Tools menu, and no second row of section links",
+    toolPages.every(([, h]) => h.includes(">Billing Tools<") && TOOLS.every((t) => h.includes(t)) && h.includes(">Record Payment<") && !h.includes('aria-label="Billing sections"')),
+    toolPages.filter(([, h]) => !h.includes(">Billing Tools<") || h.includes('aria-label="Billing sections"')).map(([p]) => p).join(", "),
   );
   const billingCsv = await fetch(`${BASE}/api/billing-report?download=1`, { headers: { cookie: finance } });
   const billingCsvText = (await billingCsv.text()).replace(/^\uFEFF/, "");
@@ -438,8 +469,8 @@ try {
   const workspaceTabs = (html: string) => [...(html.match(/<nav aria-label="Billing and payments"[\s\S]*?<\/nav>/)?.[0] ?? "").matchAll(/>([^<>]+)<\/a>/g)].map((x) => x[1]);
   check("the workspace has two lists, Invoices and Payments (the overview is a link beside them)", JSON.stringify(workspaceTabs(invTabs)) === JSON.stringify(["Invoices", "Payments", "Billing overview"]), workspaceTabs(invTabs).join(", "));
   check(
-    "Invoices keeps credit notes, notices & arrears and billing runs one click away, with Create Invoice, Record Payment, the nine list columns and an Actions menu per row",
-    ['href="/invoices?view=credit-notes"', 'href="/notices"', 'href="/billing"'].every((t) => invTabs.includes(t)) && invTabs.includes(">Create Invoice<") && invTabs.includes(">Record Payment<") &&
+    "Invoices keeps credit notes, notices & arrears and billing history one click away (Billing Tools), with Create Invoice, Record Payment, the nine list columns and an Actions menu per row",
+    ['href="/invoices?view=credit-notes"', 'href="/notices"', 'href="/billing?view=history"'].every((t) => invTabs.includes(t)) && invTabs.includes(">Create Invoice<") && invTabs.includes(">Record Payment<") &&
       [">Invoice<", ">Account / Unit<", ">Billing Period<", ">Due Date<", ">Amount (KES)<", ">Paid (KES)<", ">Outstanding (KES)<", ">Status<", ">Actions<"].every((t) => invTabs.includes(t)) &&
       ![">Charges<", ">Invoice date<", ">Credits<"].some((t) => invTabs.includes(t)) && invTabs.includes(`aria-label="Actions for ${invoice.number}"`) &&
       invTabs.includes(`href="/payments/new?partyId=${partyId}&amp;invoiceId=${invoice.id}"`) && invTabs.includes("Issued invoices are kept for the record"),
@@ -533,7 +564,10 @@ try {
   const unallocatedPage = await getPage("/payments?unallocated=1", finance);
   check("the unallocated-payments link opens the payments with money not yet applied", unallocatedPage.status === 200 && unallocatedPage.html.includes("money not yet applied to any invoice"));
   const occupiedUnits = await getPage("/units?occupancy=OCCUPIED", admin);
-  check("the occupied-units link opens the unit register filtered to occupied units", occupiedUnits.status === 200 && occupiedUnits.html.includes('value="OCCUPIED" selected'));
+  check(
+    "the occupied-units link opens Units & Accounts on the Occupied tab",
+    occupiedUnits.status === 200 && /<a[^>]*aria-current="true"[^>]*>Occupied<|<a[^>]*href="\/units\?occupancy=OCCUPIED"[^>]*aria-current="true"/.test(occupiedUnits.html),
+  );
   const customFrom = monthStart(todayISO());
   const customDash = (await getPage(`/?period=custom&from=${customFrom}&to=${todayISO()}`, finance)).html;
   check(
@@ -779,9 +813,14 @@ try {
   check("the refused save leaves its uploaded document unlinked", (await db.document.findUniqueOrThrow({ where: { id: orphanDoc.id } })).ownerId === null);
   check("the entered details are kept after a refused save", takenUnit.html.includes('value="Second Tenant"'));
   const navHtml = (await getPage("/", MG)).html;
-  check("the Tenants group holds Accounts only (no Agreements entry); agreements still open", /aria-controls="nav-tenants"[\s\S]*?href="\/accounts"[\s\S]*?>Accounts<\/span>/.test(navHtml) && !/href="\/agreements"/.test(sidebarOf(navHtml)) && (await getPage("/agreements", MG)).status === 200);
+  check(
+    "accounts and agreements have no sidebar entries of their own (Units & Accounts); both still open",
+    !/href="\/(accounts|agreements)"/.test(sidebarOf(navHtml)) && (await getPage("/agreements", MG)).status === 200 && (await getPage("/accounts", MG)).status === 200,
+  );
+  const isCurrent = (nav: string, href: string) => new RegExp(`<a\\b[^>]*aria-current="page"[^>]*href="${href}"|<a\\b[^>]*href="${href}"[^>]*aria-current="page"`).test(nav);
   const agNav = sidebarOf((await getPage("/agreements", MG)).html);
-  check("an agreement page highlights Accounts in the sidebar", /<a\b[^>]*aria-current="page"[^>]*href="\/accounts"|<a\b[^>]*href="\/accounts"[^>]*aria-current="page"/.test(agNav));
+  const acNav = sidebarOf((await getPage(`/accounts/${partyId}`, MG)).html);
+  check("agreement and account pages highlight Units & Accounts in the sidebar", isCurrent(agNav, "/units") && isCurrent(acNav, "/units"));
 
   // ---------------------------------------------------------------- authentication and sessions
   const loginPage = await fetch(`${BASE}/login`);
@@ -872,12 +911,14 @@ try {
   );
   const mainNav = adminNav.match(/<nav aria-label="Main"[\s\S]*?<\/nav>/)?.[0] ?? "";
   const topLevel = [...mainNav.matchAll(/<li><(?:a|button)[^>]*>(?:(?!<\/(?:a|button)>)[\s\S])*?<span class="[^"]*">([^<]+)<\/span>/g)].map((x) => x[1]);
-  check("the sidebar has exactly seven main entries, in order", JSON.stringify(topLevel) === JSON.stringify(["Dashboard", "Financials", "Tenants", "Property/Unit", "Reports", "Communication", "Settings"]), topLevel.join(", "));
+  check(
+    "the sidebar's main entries, in order: Units & Accounts, Maintenance and Staff & Tasks are direct entries",
+    JSON.stringify(topLevel) === JSON.stringify(["Dashboard", "Financials", "Units &amp; Accounts", "Maintenance", "Staff &amp; Tasks", "Reports", "Communication", "Settings"]),
+    topLevel.join(", "),
+  );
   const groupOf = (key: string) => [...(mainNav.match(new RegExp(`<ul id="nav-${key}"[\\s\\S]*?</ul>`))?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((x) => x[1]);
   const wantGroups: Record<string, string[]> = {
     financials: ["/invoices", "/expenses"],
-    tenants: ["/accounts"],
-    property: ["/units", "/maintenance", "/staff"],
     reports: ["/reports", "/documents"],
     communication: ["/notices"],
     settings: ["/settings", "/settings/users", "/audit"],
@@ -889,7 +930,7 @@ try {
   check("no page appears twice in the sidebar", new Set(allHrefs).size === allHrefs.length, allHrefs.join(", "));
   check("on the dashboard every group is closed; Dashboard is the current page", !/<ul id="nav-[^"]+"(?![^>]*hidden)/.test(mainNav) && JSON.stringify(currentOf(mainNav)) === '["/"]', currentOf(mainNav).join(", "));
   const onSalaries = sidebarOf((await getPage("/staff/salaries", admin)).html);
-  check("a salary page highlights Staff & Tasks and opens Property/Unit", /<ul id="nav-property"(?![^>]*hidden)/.test(onSalaries) && JSON.stringify(currentOf(onSalaries)) === '["/staff"]' && /<ul id="nav-financials"[^>]*hidden/.test(onSalaries), `${currentOf(onSalaries).join(", ")} ${onSalaries.match(/<ul id="nav-[a-z]+"[^>]*>/g)?.join(" ")}`);
+  check("a salary page highlights Staff & Tasks; the groups stay closed", JSON.stringify(currentOf(onSalaries)) === '["/staff"]' && /<ul id="nav-financials"[^>]*hidden/.test(onSalaries), `${currentOf(onSalaries).join(", ")} ${onSalaries.match(/<ul id="nav-[a-z]+"[^>]*>/g)?.join(" ")}`);
   const accountsList = (await getPage("/accounts", admin)).html;
   check(
     "Accounts is one list with the three categories as filters, with counts",
@@ -994,12 +1035,13 @@ try {
   const ownedUnit = await db.unit.findFirstOrThrow({ where: { unitNumber: "W-3" }, include: { agreements: { where: { type: "OWNERSHIP", status: "ACTIVE" } } } });
   const retired = (await db.unit.create({ data: { buildingId: wb.id, unitNumber: "W-R", isActive: false } })).id;
   const [mgUnitsAll, finUnitsAll] = await Promise.all([MG, fin].map(async (c) => (await getPage("/units?page=1", c)).html));
+  const mgRetired = (await getPage("/units?occupancy=RETIRED", MG)).html;
   check(
     "Purchased opens the owner's account (manager and finance); a retired unit opens its unit page",
     badge(mgUnitsAll, "W-3")?.href === `/accounts/${ownedUnit.agreements[0].partyId}` && badge(mgUnitsAll, "W-3")?.title === "View owner account" &&
       badge(finUnitsAll, "W-3")?.href === `/accounts/${ownedUnit.agreements[0].partyId}` &&
-      badge(mgUnitsAll, "W-R")?.href === `/units/${retired}` && badge(mgUnitsAll, "W-R")?.title === "View retired unit",
-    JSON.stringify([badge(mgUnitsAll, "W-3"), badge(mgUnitsAll, "W-R")]),
+      new RegExp(`<a (?=[^>]*href="/units/${retired}")(?=[^>]*title="View retired unit")[^>]*>`).test(mgRetired) && !mgUnitsAll.includes(">W-R<"),
+    JSON.stringify([badge(mgUnitsAll, "W-3")]),
   );
   const presetPage = (await getPage(`/accounts/new?unitId=${w9}`, MG)).html;
   check(
@@ -1015,8 +1057,136 @@ try {
   check("finance cannot open Add New Account even with a unit in the link", (await getPage(`/accounts/new?unitId=${w9}`, fin)).status !== 200);
   const takenAgain = await submit("/accounts/new", MG, 'name="displayName"', tenantForm("Overlap Tenant", letUnit.id), letPreset);
   check("registering a tenant on a let unit from that link is still refused, nothing saved", takenAgain.status === 200 && (await db.party.count({ where: { displayName: "Overlap Tenant" } })) === 0, `${takenAgain.status}`);
+
+  // Register Unit & Account (2026-11-20): Review & Continue checks everything and saves nothing; Confirm
+  // Registration saves the unit, the account and its agreement together, or nothing at all.
+  // Retire Unit (2026-11-20): reviewed and reasoned on the unit page; refused while an agreement is in force.
+  const rt = (await db.unit.create({ data: { buildingId: wb.id, unitNumber: "W-RT" } })).id;
+  const rtPage = (await getPage(`/units/${rt}?retire=1`, MG)).html;
+  const letReview = (await getPage(`/units/${letUnit.id}?retire=1`, MG)).html;
+  check(
+    "Retire unit opens a review: the reason, notes and confirmation for a vacant unit; for a let unit only what must be ended first",
+    rtPage.includes("data-retire-review") && rtPage.includes('name="reason"') && rtPage.includes(">Retire Unit<") && rtPage.includes("Unit removed from property") &&
+      letReview.includes("This unit cannot be retired yet") && letReview.includes("Open the agreement") && !letReview.includes('name="reason"'),
+  );
+  const retireNoReason = await submit(`/units/${rt}?retire=1`, MG, 'name="reason"', { reason: "", otherReason: "", notes: "" }, rtPage);
+  check("retiring without a reason is refused; the unit stays in use", retireNoReason.status === 200 && retireNoReason.html.includes("Choose the reason for retiring the unit") && (await db.unit.findUniqueOrThrow({ where: { id: rt } })).isActive);
+  const retiredNow = await submit(`/units/${rt}?retire=1`, MG, 'name="reason"', { reason: "MERGED", otherReason: "", notes: "Joined with W-RU" }, rtPage);
+  const rtAfter = (await getPage(`/units/${rt}?retired=1`, MG)).html;
+  check(
+    "retiring with a reason: the unit is retired, the record shows the reason and notes, and it is offered Return to use (not Edit)",
+    retiredNow.status === 303 && retiredNow.location.includes("retired=1") && !(await db.unit.findUniqueOrThrow({ where: { id: rt } })).isActive &&
+      rtAfter.includes("Retirement record") && rtAfter.includes("Unit merged with another unit") && rtAfter.includes("Joined with W-RU") && /Return to use<\/button>/.test(rtAfter) && !rtAfter.includes(">Edit unit<") &&
+      (await db.auditEvent.count({ where: { entityId: rt, action: "unit.retire" } })) === 1,
+    `${retiredNow.status} ${retiredNow.location}`,
+  );
+  // Unauthorised submissions: replaying the Return to use and Retire forms (taken from a manager's page) as finance or operations.
+  const rtRetired = (await getPage(`/units/${rt}?return=1`, MG)).html;
+  await submit(`/units/${rt}?return=1`, fin, 'name="reason"', { reason: "replayed" }, rtRetired);
+  await submit(`/units/${rt}?return=1`, ops, 'name="reason"', { reason: "replayed" }, rtRetired);
+  const rt2 = (await db.unit.create({ data: { buildingId: wb.id, unitNumber: "W-RT2" } })).id;
+  const rt2Page = (await getPage(`/units/${rt2}?retire=1`, MG)).html;
+  await submit(`/units/${rt2}?retire=1`, fin, 'name="reason"', { reason: "REMOVED", otherReason: "", notes: "" }, rt2Page);
+  await submit(`/units/${rt2}?retire=1`, ops, 'name="reason"', { reason: "REMOVED", otherReason: "", notes: "" }, rt2Page);
+  check(
+    "finance and operations cannot retire or return a unit by replaying the forms (server refuses)",
+    !(await db.unit.findUniqueOrThrow({ where: { id: rt } })).isActive && (await db.unit.findUniqueOrThrow({ where: { id: rt2 } })).isActive &&
+      (await db.auditEvent.count({ where: { entityId: { in: [rt, rt2] }, action: { in: ["unit.return_to_use"] } } })) === 0 && (await db.auditEvent.count({ where: { entityId: rt2, action: "unit.retire" } })) === 0,
+  );
+  check("finance sees the retirement record but cannot return the unit to use", (await getPage(`/units/${rt}`, fin)).html.includes("Retirement record") && !/Return to use<\/button>/.test((await getPage(`/units/${rt}`, fin)).html));
+  // Units & Accounts (2026-11-20): the figures come from the database, the tabs split without overlap,
+  // money columns only for roles that may see them, registration only for those who may register.
+  const ua = (await getPage("/units", MG)).html;
+  const figure = (html: string, label: string) => Number(html.match(new RegExp(`>${label}<[\\s\\S]*?>(\\d+)<`))?.[1] ?? NaN);
+  const tabCount = (html: string, label: string) => Number(html.match(new RegExp(`>${label}<span[^>]*>(\\d+)<`))?.[1] ?? NaN);
+  const activeUnits = await db.unit.count({ where: { isActive: true } });
+  check(
+    "Units & Accounts: title, Register Unit & Account, and the four figures match the database (units in use; occupied + vacant = total; accounts not archived)",
+    ua.includes(">Units &amp; Accounts<") && ua.includes("Manage building units, tenants, owners and occupancy from one place.") && ua.includes('href="/units/new"') &&
+      figure(ua, "Total Units") === activeUnits && figure(ua, "Occupied Units") + figure(ua, "Vacant Units") === activeUnits &&
+      figure(ua, "Registered Accounts") === (await db.party.count({ where: { archivedAt: null } })),
+    ["Total Units", "Occupied Units", "Vacant Units", "Registered Accounts"].map((l) => `${l}=${figure(ua, l)}`).join(" ") + ` db=${activeUnits}`,
+  );
+  const rows = async (q: string) => [...(await getPage(`/units?occupancy=${q}`, MG)).html.matchAll(/<tr[ >]/g)].length - 1; // body rows (one header row)
+  const [vacantRows, occupiedRows, noAccountRows, retiredRows] = await Promise.all(["VACANT", "OCCUPIED", "NO_ACCOUNT", "RETIRED"].map(rows));
+  check(
+    "the tabs filter one register: Renting + Purchased Owners + Managed by BAKAAL = Occupied; Occupied + Vacant = All; No Account is within Vacant",
+    tabCount(ua, "Renting") + tabCount(ua, "Purchased Owners") + tabCount(ua, "Managed by BAKAAL") === figure(ua, "Occupied Units") &&
+      figure(ua, "Occupied Units") + figure(ua, "Vacant Units") === tabCount(ua, "All") && tabCount(ua, "All") === activeUnits &&
+      occupiedRows === figure(ua, "Occupied Units") && vacantRows === figure(ua, "Vacant Units") && noAccountRows <= vacantRows && retiredRows === (await db.unit.count({ where: { isActive: false } })),
+    `${["All", "Renting", "Purchased Owners", "Managed by BAKAAL"].map((l) => `${l}=${tabCount(ua, l)}`).join(" ")} rows: vacant=${vacantRows} occupied=${occupiedRows} noAccount=${noAccountRows} retired=${retiredRows}`,
+  );
+  check(
+    "Vacant, Occupied, No Account and Retired tabs show no count; All, Renting, Purchased Owners and Managed by BAKAAL keep theirs",
+    ["Vacant", "Occupied", "No Account", "Retired"].every((l) => new RegExp(`>${l}</a>`).test(ua) && Number.isNaN(tabCount(ua, l))) &&
+      ["All", "Renting", "Purchased Owners", "Managed by BAKAAL"].every((l) => !Number.isNaN(tabCount(ua, l))),
+  );
+  const [uaFin, uaOps] = await Promise.all([fin, ops].map(async (c) => (await getPage("/units", c)).html));
+  check(
+    "money columns follow permissions: Monthly Rent and Outstanding for managers and finance, neither for operations; only managers may register",
+    ua.includes(">Monthly Rent<") && ua.includes(">Outstanding<") && uaFin.includes(">Outstanding<") && !uaOps.includes(">Outstanding<") && !uaOps.includes(">Monthly Rent<") &&
+      !uaOps.includes(">Registered Accounts<") && !uaFin.includes(">Register Unit &amp; Account<") && ua.includes(">Register Unit &amp; Account<"),
+  );
+  check(
+    "breadcrumbs: Units & Accounts › Register Unit & Account, and accounts sit under Units & Accounts",
+    (await getPage("/units/new", MG)).html.includes(">Register Unit &amp; Account</span>") && /Units &amp; Accounts<\/a>[\s\S]*?Accounts<\/a>/.test((await getPage(`/accounts/${partyId}`, MG)).html),
+  );
+  const regPage = (await getPage("/units/new", MG)).html;
+  check(
+    "both unit forms offer + Add Unit Type after the listed types (2026-11-20)",
+    regPage.includes(">+ Add Unit Type<") && regPage.includes(">Store<") && (await getPage(`/units/${w9}`, MG)).html.includes(">+ Add Unit Type<"),
+  );
+  const tenantReg = {
+    registrationType: "UNIT_AND_ACCOUNT", unitNumber: "RG-1", floor: "2", unitType: "", unitNotes: "", accountType: "TENANT", displayName: "Register Tenant", phone: "0733 404 505", email: "", idNumber: "", notes: "",
+    startDate: start, endDate: "", rentAmount: "15,000", depositAmount: "", dueDay: "5", graceDays: "", reference: "", lateFeeTerms: "", allocationTerms: "", agreementNotes: "", billNow: "",
+  };
+  const reg = (fields: Record<string, string>) => submit("/units/new", MG, 'name="unitNumber"', fields, regPage);
+  const reviewed = await reg({ ...tenantReg, step: "review" });
+  check(
+    "Review & Continue checks everything and shows the review; nothing is saved yet",
+    reviewed.status === 200 && reviewed.html.includes("data-registration-review") && reviewed.html.includes(">Confirm Registration<") &&
+      (await db.unit.count({ where: { unitNumber: "RG-1" } })) === 0 && (await db.party.count({ where: { displayName: "Register Tenant" } })) === 0,
+    `${reviewed.status}`,
+  );
+  const confirmed = await reg({ ...tenantReg, step: "confirm" });
+  const regUnit = await db.unit.findFirst({ where: { unitNumber: "RG-1" }, include: { agreements: { include: { party: true } } } });
+  check(
+    "Confirm Registration saves the unit, the tenant account and the rental agreement, linked, and opens the account",
+    confirmed.status === 303 && confirmed.location.includes("created=1") && regUnit?.agreements.length === 1 && regUnit.agreements[0].type === "RENTAL" &&
+      regUnit.agreements[0].party.displayName === "Register Tenant" && String(regUnit.agreements[0].rentAmount) === "15000" && confirmed.location.includes(`/accounts/${regUnit.agreements[0].partyId}`),
+    `${confirmed.status} ${confirmed.location}`,
+  );
+  check("the registered unit shows as Rented in the Unit register", badge((await getPage("/units", MG)).html, "RG-1")?.status === "Rented");
+  const onlyReview = await reg({ registrationType: "UNIT_ONLY", unitNumber: "RG-2", floor: "", unitType: "", unitNotes: "", step: "review" });
+  check("Unit Only: the review says the unit stays vacant, and nothing is saved until confirmed", onlyReview.html.includes("will be created without an account and will remain vacant") && (await db.unit.count({ where: { unitNumber: "RG-2" } })) === 0);
+  // Unit Only never creates an account, even if account fields arrive with it (e.g. typed before switching mode).
+  const onlyWithStray = await reg({ ...tenantReg, registrationType: "UNIT_ONLY", unitNumber: "RG-5", displayName: "Stray Account", phone: "0799 999 005", step: "confirm" });
+  check(
+    "Unit Only saves the unit alone, ignoring any account fields sent with it",
+    onlyWithStray.status === 303 && (await db.unit.count({ where: { unitNumber: "RG-5" } })) === 1 && (await db.party.count({ where: { displayName: "Stray Account" } })) === 0 &&
+      (await db.agreement.count({ where: { unit: { unitNumber: "RG-5" } } })) === 0,
+    `${onlyWithStray.status}`,
+  );
+  const dupUnitReg = await reg({ ...tenantReg, displayName: "Should Not Exist", phone: "0799 999 001", step: "confirm" });
+  check("a duplicate unit number refuses the whole registration: no account is created", dupUnitReg.status === 200 && dupUnitReg.html.includes("already exists") && (await db.party.count({ where: { displayName: "Should Not Exist" } })) === 0);
+  const dupAccountReg = await reg({ ...tenantReg, unitNumber: "RG-3", step: "confirm" });
+  check("an account that already exists refuses the registration, and its new unit is not created either", dupAccountReg.html.includes("This account already exists") && (await db.unit.count({ where: { unitNumber: "RG-3" } })) === 0);
+  const badReg = await reg({ ...tenantReg, unitNumber: "", displayName: "Bad Reg", rentAmount: "", step: "review" });
+  check(
+    "invalid unit and agreement fields are reported together; nothing is saved",
+    badReg.html.includes("Unit ID/Name is required.") && badReg.html.includes("Monthly rent must be a positive amount") && (await db.party.count({ where: { displayName: "Bad Reg" } })) === 0,
+  );
+  const finReg = await submit("/units/new", fin, 'name="unitNumber"', { ...tenantReg, unitNumber: "RG-4", displayName: "Fin Reg", phone: "0799 999 004", step: "confirm" }, regPage);
+  check(
+    "finance cannot open Register Unit & Account or register by replaying the form",
+    (await getPage("/units/new", fin)).status !== 200 && (await db.unit.count({ where: { unitNumber: "RG-4" } })) === 0 && (await db.party.count({ where: { displayName: "Fin Reg" } })) === 0,
+    `${finReg.status}`,
+  );
   const agList = (await getPage("/agreements", MG)).html;
-  check("Agreements: View, charges, End and Cancel; terms not edited and agreements not deleted, with the reasons", agList.includes(">End agreement<") && agList.includes(">Add or end a charge<") && agList.includes("Agreement terms are fixed once saved") && /href="\/agreements\/[^"#]+#end"/.test(agList));
+  check(
+    "Agreements: View, charges, Move-out (rental) or End, and Cancel; terms not edited and agreements not deleted, with the reasons",
+    agList.includes(">End agreement<") && agList.includes(">Move-out<") && agList.includes(">Add or end a charge<") && agList.includes("Agreement terms are fixed once saved") && /href="\/agreements\/[^"#]+#end"/.test(agList) && /href="\/agreements\/[^"#]+#move-out"/.test(agList),
+  );
   await submit("/staff/tasks", MG, "Create task", { title: "Workflow menu task", staffMemberId: "", dueDate: "", notes: "" });
   const taskList = (await getPage("/staff/tasks", MG)).html;
   check("Tasks: each open task's Actions offer Mark done and Cancel task (confirmed); tasks are not deleted", taskList.includes(">Mark done<") && taskList.includes(">Cancel task<") && taskList.includes("Tasks are closed (done or cancelled), not deleted"));
@@ -1027,11 +1197,13 @@ try {
 
   // Reports module (F55): report list, filters, results, downloads and permissions.
   const reportsHome = (await getPage("/reports", admin)).html;
+  const REPORT_TITLES = ["Tenant Statement", "Property Statement", "Collections Report", "Arrears Report", "Balances Owed Check", "Rent Roll and Owner Charges", "Occupancy Report", "Vacant Units Report", "Property Grouping Report", "Month on Month Report", "Year on Year Report", "Expenses Report"];
   check(
-    "Reports lists the seven reports (Tenant Statement selected), with Filters, Submit and the more reports",
-    ["Tenant Statement", "Property Statement", "Arrears Report", "Expenses Report", "Month on Month Report", "Year on Year Report", "Property Grouping Report"].every((t) => reportsHome.includes(`>${t}<`)) &&
-      /aria-current="page"[^>]*>Tenant Statement</.test(reportsHome) && reportsHome.includes(">Submit<") && reportsHome.includes("Set the filters and press Submit") && reportsHome.includes('href="/documents"'),
-    [">Submit<", "Set the filters", 'href="/documents"', "Tenant Statement"].map((t) => `${t}:${reportsHome.includes(t)}`).join(" ") + ` cur=${/aria-current="page"[^>]*>Tenant Statement</.test(reportsHome)}`,
+    "Reports: the overview, the reports by category (Tenant Statement selected), the record pages with them, and one workspace with Generate Report",
+    REPORT_TITLES.every((t) => reportsHome.includes(`>${t}<`)) && ["Financial", "Property", "Management", "Transactions and expenses", "Documents"].every((c) => reportsHome.includes(`>${c}<`)) &&
+      /aria-current="page"[^>]*>Tenant Statement</.test(reportsHome) && reportsHome.includes("data-reports-overview") && reportsHome.includes(">Generate Report<") &&
+      reportsHome.includes("Choose the filters and Generate Report") && reportsHome.includes('href="/documents"') && reportsHome.includes('href="/finance/ledger"') && reportsHome.includes("data-report-picker"),
+    REPORT_TITLES.filter((t) => !reportsHome.includes(`>${t}<`)).join(",") + ` overview=${reportsHome.includes("data-reports-overview")}`,
   );
   const arrearsRun = (await getPage("/reports?report=arrears&run=1", admin)).html;
   check("the Arrears Report runs as at today, with its totals and invoice rows, and offers PDF and Excel", arrearsRun.includes('data-report-results="arrears"') && arrearsRun.includes(">Unpaid invoices<") && arrearsRun.includes('data-download="pdf"') && arrearsRun.includes('data-download="xlsx"'));
@@ -1049,7 +1221,23 @@ try {
   );
   const opsDownload = await fetch(`${BASE}/reports/download?report=arrears&format=pdf`, { headers: { cookie: ops }, redirect: "manual" });
   const mgrReports = (await getPage("/reports", MG)).html;
-  check("roles without financial reports get no file and no financial report (only the operational ones)", opsDownload.status === 403 && !mgrReports.includes(">Arrears Report<") && mgrReports.includes('href="/reports/occupancy"'), `${opsDownload.status} ${mgrReports.includes(">Arrears Report<")} ${mgrReports.includes('href="/reports/occupancy"')} ${mgrReports.length}`);
+  check("operations (no reports) is refused the Reports page, not shown an empty one", (await getPage("/reports", ops)).status !== 200);
+  check(
+    "roles without financial reports get no file and no financial report or money (managers: the operational reports, occupancy in the overview)",
+    opsDownload.status === 403 && !mgrReports.includes(">Arrears Report<") && !mgrReports.includes(">Collections Report<") && mgrReports.includes('href="/reports?report=occupancy"') && mgrReports.includes(">Vacant Units Report<") &&
+      mgrReports.includes('data-metric="Occupancy today"') && !mgrReports.includes('data-metric="Outstanding now"'),
+    `${opsDownload.status} ${mgrReports.includes(">Arrears Report<")} ${mgrReports.includes('href="/reports?report=occupancy"')} ${mgrReports.length}`,
+  );
+  const collectionsRun = (await getPage(`/reports?report=collections&run=1&from=${monthStart(todayISO())}&to=${todayISO()}`, admin)).html;
+  const vacantRun = (await getPage("/reports?report=vacant&run=1", MG)).html;
+  const colXlsx = await fetch(`${BASE}/reports/download?report=collections&format=xlsx&from=${monthStart(todayISO())}&to=${todayISO()}`, { headers: { cookie: admin } });
+  const mgColPdf = await fetch(`${BASE}/reports/download?report=collections&format=pdf`, { headers: { cookie: MG }, redirect: "manual" });
+  check(
+    "the reports moved into the workspace run there with PDF and Excel (Collections, Vacant Units); a manager cannot export a financial one",
+    collectionsRun.includes('data-report-results="collections"') && collectionsRun.includes(">Receipts and reversals<") && collectionsRun.includes('data-download="xlsx"') &&
+      vacantRun.includes('data-report-results="vacant"') && vacantRun.includes(">Vacant units<") && colXlsx.status === 200 && mgColPdf.status === 403,
+    `${colXlsx.status} ${mgColPdf.status}`,
+  );
 
   // Exports carry the same figures as their reports (collections: receipts and reversals, each on its date).
   const csv = await (await fetch(`${BASE}/reports/export/collections?from=2000-01-01&to=${todayISO()}`, { headers: { cookie: admin } })).text();
@@ -1115,6 +1303,227 @@ try {
     ownIssue.html.includes("Invoice reviewed and issued") && ownInvoice.status === "ISSUED" && !!ownInvoice.number && ownInvoice.issuedById === ownInvoice.createdById &&
       (await getPage(ownDraftPath, admin)).html.includes("Drafted and issued by the same person") && (await db.auditEvent.count({ where: { entityId: ownInvoice.id, action: "invoice.issue_self_exception" } })) === 1,
   );
+
+  // Tenant move-out (2026-11-20; one form since 2026-11-23): from the rental agreement to finalising — documentation
+  // only (no money moves), by those who manage agreements; others see it read-only or not at all.
+  await submit("/units/new", MG, 'name="unitNumber"', { ...tenantReg, unitNumber: "MO-1", displayName: "Moving Tenant", phone: "0711 000 111", step: "confirm" }, regPage);
+  const moAg = await db.agreement.findFirstOrThrow({ where: { party: { displayName: "Moving Tenant" }, type: "RENTAL" } });
+  const ownAg = await db.agreement.findFirstOrThrow({ where: { type: "OWNERSHIP", status: "ACTIVE" } });
+  const moAgPage = (await getPage(`/agreements/${moAg.id}`, MG)).html;
+  check(
+    "a rental agreement offers Initiate Move-Out instead of End agreement; an ownership record keeps End agreement; finance sees neither",
+    moAgPage.includes(">Initiate Move-Out<") && !moAgPage.includes(">End agreement<") && (await getPage(`/agreements/${ownAg.id}`, MG)).html.includes(">End agreement<") &&
+      !(await getPage(`/agreements/${moAg.id}`, fin)).html.includes(">Initiate Move-Out<"),
+  );
+  const moneyBefore = { invoices: await db.invoice.count(), payments: await db.payment.count(), credits: await db.creditNote.count(), allocations: await db.paymentAllocation.count() };
+  const finStart = await submit(`/agreements/${moAg.id}`, fin, ">Initiate Move-Out<", {}, moAgPage);
+  const started = await submit(`/agreements/${moAg.id}`, MG, ">Initiate Move-Out<", {}, moAgPage);
+  const mo = await db.moveOut.findFirst({ where: { agreementId: moAg.id } });
+  check(
+    "Initiate Move-Out opens the move-out (finance's replay is refused); the agreement is unchanged",
+    !!mo && started.status === 303 && started.location.includes(`/move-outs/${mo.id}`) && finStart.status !== 303 &&
+      (await db.agreement.findUniqueOrThrow({ where: { id: moAg.id } })).status === "ACTIVE",
+    `${started.status} ${started.location} / finance ${finStart.status}`,
+  );
+  const moPath = `/move-outs/${mo!.id}`;
+  // The single move-out form (2026-11-23): records shown read-only, one form for everything staff record.
+  const moPage = (await getPage(moPath, MG)).html;
+  const FORM = 'aria-label="Tenant move-out form"';
+  check(
+    "the move-out is one page with one form: read-only tenant, agreement and financial summary, the sections, documents and the final confirmation; no step navigation",
+    moPage.includes("Tenant Move-Out") && moPage.includes("data-move-out-summary") && moPage.includes("data-finance-snapshot") && moPage.includes("Deposit received") && moPage.includes("Not recorded in the system") &&
+      ["details", "inspection", "damage", "meters", "keys", "outstanding"].every((k) => moPage.includes(`data-section="${k}"`)) &&
+      moPage.includes("Documents and photos (optional)") && moPage.includes("data-final-section") && moPage.includes(">Save Move-Out<") && moPage.includes(">Finalize Move-Out<") &&
+      !moPage.includes("data-step=") && (moPage.match(new RegExp(FORM, "g")) ?? []).length === 1,
+  );
+  const tomorrow = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  const formFields = {
+    intent: "save", noticeDate: todayISO(), expectedDate: todayISO(), reason: "RELOCATING", reasonOther: "", notes: "Moving to Nakuru",
+    inspectionCompleted: "yes", "cond:GENERAL:Walls": "GOOD", "note:GENERAL:Walls": "", "cond:GENERAL:Plumbing": "MINOR", "note:GENERAL:Plumbing": "Dripping tap", inspectionSummary: "Good overall",
+    damageFound: "yes", "dmg:0:location": "Kitchen", "dmg:0:description": "Cracked sink basin", "dmg:0:notes": "",
+    "meter:0:type": "ELECTRICITY", "meter:0:ref": "E-1", "meter:0:reading": "1,350.25", "meter:0:date": todayISO(),
+    "key:0:name": "Main door key", "key:0:issued": "2", "key:0:returned": "2", "key:0:notes": "", handoverCompleted: "on", handoverNotes: "",
+    outCleaning: "on",
+  };
+  const futureNotice = await submit(moPath, MG, FORM, { ...formFields, noticeDate: tomorrow }, moPage);
+  const otherNoText = await submit(moPath, MG, FORM, { ...formFields, reason: "OTHER" }, moPage);
+  const tooMany = await submit(moPath, MG, FORM, { ...formFields, "key:0:returned": "3" }, moPage);
+  const badMeter = await submit(moPath, MG, FORM, { ...formFields, "meter:0:reading": "-4" }, moPage);
+  const noDamage = await submit(moPath, MG, FORM, { ...formFields, "dmg:0:location": "", "dmg:0:description": "" }, moPage);
+  const nothingYet = (await db.moveOut.findUniqueOrThrow({ where: { id: mo!.id } })).reason === null && (await db.meterReading.count({ where: { moveOutId: mo!.id } })) === 0;
+  const savedForm = await submit(moPath, MG, FORM, formFields, moPage);
+  const savedMo = await db.moveOut.findUniqueOrThrow({ where: { id: mo!.id } });
+  check(
+    "Save Move-Out: a future notice date, Other without a description, more keys returned than issued, a bad reading and Damage Yes without a damage are each refused with nothing saved; a valid form saves every section",
+    futureNotice.html.includes("cannot be in the future") && /Describe the move-out reason/.test(otherNoText.html) && tooMany.html.includes("more returned (3) than issued (2)") &&
+      /reading as a number/.test(badMeter.html) && noDamage.html.includes("describe at least one damage") && nothingYet &&
+      savedForm.html.includes("Move-out saved; 1 meter reading(s) recorded") && savedMo.reason === "RELOCATING" &&
+      JSON.stringify(savedMo.inspection).includes("Cracked sink basin") && JSON.stringify(savedMo.handover).includes("Main door key") && (await db.meterReading.count({ where: { moveOutId: mo!.id } })) === 1,
+    `${futureNotice.status} ${otherNoText.status} ${tooMany.status} ${badMeter.status} ${noDamage.status} ${savedForm.status}`,
+  );
+  const finMo = (await getPage(moPath, fin)).html;
+  await submit(moPath, fin, FORM, { ...formFields, reason: "MUTUAL" }, moPage);
+  check(
+    "finance sees the move-out and the figures read-only (no Save, Finalize or Cancel) and cannot change it by replaying the form; operations cannot open it",
+    finMo.includes("Tenant Move-Out") && finMo.includes("data-outstanding") && !finMo.includes(">Save Move-Out<") && !finMo.includes(">Finalize Move-Out<") && !finMo.includes(">Cancel Move-Out<") &&
+      (await db.moveOut.findUniqueOrThrow({ where: { id: mo!.id } })).reason === "RELOCATING" && (await getPage(moPath, ops)).status !== 200,
+  );
+  const afterSave = (await getPage(moPath, MG)).html;
+  check("the saved values and the recorded reading show on the form (the reading field is empty again: readings are not changed)", afterSave.includes("Cracked sink basin") && afterSave.includes("1350.25") && afterSave.includes("data-recorded-readings"));
+  const finalFields = { ...formFields, "meter:0:reading": "", intent: "finalize", actualDate: todayISO(), readiness: "CLEANING_REQUIRED" };
+  const moUnconfirmed = await submit(moPath, MG, FORM, finalFields, afterSave);
+  const finalized = await submit(moPath, MG, FORM, { ...finalFields, confirm: "on" }, afterSave);
+  const endedAg = await db.agreement.findUniqueOrThrow({ where: { id: moAg.id } });
+  const moneyAfter = { invoices: await db.invoice.count(), payments: await db.payment.count(), credits: await db.creditNote.count(), allocations: await db.paymentAllocation.count() };
+  check(
+    "Finalize needs the confirmation; then the form is saved and the agreement ends on the move-out date with the reason, the unit is not retired, and no money record changes",
+    moUnconfirmed.html.includes("Tick the confirmation") && finalized.status === 303 && finalized.location.includes("finalized=1") &&
+      endedAg.status === "ENDED" && endedAg.endDate?.toISOString().slice(0, 10) === todayISO() && /Move-out: Tenant relocating/.test(endedAg.endReason ?? "") &&
+      (await db.unit.findUniqueOrThrow({ where: { id: moAg.unitId } })).isActive && (await db.unit.findUniqueOrThrow({ where: { id: moAg.unitId } })).readiness === "CLEANING_REQUIRED" &&
+      JSON.stringify(moneyBefore) === JSON.stringify(moneyAfter) && (await db.meterReading.count({ where: { moveOutId: mo!.id } })) === 1,
+    `${moUnconfirmed.status} ${finalized.status} ${finalized.location} ${endedAg.status} ${JSON.stringify([moneyBefore, moneyAfter])}`,
+  );
+  const doneAgPage = (await getPage(`/agreements/${moAg.id}`, MG)).html;
+  const donePage = (await getPage(`${moPath}?finalized=1`, MG)).html;
+  check(
+    "afterwards: the agreement shows Scheduled to end (in force until the end of its last day) and View Move-Out; the move-out is read-only with its history",
+    doneAgPage.includes(">Scheduled to end<") && doneAgPage.includes(">View Move-Out<") && donePage.includes("Move-out finalised") && donePage.includes("data-move-out-completed") && donePage.includes("data-move-out-history") &&
+      !donePage.includes(">Save Move-Out<") && !donePage.includes(">Finalize Move-Out<"),
+  );
+  const moAgain = await submit(moPath, MG, FORM, { ...finalFields, confirm: "on" }, afterSave);
+  check("finalising again is refused", moAgain.status === 200 && moAgain.html.includes("finalised") && (await db.auditEvent.count({ where: { entityId: mo!.id, action: "move_out.finalize" } })) === 1, `${moAgain.status}`);
+  const moList = (await getPage("/move-outs?status=COMPLETED", fin)).html;
+  check(
+    "the Move-outs list shows the finalised move-out (finance may view; operations may not), linked from Units & Accounts",
+    moList.includes(`href="/move-outs/${mo!.id}"`) && moList.includes("Moving Tenant") && moList.includes("Cleaning required") && (await getPage("/move-outs", ops)).status !== 200 &&
+      (await getPage("/units", MG)).html.includes('href="/move-outs"'),
+  );
+  // Cancel Move-Out (2026-11-23): an in-progress move-out is cancelled with a reason; kept, read-only; the
+  // agreement and money unchanged; a new move-out can then be started. Rental agreements end only by finalising.
+  await submit("/units/new", MG, 'name="unitNumber"', { ...tenantReg, unitNumber: "MO-2", displayName: "Staying Tenant", phone: "0711 000 222", step: "confirm" }, regPage);
+  const stayAg = await db.agreement.findFirstOrThrow({ where: { party: { displayName: "Staying Tenant" }, type: "RENTAL" } });
+  await submit(`/agreements/${stayAg.id}`, MG, ">Initiate Move-Out<", {});
+  const stayMo = await db.moveOut.findFirstOrThrow({ where: { agreementId: stayAg.id } });
+  const stayPath = `/move-outs/${stayMo.id}`;
+  const stayFinal = (await getPage(stayPath, MG)).html;
+  check(
+    "the final confirmation offers Cancel Move-Out (with the summary) beside Save and Finalize; finance does not see it",
+    stayFinal.includes(">Cancel Move-Out<") && stayFinal.includes("data-cancel-summary") && stayFinal.includes(">Finalize Move-Out<") &&
+      !(await getPage(stayPath, fin)).html.includes(">Cancel Move-Out<"),
+  );
+  const cancelForm = (await getPage(stayPath, MG)).html.match(/<form[\s\S]*?<\/form>/g)!.find((f) => f.includes("data-cancel-summary"))!;
+  const moneyBeforeCancel = { invoices: await db.invoice.count(), payments: await db.payment.count(), credits: await db.creditNote.count() };
+  const noConfirm = await submit(stayPath, MG, "data-cancel-summary", { reason: "IN_ERROR", reasonOther: "" }, cancelForm);
+  const otherNoText2 = await submit(stayPath, MG, "data-cancel-summary", { reason: "OTHER", reasonOther: "", confirm: "on" }, cancelForm);
+  const finCancel = await submit(stayPath, fin, "data-cancel-summary", { reason: "IN_ERROR", reasonOther: "", confirm: "on" }, cancelForm);
+  const cancelledNow = await submit(stayPath, MG, "data-cancel-summary", { reason: "NOTICE_WITHDRAWN", reasonOther: "", confirm: "on" }, cancelForm);
+  const stayAfter = await db.moveOut.findUniqueOrThrow({ where: { id: stayMo.id } });
+  check(
+    "cancelling needs the confirmation and a reason (Other described); finance's replay is refused; then it is Cancelled with who and why, the agreement and money unchanged",
+    noConfirm.html.includes("Tick the confirmation to cancel") && /Describe why/.test(otherNoText2.html) && finCancel.status !== 303 &&
+      cancelledNow.status === 303 && cancelledNow.location.includes("cancelled=1") && stayAfter.status === "CANCELLED" && stayAfter.cancelReason === "NOTICE_WITHDRAWN" && !!stayAfter.cancelledById &&
+      (await db.agreement.findUniqueOrThrow({ where: { id: stayAg.id } })).status === "ACTIVE" &&
+      JSON.stringify(moneyBeforeCancel) === JSON.stringify({ invoices: await db.invoice.count(), payments: await db.payment.count(), credits: await db.creditNote.count() }),
+    `${noConfirm.status} ${otherNoText2.status} ${finCancel.status} ${cancelledNow.status} ${stayAfter.status}`,
+  );
+  const cancelledPage = (await getPage(stayPath, MG)).html;
+  const stayAgPage = (await getPage(`/agreements/${stayAg.id}`, MG)).html;
+  check(
+    "a cancelled move-out shows Cancelled with the reason and is read-only; the agreement offers Initiate Move-Out again and lists the cancelled one",
+    cancelledPage.includes("data-move-out-cancelled") && cancelledPage.includes("Tenant withdrew the notice") && !cancelledPage.includes(">Save Move-Out<") && !cancelledPage.includes(">Finalize Move-Out<") &&
+      stayAgPage.includes(">Initiate Move-Out<") && stayAgPage.includes("data-cancelled-move-outs") && stayAgPage.includes(`href="/move-outs/${stayMo.id}"`),
+  );
+  const finalizeCancelled = await submit(stayPath, MG, 'aria-label="Tenant move-out form"', { intent: "finalize", reason: "RELOCATING", actualDate: todayISO(), readiness: "", confirm: "on" }, stayFinal);
+  check("a cancelled move-out cannot be finalised by replaying the form; the agreement stays active", finalizeCancelled.status === 200 && finalizeCancelled.html.includes("was cancelled") && (await db.agreement.findUniqueOrThrow({ where: { id: stayAg.id } })).status === "ACTIVE");
+  const again2 = await submit(`/agreements/${stayAg.id}`, MG, ">Initiate Move-Out<", {});
+  check("a new move-out can be started after the cancelled one", again2.status === 303 && (await db.moveOut.count({ where: { agreementId: stayAg.id } })) === 2 && !again2.location.includes(stayMo.id), again2.location);
+
+  // Move-Out from the Units & Accounts register (2026-11-23): the row's Actions menu, below New agreement.
+  const rowOf = (html: string, unitNo: string) => html.split("<tr").find((r) => r.includes(`>${unitNo}</a>`)) ?? "";
+  const unitsAs = async (cookie: string, unitNo: string) => rowOf((await getPage(`/units?q=${encodeURIComponent(unitNo)}`, cookie)).html, unitNo);
+  const rowAg = await db.agreement.findFirstOrThrow({ where: { type: "RENTAL", status: "ACTIVE", endDate: null, moveOuts: { none: {} }, party: { displayName: "Workflow Tenant" } }, include: { unit: true } });
+  const ownerUnit = (await db.agreement.findFirstOrThrow({ where: { type: "OWNERSHIP", status: "ACTIVE" }, include: { unit: true } })).unit.unitNumber;
+  const tUnit = rowAg.unit.unitNumber;
+  const startMarker = `Start the move-out of Workflow Tenant from unit ${tUnit}?`;
+  const mgRow = await unitsAs(MG, tUnit);
+  check(
+    "the register's Actions menu offers Move-Out (below New agreement) for a rented unit to those who manage agreements; not to finance or operations",
+    mgRow.includes(">Move-Out<") && mgRow.indexOf(">New agreement<") < mgRow.indexOf(">Move-Out<") && mgRow.includes(startMarker) &&
+      !(await unitsAs(fin, tUnit)).includes(">Move-Out<") && !(await unitsAs(ops, tUnit)).includes(">Move-Out<"),
+  );
+  const mo1Unit = (await db.unit.findFirstOrThrow({ where: { agreements: { some: { party: { displayName: "Moving Tenant" } } } } })).unitNumber;
+  const staying = await db.moveOut.findFirstOrThrow({ where: { agreementId: stayAg.id, status: "IN_PROGRESS" }, include: { unit: true } });
+  const stayRow = await unitsAs(MG, staying.unit.unitNumber);
+  check(
+    "not offered for an owner's unit or after the move-out was finalised; a move-out in progress opens instead of starting another",
+    !(await unitsAs(MG, ownerUnit)).includes(">Move-Out<") && !(await unitsAs(MG, mo1Unit)).includes(">Move-Out<") &&
+      stayRow.includes(">Move-Out<") && stayRow.includes(`href="/move-outs/${staying.id}"`) && !stayRow.includes("Start the move-out of"),
+  );
+  const unitsPage = (await getPage(`/units?q=${encodeURIComponent(tUnit)}`, MG)).html;
+  const finStartRow = await submit(`/units?q=${encodeURIComponent(tUnit)}`, fin, startMarker, {}, unitsPage);
+  const startedRow = await submit(`/units?q=${encodeURIComponent(tUnit)}`, MG, startMarker, {}, unitsPage);
+  const rowMo = await db.moveOut.findFirst({ where: { agreementId: rowAg.id } });
+  const replayRow = await submit(`/units?q=${encodeURIComponent(tUnit)}`, MG, startMarker, {}, unitsPage);
+  check(
+    "Move-Out from the menu starts the move-out and opens it; a repeated request opens the same one (no duplicate); finance's replay is refused; the agreement is unchanged",
+    finStartRow.status !== 303 && !!rowMo && startedRow.status === 303 && startedRow.location.includes(`/move-outs/${rowMo.id}`) &&
+      replayRow.status === 303 && replayRow.location.includes(`/move-outs/${rowMo.id}`) && (await db.moveOut.count({ where: { agreementId: rowAg.id } })) === 1 &&
+      (await db.agreement.findUniqueOrThrow({ where: { id: rowAg.id } })).status === "ACTIVE" && (await unitsAs(MG, tUnit)).includes(`href="/move-outs/${rowMo.id}"`),
+    `${finStartRow.status} ${startedRow.status} ${startedRow.location} ${replayRow.status}`,
+  );
+
+  const readyWarn = (await getPage(`/accounts/new?unitId=${moAg.unitId}`, MG)).html;
+  check("registering a new account for the unit warns about its readiness (it does not block)", readyWarn.includes("data-readiness-warning") && readyWarn.includes("Cleaning required") && readyWarn.includes('name="displayName"'));
+  const unitPage = (await getPage(`/units/${moAg.unitId}`, MG)).html;
+  const finReady = await submit(`/units/${moAg.unitId}`, fin, 'name="readiness"', { readiness: "READY" }, unitPage);
+  const mgReady = await submit(`/units/${moAg.unitId}`, MG, 'name="readiness"', { readiness: "READY" }, unitPage);
+  check(
+    "the unit page shows readiness; a manager sets it (audited), finance's replay is refused",
+    unitPage.includes("Cleaning required") && finReady.status !== 303 && mgReady.html.includes("Unit readiness saved") &&
+      (await db.unit.findUniqueOrThrow({ where: { id: moAg.unitId } })).readiness === "READY" && (await db.auditEvent.count({ where: { entityId: moAg.unitId, action: "unit.readiness" } })) >= 2,
+  );
+
+  // Agreement expiry and readiness (2026-11-24): the New agreement notice for each readiness, the Ending
+  // filter, the dashboard's link to it, and the Generate Bills preview's end-date classes.
+  const readyUnit = await db.unit.findFirstOrThrow({ where: { unitNumber: "MO-1" } });
+  const savedReadiness = readyUnit.readiness;
+  const noticeFor = async (r: "READY" | "MAINTENANCE_REQUIRED" | "CLEANING_REQUIRED" | "INSPECTION_PENDING" | null) => {
+    await db.unit.update({ where: { id: readyUnit.id }, data: { readiness: r } });
+    const h = (await getPage(`/agreements/new?unitId=${readyUnit.id}`, MG)).html;
+    return { notice: h.includes("data-readiness-warning"), text: h, usable: h.includes(">Save agreement<") || h.includes('name="startDate"') };
+  };
+  const nMaint = await noticeFor("MAINTENANCE_REQUIRED");
+  const nClean = await noticeFor("CLEANING_REQUIRED");
+  const nInsp = await noticeFor("INSPECTION_PENDING");
+  const nReady = await noticeFor("READY");
+  const nNone = await noticeFor(null);
+  // The notice never blocks: an agreement starting tomorrow (after the unit's last tenancy ended today) is created, readiness unchanged.
+  await db.unit.update({ where: { id: readyUnit.id }, data: { readiness: "MAINTENANCE_REQUIRED" } });
+  const tomorrowISO = new Date(Date.parse(todayISO()) + 864e5).toISOString().slice(0, 10);
+  const nextCreated = await submit(`/agreements/new?unitId=${readyUnit.id}`, MG, 'name="startDate"', {
+    type: "RENTAL", unitId: readyUnit.id, partyId, startDate: tomorrowISO, endDate: "", rentAmount: "15000", depositAmount: "", dueDay: "5", graceDays: "", reference: "RA-NEXT", lateFeeTerms: "", allocationTerms: "", notes: "",
+  });
+  const nextAg = await db.agreement.findFirst({ where: { unitId: readyUnit.id, reference: "RA-NEXT" } });
+  check(
+    "with the notice showing, the new agreement is still created; the unit's readiness is not changed by it",
+    !!nextAg && nextCreated.status === 303 && (await db.unit.findUniqueOrThrow({ where: { id: readyUnit.id } })).readiness === "MAINTENANCE_REQUIRED",
+    `${nextCreated.status} ${nextCreated.html.match(/role="alert"[^>]*>([^<]{0,200})/)?.[1] ?? ""}`,
+  );
+  await db.unit.update({ where: { id: readyUnit.id }, data: { readiness: savedReadiness } });
+  check(
+    "New agreement for a unit chosen by link shows its readiness (Maintenance, Cleaning, Inspection pending) as a notice; none when Ready or not recorded; the form stays usable",
+    nMaint.notice && nMaint.text.includes("Unit MO-1 is currently marked “Maintenance required” following its last move-out. You can still continue creating this agreement.") &&
+      nClean.text.includes("“Cleaning required”") && nInsp.text.includes("“Inspection pending”") && !nReady.notice && !nNone.notice && [nMaint, nReady].every((x) => x.usable),
+  );
+  const endingPage = (await getPage("/agreements?ending=30", MG)).html;
+  const dashExpiry = (await getPage("/", MG)).html;
+  check(
+    "Agreements has an Ending filter (with days left); the dashboard's agreements-ending row opens it and lists the next to end (unit, account, date, days left)",
+    endingPage.includes('name="ending"') && endingPage.includes("Ending within 30 days") && dashExpiry.includes('href="/agreements?ending=30"') &&
+      dashExpiry.includes("data-expiring-next") && dashExpiry.includes(`href="/agreements/${moAg.id}"`) && dashExpiry.includes("(moving out)") && dashExpiry.includes("Ends today"),
+  );
+  const previewNow = (await getPage(`/billing?month=${monthStart(todayISO())}`, fin)).html; // fin: the earlier finance session was signed out
+  check("the Generate Bills preview counts agreements ending this month and those ended (not billed)", previewNow.includes(">Ending this month<") && previewNow.includes(">Agreement ended (not billed)<"));
 
   const audit = await db.auditEvent.count({ where: { action: { in: ["billing.issue", "payment.verify", "payment.allocate", "credit_note.create", "expense.approve", "user.create"] }, occurredAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } } });
   check("each financial action was audited", audit >= 6, String(audit));

@@ -2,8 +2,8 @@
 // agreements and charges contradicting each other or the invoices already issued.
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { actor, assertTestDatabase, resetTestData } from "@/server/testing";
-import { cancelAgreement, createAccount, createUnit, endAgreement, endAgreementCharge, updateUnit, type NewAccountInput } from "@/server/services/property";
+import { actor, assertTestDatabase, resetTestData, endRentalByMoveOut } from "@/server/testing";
+import { cancelAgreement, createAccount, createUnit, endAgreement, endAgreementCharge, retireUnit, updateUnit, type NewAccountInput } from "@/server/services/property";
 import { issueBilling } from "@/server/services/billing";
 import { recordPayment, rejectPayment, reversePayment, verifyPayment } from "@/server/services/finance";
 import { approvePolicy, proposePolicy } from "@/server/services/billing";
@@ -35,11 +35,11 @@ describe("unit retirement", () => {
       party: { displayName: "Retire Tenant", phone: null, email: null, idNumber: null, notes: null }, accountType: "TENANT", unitId: unit.id,
       tenancy: { startDate: start, endDate: null, rentAmount: 1000000, dueDay: 5, graceDays: null, reference: null, lateFeeTerms: null, allocationTerms: null, notes: null }, documents: docs,
     } satisfies NewAccountInput);
-    await expect(updateUnit(admin, unit.id, { ...base, isActive: false })).rejects.toThrow(/agreement in force/);
+    await expect(retireUnit(admin, unit.id, { reason: "REMOVED", otherReason: null, notes: null })).rejects.toThrow(/cannot be retired while an agreement is in force or starting later/);
     expect((await db.unit.findUniqueOrThrow({ where: { id: unit.id } })).isActive).toBe(true);
-    await updateUnit(admin, unit.id, { ...base, unitType: "Shop", isActive: true }); // other edits still work
-    await endAgreement(manager, agreement.id, monthEnd(lastMonth), "Moved out");
-    await updateUnit(admin, unit.id, { ...base, isActive: false });
+    await updateUnit(admin, unit.id, { ...base, unitType: "Shop" }); // other edits still work
+    await endRentalByMoveOut(manager, agreement.id, monthEnd(lastMonth), "Moved out");
+    await retireUnit(admin, unit.id, { reason: "REMOVED", otherReason: null, notes: null });
     expect((await db.unit.findUniqueOrThrow({ where: { id: unit.id } })).isActive).toBe(false);
   });
 });
@@ -49,7 +49,7 @@ describe("unit types", () => {
     for (const [i, t] of UNIT_TYPES.entries()) expect((await createUnit(admin, { unitNumber: `T-${i}`, floor: null, unitType: t, notes: null })).unitType).toBe(t);
     await expect(createUnit(admin, { unitNumber: "T-X", floor: null, unitType: "Studio", notes: null })).rejects.toThrow(/must be one of/);
     const old = await db.unit.create({ data: { buildingId: (await db.building.findFirstOrThrow()).id, unitNumber: "T-OLD", unitType: "Studio" } });
-    const base = { unitNumber: "T-OLD", floor: null, notes: null, isActive: true };
+    const base = { unitNumber: "T-OLD", floor: null, notes: null };
     await updateUnit(admin, old.id, { ...base, unitType: "Studio" }); // unchanged: kept
     await expect(updateUnit(admin, old.id, { ...base, unitType: "Penthouse" })).rejects.toThrow(/must be one of/);
     expect((await updateUnit(admin, old.id, { ...base, unitType: "Store" })).unitType).toBe("Store");

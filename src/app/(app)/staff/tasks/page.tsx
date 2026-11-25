@@ -29,7 +29,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/staff/task
           <ActionForm action={createTaskAction}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div className="sm:col-span-2"><TextInput label="Task" name="title" required placeholder="e.g. Clean stairwell, floors 1–3" /></div>
-              <Select label="Assigned to" name="staffMemberId" placeholder="Unassigned" options={staff.map((s) => ({ value: s.id, label: `${s.fullName} (${s.position})` }))} />
+              <Select label="Assigned to" name="staffMemberId" placeholder="Unassigned" options={staff.filter((s) => !s.endDate || optionalFromDbDate(s.endDate)! >= today).map((s) => ({ value: s.id, label: `${s.fullName} (${s.position})` }))} />
               <TextInput label="Due date" name="dueDate" type="date" />
             </div>
             <SubmitButton>Create task</SubmitButton>

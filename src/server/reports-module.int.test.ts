@@ -213,6 +213,84 @@ describe("permissions and files", () => {
   });
 });
 
+describe("reports workspace (2026-11-23): the reports over the existing services, and the overview", () => {
+  it("Collections equals the collections service (received, reversed, net) and the dashboard's received figure; both ends of the range are included", async () => {
+    await setup();
+    const d = await doc("collections", { from: thisMonth, to: today });
+    const svc = await collectionsReport(finance, thisMonth, today);
+    expect([summary(d, "Received"), summary(d, "Reversed"), summary(d, "Net collected")]).toEqual([svc.received, svc.reversed, svc.total]);
+    expect(section(d, "Receipts and reversals").rows).toHaveLength(svc.rows.length);
+    expect(section(d, "Receipts and reversals").totals!.amount).toBe(svc.total);
+    // Verified receipts only: 6,000 + 2,000 + the bounced 1,000, less its reversal; the pending payment never counts.
+    expect(svc.received).toBe(900_000);
+    expect(svc.total).toBe(800_000);
+    const { dashboard } = await import("@/server/services/reports");
+    expect((await dashboard(finance, "custom", { from: thisMonth, to: today })).money!.collected).toBe(svc.total);
+    // Received today: in a range ending today, not in one ending yesterday.
+    expect(summary(await doc("collections", { from: thisMonth, to: today }), "Received")).toBe(900_000);
+    expect(summary(await doc("collections", { from: addDays(today, -40), to: addDays(today, -1) }), "Received")).toBe(0);
+  });
+
+  it("the overview's Outstanding equals the Arrears Report and the arrears service; Billed by billing month (dashboard, Month on Month) and by invoice date (Grouping) are labelled apart", async () => {
+    await setup();
+    const { dashboard } = await import("@/server/services/reports");
+    const money = (await dashboard(finance, "month")).money!;
+    expect(money.outstanding).toBe(summary(await doc("arrears", {}), "Outstanding"));
+    expect(money.outstanding).toBe((await arrearsReport(finance)).grandTotal);
+    // Both months' invoices were issued today: by billing month last month holds one set, by invoice date all of them are this month.
+    const lastMonth = await dashboard(finance, "custom", { from: m2, to: addDays(thisMonth, -1) });
+    expect(lastMonth.money!.billed).toBe(1_500_000);
+    const g = await doc("grouping", { from: thisMonth, to: today });
+    expect(summary(g, "Billed (by invoice date)")).toBe(3_000_000);
+    expect(g.summary.find((x) => x.label.startsWith("Billed"))!.note).toMatch(/Month on Month report counts by billing month/);
+    expect((await doc("month", { year: today.slice(0, 4) })).summary.find((x) => x.label === "Billed")!.note).toMatch(/billing month/);
+  });
+
+  it("Rent Roll is the rent roll service; Occupancy and Vacant Units follow the unit register's date-aware occupancy", async () => {
+    const { u3 } = await setup();
+    const rr = await doc("rentroll", { asOf: today });
+    const { rentRoll, occupancyReport } = await import("@/server/services/reports");
+    const svc = await rentRoll(finance, today);
+    expect(summary(rr, "Rent per month")).toBe(sumCents(svc.map((x) => x.rent)));
+    expect(summary(rr, "Rent per month")).toBe(1_500_000);
+    expect(section(rr, "Agreements in force").rows).toHaveLength(svc.length);
+    // A tenancy starting next week on R3: R3 is vacant today (with the start shown), occupied then.
+    const c = await createAccount(manager, { party: { displayName: "Gamma Future", phone: null, email: null, idNumber: null, notes: null }, accountType: "TENANT", unitId: u3.id, documents: docs, tenancy: { startDate: addDays(today, 7), endDate: null, rentAmount: 400_000, dueDay: 5, graceDays: null, reference: null, lateFeeTerms: null, allocationTerms: null, notes: null } });
+    await db.unit.update({ where: { id: u3.id }, data: { readiness: "CLEANING_REQUIRED" } });
+    const occ = await doc("occupancy", { asOf: today }, manager); // managers have the operational reports
+    const units = await occupancyReport(manager, today);
+    expect([summary(occ, "Units in use"), summary(occ, "Occupied"), summary(occ, "Vacant")]).toEqual([units.filter((x) => x.isActive).length, units.filter((x) => x.isActive && x.occupancy !== "VACANT").length, units.filter((x) => x.isActive && x.occupancy === "VACANT").length]);
+    const vac = await doc("vacant", { asOf: today }, manager);
+    expect(section(vac, "Vacant units").rows).toEqual([expect.objectContaining({ unit: "R3", readiness: "Cleaning required", nextStart: addDays(today, 7), nextAccount: "Gamma Future" })]);
+    expect(section(await doc("vacant", { asOf: addDays(today, 8) }, manager), "Vacant units").rows).toEqual([]);
+    expect(c.agreement.status).toBe("ACTIVE");
+  });
+
+  it("Balances Owed Check: every account agrees; roles: managers run only the operational reports, operations none", async () => {
+    await setup();
+    const d = await doc("reconciliation", {});
+    expect(summary(d, "Not agreeing")).toBe(0);
+    expect(section(d, "Accounts").rows.every((r) => r.result === "Agrees")).toBe(true);
+    for (const key of ["collections", "rentroll", "reconciliation"] as const) await expect(runReport(manager, key, {})).rejects.toThrow(/permission/);
+    for (const key of ["occupancy", "vacant", "collections"] as const) await expect(runReport(actor("OPERATIONS"), key, {})).rejects.toThrow(/permission/);
+    await expect(runReport(finance, "rentroll", { asOf: "2026-13-40" })).resolves.toEqual({ error: "Enter a valid as-at date." });
+  });
+
+  it("the new reports export to PDF and Excel with the same rows and totals as the screen", async () => {
+    await setup();
+    const d = await doc("collections", { from: thisMonth, to: today });
+    const pdf = reportPdf(d);
+    expect(pdf.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
+    const text = [...pdf.toString("latin1").matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => inflateSync(Buffer.from(m[1], "latin1")).toString("latin1")).join("\n");
+    const decoded = [...text.matchAll(/<([0-9a-f]+)> Tj/g)].map((m) => Buffer.from(m[1], "hex").toString("latin1")).join("|");
+    for (const r of section(d, "Receipts and reversals").rows) expect(decoded).toContain(String(r.reference));
+    const sheet = unzipEntry(reportXlsx(d), "xl/worksheets/sheet1.xml");
+    for (const r of section(d, "Receipts and reversals").rows) expect(sheet).toContain(`<v>${((r.amount as number) / 100).toFixed(2)}</v>`);
+    const rr = await doc("rentroll", { asOf: today });
+    expect(unzipEntry(reportXlsx(rr), "xl/worksheets/sheet1.xml")).toContain(`<v>${(1_500_000 / 100).toFixed(2)}</v>`);
+  });
+});
+
 /** Reads one file out of a ZIP (the .xlsx container). */
 function unzipEntry(zip: Buffer, name: string): string {
   let i = 0;
