@@ -1,3 +1,4 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
 import Link from "next/link";
 import { DocumentsCard } from "../../documents/documents-card";
 import { notFound } from "next/navigation";
@@ -31,6 +32,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={p.buildingId} path={`/payments/${id}`} />
       <PageHeader icon={Wallet}
         title={`Payment ${p.reference}`}
         back={{ href: "/payments", label: "Payments" }}

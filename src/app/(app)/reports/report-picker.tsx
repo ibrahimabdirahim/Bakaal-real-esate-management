@@ -8,8 +8,8 @@ type Group = { label: string; items: { value: string; label: string }[] };
 export function ReportPicker({ groups, current }: { groups: Group[]; current: string }) {
   const router = useRouter();
   return (
-    <label className="block lg:hidden">
-      <span className="sr-only">Choose a report</span>
+    <label className="block md:hidden">
+      <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase">Report</span>
       <select
         value={current}
         onChange={(e) => router.push(e.target.value)}

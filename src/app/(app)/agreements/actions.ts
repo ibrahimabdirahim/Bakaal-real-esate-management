@@ -38,7 +38,7 @@ export async function createAgreementAction(_: ActionState, form: FormData): Pro
       ownershipEvidence: input.type === "OWNERSHIP" ? input.ownershipEvidence : null,
     };
     id = (await createAgreement(actor, clean)).id;
-  });
+  }, form);
   if (state?.error) return state;
   finish(`/agreements/${id}`);
 }
@@ -55,7 +55,7 @@ export async function addChargeAction(agreementId: string, _: ActionState, form:
   return runAction(async (actor) => {
     await addAgreementCharge(actor, agreementId, parseForm(chargeSchema, form));
     return "Recurring charge added. It will be billed for whole months it covers.";
-  });
+  }, form);
 }
 
 export async function endChargeAction(chargeId: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -63,7 +63,7 @@ export async function endChargeAction(chargeId: string, _: ActionState, form: Fo
     const { effectiveTo } = parseForm(z.object({ effectiveTo: isoDate("End date") }), form);
     await endAgreementCharge(actor, chargeId, effectiveTo);
     return "Charge end date set.";
-  });
+  }, form);
 }
 
 export async function endAgreementAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -71,7 +71,7 @@ export async function endAgreementAction(id: string, _: ActionState, form: FormD
     const { endDate, reason } = parseForm(z.object({ endDate: isoDate("End date"), reason: requiredText("Reason", 500) }), form);
     await endAgreement(actor, id, endDate, reason);
     return "Agreement ended. Recurring billing stops after the end date; existing invoices and debts are kept.";
-  });
+  }, form);
 }
 
 export async function cancelAgreementAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -79,5 +79,5 @@ export async function cancelAgreementAction(id: string, _: ActionState, form: Fo
     const { reason } = parseForm(z.object({ reason: requiredText("Reason", 500) }), form);
     await cancelAgreement(actor, id, reason);
     return "Agreement cancelled.";
-  });
+  }, form);
 }

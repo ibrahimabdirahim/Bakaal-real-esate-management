@@ -1,0 +1,2072 @@
+{
+ "summary": {
+  "total": 468,
+  "exposure": 160,
+  "byCategory": {
+   "PROPERTY_CONTEXT_RESOLUTION": 21,
+   "ORG_WIDE_BY_DESIGN": 79,
+   "ALREADY_FILTERED": 74,
+   "SINGLE_BUILDING_RESOLUTION": 4,
+   "RECORD_LOOKUP_ACCESS_CHECKED": 75,
+   "RAW_SQL_REVIEW": 36,
+   "PROPERTY_RECORD": 35,
+   "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 71,
+   "BULK_WRITE_REVIEW": 7,
+   "WRITE_STAMPS_PROPERTY": 14,
+   "DERIVED_NEEDS_PARENT_SCOPE": 17,
+   "WRITE_VIA_PARENT": 7,
+   "NEEDS_FUTURE_FILTER": 25,
+   "DERIVED_SCOPED": 3
+  },
+  "byModel": {
+   "(building)": {
+    "PROPERTY_CONTEXT_RESOLUTION": 21,
+    "SINGLE_BUILDING_RESOLUTION": 4
+   },
+   "party": {
+    "ORG_WIDE_BY_DESIGN": 23
+   },
+   "unit": {
+    "ALREADY_FILTERED": 12,
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 8,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 11,
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "workOrder": {
+    "ALREADY_FILTERED": 7,
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 5,
+    "NEEDS_FUTURE_FILTER": 3,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 8,
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "agreement": {
+    "RECORD_LOOKUP_ACCESS_CHECKED": 7,
+    "ALREADY_FILTERED": 11,
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 9,
+    "NEEDS_FUTURE_FILTER": 8,
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "user": {
+    "ORG_WIDE_BY_DESIGN": 29
+   },
+   "(raw)": {
+    "RAW_SQL_REVIEW": 36
+   },
+   "building": {
+    "PROPERTY_RECORD": 35
+   },
+   "auditEvent": {
+    "ORG_WIDE_BY_DESIGN": 14
+   },
+   "session": {
+    "ORG_WIDE_BY_DESIGN": 8
+   },
+   "invoice": {
+    "ALREADY_FILTERED": 10,
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 7,
+    "WRITE_STAMPS_PROPERTY": 2,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 7,
+    "NEEDS_FUTURE_FILTER": 9
+   },
+   "payment": {
+    "ALREADY_FILTERED": 13,
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 6,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 9,
+    "NEEDS_FUTURE_FILTER": 3,
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "agreementCharge": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 1,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 2,
+    "WRITE_VIA_PARENT": 1,
+    "DERIVED_NEEDS_PARENT_SCOPE": 1
+   },
+   "billingRun": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 1,
+    "WRITE_STAMPS_PROPERTY": 1,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 1,
+    "ALREADY_FILTERED": 1
+   },
+   "block": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 2,
+    "ALREADY_FILTERED": 4,
+    "WRITE_STAMPS_PROPERTY": 1,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 2
+   },
+   "buildingPolicy": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 1,
+    "ALREADY_FILTERED": 2,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 2,
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "creditNote": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 1,
+    "WRITE_VIA_PARENT": 1,
+    "DERIVED_SCOPED": 1
+   },
+   "expense": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 7,
+    "ALREADY_FILTERED": 10,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 15,
+    "WRITE_STAMPS_PROPERTY": 2,
+    "NEEDS_FUTURE_FILTER": 2
+   },
+   "moveOut": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 10,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 3,
+    "DERIVED_SCOPED": 2,
+    "DERIVED_NEEDS_PARENT_SCOPE": 3,
+    "WRITE_VIA_PARENT": 1
+   },
+   "staffMember": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 7,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 5,
+    "ALREADY_FILTERED": 2,
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "staffTask": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 1,
+    "WRITE_STAMPS_PROPERTY": 1,
+    "ALREADY_FILTERED": 2,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 2
+   },
+   "userPropertyAccess": {
+    "ORG_WIDE_BY_DESIGN": 3
+   },
+   "billedCharge": {
+    "BULK_WRITE_REVIEW": 1,
+    "DERIVED_NEEDS_PARENT_SCOPE": 4,
+    "WRITE_VIA_PARENT": 1,
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 1
+   },
+   "document": {
+    "RECORD_LOOKUP_NEEDS_ACCESS_CHECK": 4,
+    "BULK_WRITE_REVIEW": 4,
+    "DERIVED_NEEDS_PARENT_SCOPE": 7,
+    "RECORD_LOOKUP_ACCESS_CHECKED": 1,
+    "WRITE_VIA_PARENT": 1
+   },
+   "paymentAllocation": {
+    "WRITE_VIA_PARENT": 1,
+    "BULK_WRITE_REVIEW": 1
+   },
+   "invoiceLine": {
+    "BULK_WRITE_REVIEW": 1
+   },
+   "meterReading": {
+    "WRITE_VIA_PARENT": 1,
+    "DERIVED_NEEDS_PARENT_SCOPE": 2
+   },
+   "expenseAllocation": {
+    "WRITE_STAMPS_PROPERTY": 1
+   },
+   "unitType": {
+    "ORG_WIDE_BY_DESIGN": 2
+   }
+  },
+  "routes": 9,
+  "serverActionFiles": 15
+ },
+ "routes": [
+  "src/app/(app)/reports/download/route.ts",
+  "src/app/(app)/reports/export/[report]/route.ts",
+  "src/app/api/accounts/[id]/context/route.ts",
+  "src/app/api/billing-report/route.ts",
+  "src/app/api/documents/[id]/route.ts",
+  "src/app/api/documents/route.ts",
+  "src/app/api/health/route.ts",
+  "src/app/api/properties/[id]/logo/route.ts",
+  "src/app/api/session/property/route.ts"
+ ],
+ "serverActionFiles": [
+  "src/app/(app)/accounts/actions.ts",
+  "src/app/(app)/agreements/actions.ts",
+  "src/app/(app)/billing/actions.ts",
+  "src/app/(app)/documents/actions.ts",
+  "src/app/(app)/expenses/actions.ts",
+  "src/app/(app)/invoices/actions.ts",
+  "src/app/(app)/maintenance/actions.ts",
+  "src/app/(app)/move-outs/actions.ts",
+  "src/app/(app)/payments/actions.ts",
+  "src/app/(app)/properties/actions.ts",
+  "src/app/(app)/settings/actions.ts",
+  "src/app/(app)/staff/actions.ts",
+  "src/app/(app)/staff/salary-payments/actions.ts",
+  "src/app/(app)/units/actions.ts",
+  "src/app/login/actions.ts"
+ ],
+ "sites": [
+  {
+   "key": "src/app/(app)/accounts/new/page.tsx#NewAccountPage#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/accounts/page.tsx#withType#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/agreements/new/page.tsx#NewAgreementPage#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/app/(app)/agreements/new/page.tsx#NewAgreementPage#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/app/(app)/expenses/options.ts#expenseFormOptions#workOrder.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/app/(app)/finance/account-banner.tsx#AccountBanner#party.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/app/(app)/finance/page.tsx#FinanceOverviewPage#(building).findBuilding#1",
+   "category": "SINGLE_BUILDING_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/invoices/new/page.tsx#NewManualInvoicePage#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/app/(app)/invoices/new/page.tsx#NewManualInvoicePage#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/app/(app)/maintenance/new/page.tsx#NewWorkOrderPage#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/app/(app)/page.tsx#Dashboard#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/payments/new/page.tsx#NewPaymentPage#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/app/(app)/properties/[id]/page.tsx#PropertyPage#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/app/(app)/properties/page.tsx#PropertiesPage#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/app/(app)/reports/occupancy/page.tsx#OccupancyReportPage#(building).findBuilding#1",
+   "category": "SINGLE_BUILDING_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/reports/page.tsx#str#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/units/new/page.tsx#RegisterUnitPage#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/app/(app)/units/page.tsx#UnitsPage#(building).findBuilding#1",
+   "category": "SINGLE_BUILDING_RESOLUTION"
+  },
+  {
+   "key": "src/app/api/health/route.ts#GET#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/app/api/properties/[id]/logo/route.ts#GET#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/app/api/session/property/route.ts#GET#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/components/other-property-notice.tsx#OtherPropertyNotice#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/components/other-property-notice.tsx#OtherPropertyNotice#building.findUnique#2",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/components/property-tag.tsx#propertyLabels#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/components/working-property-banner.tsx#WorkingPropertyBanner#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/audit.ts#audit#auditEvent.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#createSession#session.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#createSession#session.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#createSession#session.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#createSession#session.update#2",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#login#user.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#login#user.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#login#user.update#2",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#login#user.update#3",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#logout#session.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#logout#session.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#purgeEndedSessions#session.deleteMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#revokeAllSessions#session.updateMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/auth/session.ts#selectedProperty#building.count#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/auth/session.ts#selectedProperty#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/access.ts#accessibleProperties#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/access.ts#accessibleProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/access.ts#accountPropertyIds#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/access.ts#accountPropertyIds#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/access.ts#accountPropertyIds#party.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/properties/access.ts#accountPropertyIds#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/access.ts#currentProperty#building.findFirst#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/access.ts#currentProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#agreementCharge.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#billingRun.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#block.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#buildingPolicy.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#creditNote.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#expense.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#invoice.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#moveOut.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#payment.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#staffMember.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#staffTask.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#recordProperty#workOrder.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/properties/access.ts#requireWorkingProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/export-labels.ts#rowPropertyLabels#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/export-labels.ts#rowPropertyLabels#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/export-labels.ts#rowPropertyLabels#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/export-labels.ts#rowPropertyLabels#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/export-labels.ts#rowPropertyLabels#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/properties/identity.ts#propertyIdentity#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/properties/logo.ts#logoForProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/logo.ts#setPropertyLogo#building.findUniqueOrThrow#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/properties/logo.ts#setPropertyLogo#building.update#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/reports/catalog.ts#buildReport#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/reports/catalog.ts#grouping#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/reports/catalog.ts#reportFilterOptions#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/reports/catalog.ts#reportFilterOptions#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/reports/catalog.ts#tenantStatement#party.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/reports/data.ts#loadReportData#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/reports/data.ts#loadReportData#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/reports/data.ts#loadReportData#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/reports/data.ts#loadReportData#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/reports/data.ts#loadReportData#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/admin.ts#accountActivity#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/admin.ts#accountActivity#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#accountActivity#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/admin.ts#accountActivity#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/admin.ts#auditTrailFor#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#changeOwnPassword#user.findUniqueOrThrow#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#changeOwnPassword#user.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#createUser#user.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#createUser#user.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#createUser#userPropertyAccess.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#getBuildingSettings#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/admin.ts#listAuditEvents#auditEvent.count#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#listAuditEvents#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#listUsers#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#redactSalaryEvents#expense.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/admin.ts#resetUserPassword#user.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#saveBuilding#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/admin.ts#saveBuilding#building.count#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/admin.ts#saveBuilding#building.create#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/admin.ts#saveBuilding#building.update#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/admin.ts#updateUser#user.count#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#updateUser#user.findUniqueOrThrow#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/admin.ts#updateUser#user.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/billing.ts#approvedPolicies#buildingPolicy.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/billing.ts#approvePolicy#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/billing.ts#approvePolicy#buildingPolicy.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/billing.ts#approvePolicy#buildingPolicy.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/billing.ts#billMonth#(raw).executeRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/billing.ts#billMonth#billedCharge.createMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/billing.ts#billMonth#billingRun.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/billing.ts#billMonth#invoice.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/billing.ts#billMonth#invoice.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/billing.ts#getBillingRun#billingRun.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/billing.ts#getBillingRun#user.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/billing.ts#issueBilling#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/billing.ts#listBillingRuns#billingRun.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/billing.ts#listBillingRuns#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/billing.ts#listPolicies#buildingPolicy.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/billing.ts#loadInputs#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/billing.ts#loadInputs#billedCharge.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/billing.ts#previewBilling#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/billing.ts#previewBilling#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/billing.ts#proposePolicy#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/billing.ts#proposePolicy#buildingPolicy.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/billing.ts#registrationInvoices#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/common.ts#findBuilding#building.findFirst#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/common.ts#findBuilding#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/common.ts#getBuilding#building.findFirst#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/common.ts#href#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/common.ts#href#expense.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#agreement.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#expense.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#invoice.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#moveOut.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#payment.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#staffMember.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#unit.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#ids#workOrder.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/common.ts#listBuildings#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/common.ts#lockActiveParty#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/common.ts#nextNumber#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/documents.ts#attachStaged#document.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#attachStaged#document.updateMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/documents.ts#canView#expense.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/documents.ts#discardStaged#document.deleteMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/documents.ts#discardStaged#document.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#documentForDownload#document.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#agreement.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#expense.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#moveOut.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#payment.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#staffMember.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#unit.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#ids#workOrder.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#listDocuments#document.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/documents.ts#listDocuments#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/documents.ts#purgeStaleStaged#document.deleteMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/documents.ts#purgeStaleStaged#document.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/documents.ts#removeDocument#document.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/documents.ts#removeDocument#document.updateMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/documents.ts#removeDocument#moveOut.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#expense.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#moveOut.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#party.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#payment.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#staffMember.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#requireOpenOwner#workOrder.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/documents.ts#searchDocuments#document.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/documents.ts#searchDocuments#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/documents.ts#stageUpload#document.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/finance.ts#applyAllocations#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#applyAllocations#payment.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/finance.ts#applyAllocations#paymentAllocation.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/finance.ts#billingSummary#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/finance.ts#billingSummary#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/finance.ts#checkLineCategories#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/finance.ts#checkManualRent#agreement.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/finance.ts#createCreditNote#creditNote.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/finance.ts#createManualInvoice#agreement.count#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/finance.ts#createManualInvoice#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#createManualInvoice#invoice.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/finance.ts#createManualInvoice#invoice.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#createManualInvoice#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#discardDraftInvoice#invoice.delete#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#discardDraftInvoice#invoice.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#discardDraftInvoice#invoiceLine.deleteMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#findDiscardedInvoice#auditEvent.findFirst#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/finance.ts#getInvoice#invoice.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#getPayment#payment.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#issueManualInvoice#invoice.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#issueManualInvoice#invoice.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#issueManualInvoice#invoice.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#listCreditNotes#creditNote.findMany#1",
+   "category": "DERIVED_SCOPED"
+  },
+  {
+   "key": "src/server/services/finance.ts#listPayments#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/finance.ts#loadInvoices#invoice.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/finance.ts#lockInvoiceAmounts#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#lockInvoiceAmounts#invoice.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/finance.ts#partyFinancialSummary#payment.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/finance.ts#recordManualRent#(raw).executeRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#recordManualRent#billedCharge.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/finance.ts#recordManualRent#invoice.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/finance.ts#recordPayment#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/finance.ts#recordPayment#payment.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/finance.ts#rejectPayment#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#rejectPayment#payment.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#rejectPayment#payment.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#rentAlreadyBilled#billedCharge.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/finance.ts#reversePayment#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#reversePayment#payment.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#reversePayment#payment.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#reversePayment#paymentAllocation.updateMany#1",
+   "category": "BULK_WRITE_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#selfVerificationRecord#auditEvent.findFirst#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/finance.ts#userNames#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/finance.ts#verifyPayment#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#verifyPayment#payment.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#verifyPayment#payment.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#verifyPaymentSelf#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/finance.ts#verifyPaymentSelf#payment.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/finance.ts#verifyPaymentSelf#payment.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#applyHandover#moveOut.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#applyInspection#document.count#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#applyInspection#moveOut.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#applyMeterReading#meterReading.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/move-out.ts#applyNotice#moveOut.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#applyNotice#user.findFirst#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/move-out.ts#cancelMoveOut#moveOut.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#finalizeIn#moveOut.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#billedCharge.findFirst#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#document.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#meterReading.findFirst#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#meterReading.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#moveOut.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/move-out.ts#getMoveOut#workOrder.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/move-out.ts#linkMoveOutWorkOrder#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/move-out.ts#linkMoveOutWorkOrder#workOrder.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#linkMoveOutWorkOrder#workOrder.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#listMoveOuts#moveOut.findMany#1",
+   "category": "DERIVED_SCOPED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#moveOutForAgreement#moveOut.findFirst#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/move-out.ts#openForChange#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/move-out.ts#openForChange#moveOut.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#run#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#run#unit.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/move-out.ts#startMoveOut#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/move-out.ts#startMoveOut#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/move-out.ts#startMoveOut#moveOut.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/move-out.ts#startMoveOut#moveOut.findFirst#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/operations.ts#createExpense#expense.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/operations.ts#createExpense#expenseAllocation.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/operations.ts#createTask#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/operations.ts#createTask#staffMember.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#createTask#staffTask.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/operations.ts#createWorkOrder#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/operations.ts#createWorkOrder#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#decideExpense#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/operations.ts#decideExpense#expense.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#decideExpense#expense.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#decideQuote#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/operations.ts#decideQuote#workOrder.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#decideQuote#workOrder.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#deleteDraftExpense#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/operations.ts#deleteDraftExpense#document.count#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/operations.ts#deleteDraftExpense#expense.delete#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#deleteDraftExpense#expense.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#expenseProperty#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/operations.ts#expenseProperty#staffMember.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#expenseProperty#workOrder.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#getExpense#expense.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#getStaffMember#expense.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/operations.ts#getStaffMember#staffMember.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#getWorkOrder#workOrder.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#insertWorkOrder#workOrder.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/operations.ts#listExpenses#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/operations.ts#listStaff#staffMember.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/operations.ts#listTasks#staffTask.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/operations.ts#listWorkOrders#workOrder.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/operations.ts#markExpensePaid#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/operations.ts#markExpensePaid#expense.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#markExpensePaid#expense.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#mask#staffMember.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/operations.ts#mask#staffMember.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/operations.ts#mask#staffMember.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/operations.ts#saveStaff#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/operations.ts#setStaffSalary#staffMember.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#setStaffSalary#staffMember.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#setTaskStatus#staffTask.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#setTaskStatus#staffTask.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#updateDraftExpense#expense.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#updateDraftExpense#expense.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#updateWorkOrder#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/operations.ts#updateWorkOrder#workOrder.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#updateWorkOrder#workOrder.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/operations.ts#workOrderCounts#workOrder.groupBy#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/operations.ts#workOrdersForUnits#workOrder.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#archiveChecks#agreement.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#archiveChecks#invoice.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#archiveChecks#moveOut.count#1",
+   "category": "DERIVED_SCOPED"
+  },
+  {
+   "key": "src/server/services/properties.ts#archiveChecks#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#archiveChecks#workOrder.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#count#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#createBlock#(raw).executeRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/properties.ts#createBlock#block.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#createBlock#block.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/properties.ts#createBlock#block.findFirst#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#createProperty#(raw).executeRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/properties.ts#createProperty#building.create#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#createProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#getProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#getProperty#user.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#listBlocks#block.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#listProperties#block.groupBy#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#listProperties#unit.groupBy#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#listProperties#unit.groupBy#2",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#listProperties#workOrder.groupBy#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#moneyRecordCount#expense.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#moneyRecordCount#invoice.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#moneyRecordCount#payment.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/properties.ts#refuseDuplicateProperty#building.findMany#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#setBlockActive#block.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/properties.ts#setBlockActive#block.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/properties.ts#setPropertyStatus#building.update#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#building.count#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#user.count#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#user.findUniqueOrThrow#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#user.findUniqueOrThrow#2",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#user.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#userPropertyAccess.deleteMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#setUserPropertyAccess#userPropertyAccess.upsert#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/properties.ts#updateProperty#(raw).executeRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/properties.ts#updateProperty#building.findUnique#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#updateProperty#building.findUniqueOrThrow#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/properties.ts#updateProperty#building.update#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/property.ts#accountContext#party.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#addAgreementCharge#agreement.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#archiveParty#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#archiveParty#party.findUniqueOrThrow#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#archiveParty#party.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#auditReferenceCount#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#billedThroughProblem#billedCharge.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/property.ts#billedThroughProblem#billedCharge.findMany#2",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/property.ts#billedThroughProblem#invoice.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#cancelAgreement#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#cancelAgreement#agreement.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#cancelAgreement#agreement.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#cancelAgreement#invoice.count#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#cancelAgreement#moveOut.count#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/property.ts#createAgreement#agreement.findFirst#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#createParty#(building).findBuilding#1",
+   "category": "SINGLE_BUILDING_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/property.ts#createParty#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/property.ts#createParty#party.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#createUnit#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/property.ts#deleteParty#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#deleteParty#party.delete#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#deleteParty#party.findUniqueOrThrow#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementCharge#agreementCharge.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementCharge#agreementCharge.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementCharge#invoice.findFirst#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementIn#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementIn#agreement.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementIn#agreement.update#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/property.ts#endAgreementIn#moveOut.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/property.ts#findDeletedParty#auditEvent.findFirst#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#findDuplicates#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#getAgreement#agreement.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#getAgreement#invoice.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#getParty#auditEvent.findFirst#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#getParty#party.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#getUnit#invoice.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#getUnit#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#insertAccount#party.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#insertAgreement#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#insertAgreement#agreement.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/property.ts#insertAgreement#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/property.ts#insertCharge#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#insertCharge#agreementCharge.create#1",
+   "category": "WRITE_VIA_PARENT"
+  },
+  {
+   "key": "src/server/services/property.ts#insertCharge#agreementCharge.findFirst#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/property.ts#insertUnit#unit.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/property.ts#later#invoice.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/property.ts#linkedRecordCounts#agreement.count#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#linkedRecordCounts#invoice.count#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#linkedRecordCounts#payment.count#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#listAgreements#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/property.ts#listParties#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#listUnits#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/property.ts#lockAccountContacts#(raw).executeRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#partyBalances#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#registerUnit#(building).getBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/property.ts#requireBlockOf#block.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/property.ts#requireFreeUnitNumber#unit.findFirst#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/property.ts#requireNoManagementBeyond#agreement.findFirst#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#retirementOverview#agreement.findFirst#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#retirementOverview#agreement.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#retirementOverview#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#retirementOverview#workOrder.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#retireUnit#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#retireUnit#agreement.findFirst#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#retireUnit#agreement.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#retireUnit#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#retireUnit#unit.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#retireUnit#workOrder.count#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#returnUnitToUse#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/property.ts#returnUnitToUse#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#returnUnitToUse#unit.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#taken#unitType.create#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#unitOutstanding#invoice.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/property.ts#unitProperty#unit.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#unitRegistration#(building).findBuilding#1",
+   "category": "PROPERTY_CONTEXT_RESOLUTION"
+  },
+  {
+   "key": "src/server/services/property.ts#unitRegistration#unit.count#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/property.ts#unitRegistration#unit.count#2",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/property.ts#unitRetirementRecord#auditEvent.findFirst#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#unitRetirementRecord#user.findUnique#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#unitTypeOptions#unitType.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#updateParty#party.findUniqueOrThrow#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#updateParty#party.update#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/property.ts#updateUnit#unit.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/property.ts#updateUnit#unit.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/reports.ts#auditScope#building.findFirst#1",
+   "category": "PROPERTY_RECORD"
+  },
+  {
+   "key": "src/server/services/reports.ts#collectionsReport#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#dashboard#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#dashboard#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#dashboard#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#expenseReport#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#financeLedger#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#ids#agreement.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/reports.ts#ids#expense.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/reports.ts#ids#invoice.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/reports.ts#ids#payment.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/reports.ts#ids#unit.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/reports.ts#ids#workOrder.findMany#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/reports.ts#issuedInvoiceSummaries#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#occupancyReport#unit.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#recentActivity#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/reports.ts#reconciliationCheck#party.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/reports.ts#reconciliationCheck#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#rentRoll#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#reversedIn#agreement.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#reversedIn#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#reversedIn#invoice.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#reversedIn#payment.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#reversedIn#staffTask.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#reversedIn#workOrder.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/reports.ts#statementEntries#invoice.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/reports.ts#statementEntries#payment.findMany#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/salaries.ts#deleteSalaryDraft#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/salaries.ts#deleteSalaryDraft#document.count#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  },
+  {
+   "key": "src/server/services/salaries.ts#deleteSalaryDraft#expense.delete#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#deleteSalaryDraft#expense.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#getSalaryPayment#auditEvent.findMany#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/services/salaries.ts#getSalaryPayment#expense.findUnique#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#loadSalaries#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#recordSalaryPayment#expense.create#1",
+   "category": "WRITE_STAMPS_PROPERTY"
+  },
+  {
+   "key": "src/server/services/salaries.ts#salaryFields#expense.findFirst#1",
+   "category": "NEEDS_FUTURE_FILTER"
+  },
+  {
+   "key": "src/server/services/salaries.ts#salaryFields#staffMember.findUnique#1",
+   "category": "RECORD_LOOKUP_NEEDS_ACCESS_CHECK"
+  },
+  {
+   "key": "src/server/services/salaries.ts#salaryOverview#expense.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#salaryOverview#expense.groupBy#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#salaryOverview#staffMember.findMany#1",
+   "category": "ALREADY_FILTERED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#updateSalaryPayment#(raw).queryRaw#1",
+   "category": "RAW_SQL_REVIEW"
+  },
+  {
+   "key": "src/server/services/salaries.ts#updateSalaryPayment#expense.findUniqueOrThrow#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/salaries.ts#updateSalaryPayment#expense.update#1",
+   "category": "RECORD_LOOKUP_ACCESS_CHECKED"
+  },
+  {
+   "key": "src/server/services/self-approval.ts#otherHolders#user.count#1",
+   "category": "ORG_WIDE_BY_DESIGN"
+  },
+  {
+   "key": "src/server/storage-copy.ts#copyLocalDocumentsToS3#document.findMany#1",
+   "category": "DERIVED_NEEDS_PARENT_SCOPE"
+  }
+ ]
+}

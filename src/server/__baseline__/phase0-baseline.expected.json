@@ -1,0 +1,5092 @@
+{
+ "today": "2026-06-15",
+ "dashboard": {
+  "period": "month",
+  "from": "2026-06-01",
+  "to": "2026-06-15",
+  "totalUnits": 6,
+  "unavailableUnits": 0,
+  "occupied": 4,
+  "vacant": 2,
+  "occupancyCounts": {
+   "VACANT": 2,
+   "RENTED": 2,
+   "OWNER_HELD": 1,
+   "OWNER_MANAGED": 1,
+   "RENTED_OWNER_UNIT": 0
+  },
+  "money": {
+   "billed": 10200000,
+   "rentBilled": 9000000,
+   "collected": 700000,
+   "received": 1400000,
+   "reversed": 700000,
+   "expenses": 400000,
+   "collectionRate": 0.0196078431372549,
+   "collectionRatePaid": 200000,
+   "collectionRateBilled": 10200000,
+   "ageingCounts": {
+    "Not yet due": 1,
+    "1–30 days": 3,
+    "31–60 days": 4,
+    "61–90 days": 1,
+    "Over 90 days": 3
+   },
+   "expensesByStatus": {
+    "awaiting": 900000,
+    "approved": 400000,
+    "rejected": 0
+   },
+   "salaries": 0,
+   "expensesApprovedUnpaid": 0,
+   "expensesPaid": 4200000,
+   "salariesApprovedUnpaid": 0,
+   "salariesPaid": 2000000,
+   "outstanding": 21150000,
+   "outstandingBroughtForward": 11150000,
+   "outstandingThisMonth": 10000000,
+   "pastDue": 20900000,
+   "accountsInArrears": 4,
+   "overdueInvoices": 11,
+   "oldestDue": "2026-01-05",
+   "topArrears": [
+    {
+     "name": "Tenant Alpha (fixture)",
+     "pastDue": 7300000,
+     "invoices": 2,
+     "oldestDue": "2026-05-05"
+    },
+    {
+     "name": "Tenant Gamma (fixture)",
+     "pastDue": 7000000,
+     "invoices": 2,
+     "oldestDue": "2026-05-05"
+    },
+    {
+     "name": "Managed Epsilon (fixture)",
+     "pastDue": 3600000,
+     "invoices": 6,
+     "oldestDue": "2026-01-05"
+    },
+    {
+     "name": "Tenant Beta (fixture)",
+     "pastDue": 3000000,
+     "invoices": 1,
+     "oldestDue": "2026-05-05"
+    }
+   ],
+   "ageing": {
+    "Not yet due": 250000,
+    "1–30 days": 9750000,
+    "31–60 days": 8750000,
+    "61–90 days": 600000,
+    "Over 90 days": 1800000
+   },
+   "monthly": [
+    {
+     "month": "2026-01-01",
+     "billed": 5950000,
+     "collected": 5350000,
+     "expenses": 0,
+     "paidOut": 0
+    },
+    {
+     "month": "2026-02-01",
+     "billed": 5950000,
+     "collected": 5350000,
+     "expenses": 0,
+     "paidOut": 0
+    },
+    {
+     "month": "2026-03-01",
+     "billed": 8950000,
+     "collected": 8350000,
+     "expenses": 0,
+     "paidOut": 0
+    },
+    {
+     "month": "2026-04-01",
+     "billed": 8950000,
+     "collected": 8350000,
+     "expenses": 0,
+     "paidOut": 0
+    },
+    {
+     "month": "2026-05-01",
+     "billed": 12950000,
+     "collected": 3200000,
+     "expenses": 6800000,
+     "paidOut": 0
+    },
+    {
+     "month": "2026-06-01",
+     "billed": 10200000,
+     "collected": 700000,
+     "expenses": 400000,
+     "paidOut": 4200000
+    }
+   ],
+   "showExpenses": true
+  },
+  "pendingPayments": 1,
+  "pendingPaymentsAmount": 2000000,
+  "unallocatedAmount": 500000,
+  "expiringAgreements": 0,
+  "expiringNext": [],
+  "expiringSoon": {
+   "week": 0,
+   "today": 0
+  },
+  "submittedExpenses": 1,
+  "openWorkOrders": 1,
+  "urgentWorkOrders": 0,
+  "pending": [
+   {
+    "key": "payments",
+    "count": 1,
+    "text": "payment(s) awaiting verification",
+    "detail": "Tenant Gamma (fixture)",
+    "href": "/payments?status=PENDING",
+    "tone": "amber"
+   },
+   {
+    "key": "expenses",
+    "count": 1,
+    "text": "expense(s) awaiting approval",
+    "detail": "Fixture Cleaners",
+    "href": "/expenses?status=SUBMITTED",
+    "tone": "amber"
+   },
+   {
+    "key": "maintenance",
+    "count": 1,
+    "text": "maintenance request(s) open",
+    "detail": "Stairwell",
+    "href": "/maintenance",
+    "tone": "blue"
+   },
+   {
+    "key": "unallocated",
+    "count": 1,
+    "text": "verified payment(s) with unallocated money",
+    "detail": "Tenant Alpha (fixture)",
+    "href": "/payments?status=VERIFIED",
+    "tone": "blue"
+   },
+   {
+    "key": "arrears",
+    "count": 4,
+    "text": "account(s) with balances past due",
+    "detail": "KES 209,000.00 past due in total",
+    "href": "/reports/arrears",
+    "tone": "red"
+   }
+  ],
+  "arrearsHref": "/reports/arrears",
+  "recent": [
+   {
+    "entityType": "Expense",
+    "action": "salary.pay",
+    "summary": "Marked salary payment EXP-2026-000005 as paid on 2026-06-05 (MPESA FXSAL-1)",
+    "context": "Fixture Caretaker",
+    "amount": 2000000,
+    "actor": "fx-finance@test.local",
+    "at": "2026-06-15T09:01:29.000Z",
+    "href": "/staff/salary-payments/<id>"
+   },
+   {
+    "entityType": "Expense",
+    "action": "expense.approve",
+    "summary": "Approved salary payment EXP-2026-000005 (KES 20,000.00)",
+    "context": "Fixture Caretaker",
+    "amount": 2000000,
+    "actor": "fx-admin@test.local",
+    "at": "2026-06-15T09:01:28.000Z",
+    "href": "/staff/salary-payments/<id>"
+   },
+   {
+    "entityType": "Expense",
+    "action": "salary.submit",
+    "summary": "Submitted salary payment EXP-2026-000005: Fixture Caretaker, May 2026, net KES 20,000.00",
+    "context": "Fixture Caretaker",
+    "amount": 2000000,
+    "actor": "fx-finance@test.local",
+    "at": "2026-06-15T09:01:27.000Z",
+    "href": "/staff/salary-payments/<id>"
+   },
+   {
+    "entityType": "StaffMember",
+    "action": "staff.create",
+    "summary": "Added staff record Fixture Caretaker (Caretaker)",
+    "context": null,
+    "amount": null,
+    "actor": "fx-admin@test.local",
+    "at": "2026-06-15T09:01:26.000Z",
+    "href": "/staff/<id>"
+   },
+   {
+    "entityType": "Expense",
+    "action": "expense.pay",
+    "summary": "Marked expense EXP-2026-000004 as paid on 2026-06-10 (BANK FXEXP-EXP-2026-000004)",
+    "context": "Fixture Locksmiths",
+    "amount": 400000,
+    "actor": "fx-finance@test.local",
+    "at": "2026-06-15T09:01:25.000Z",
+    "href": "/expenses/<id>"
+   },
+   {
+    "entityType": "Expense",
+    "action": "expense.approve",
+    "summary": "Approved expense EXP-2026-000004 (KES 4,000.00)",
+    "context": "Fixture Locksmiths",
+    "amount": 400000,
+    "actor": "fx-admin@test.local",
+    "at": "2026-06-15T09:01:24.000Z",
+    "href": "/expenses/<id>"
+   }
+  ]
+ },
+ "balances": {
+  "alpha": {
+   "outstanding": 7550000,
+   "unallocated": 500000,
+   "openInvoices": [
+    {
+     "number": "INV-2026-000015",
+     "unitNumber": "A-101",
+     "periodStart": "2026-05-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-05-05",
+     "total": 5150000,
+     "paid": 3000000,
+     "credited": 0,
+     "balance": 2150000
+    },
+    {
+     "number": "INV-2026-000020",
+     "unitNumber": "A-101",
+     "periodStart": "2026-06-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-06-05",
+     "total": 5150000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 5150000
+    },
+    {
+     "number": "INV-2026-000024",
+     "unitNumber": "A-101",
+     "periodStart": null,
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-06-30",
+     "total": 250000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 250000
+    }
+   ]
+  },
+  "beta": {
+   "outstanding": 3000000,
+   "unallocated": 0,
+   "openInvoices": [
+    {
+     "number": "INV-2026-000016",
+     "unitNumber": "A-102",
+     "periodStart": "2026-05-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-05-05",
+     "total": 3000000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 3000000
+    }
+   ]
+  },
+  "gamma": {
+   "outstanding": 7000000,
+   "unallocated": 0,
+   "openInvoices": [
+    {
+     "number": "INV-2026-000017",
+     "unitNumber": "A-103",
+     "periodStart": "2026-05-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-05-05",
+     "total": 4000000,
+     "paid": 0,
+     "credited": 1000000,
+     "balance": 3000000
+    },
+    {
+     "number": "INV-2026-000021",
+     "unitNumber": "A-103",
+     "periodStart": "2026-06-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-06-05",
+     "total": 4000000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 4000000
+    }
+   ]
+  },
+  "delta": {
+   "outstanding": 0,
+   "unallocated": 0,
+   "openInvoices": []
+  },
+  "epsilon": {
+   "outstanding": 3600000,
+   "unallocated": 0,
+   "openInvoices": [
+    {
+     "number": "INV-2026-000003",
+     "unitNumber": "A-202",
+     "periodStart": "2026-01-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-01-05",
+     "total": 600000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 600000
+    },
+    {
+     "number": "INV-2026-000006",
+     "unitNumber": "A-202",
+     "periodStart": "2026-02-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-02-05",
+     "total": 600000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 600000
+    },
+    {
+     "number": "INV-2026-000010",
+     "unitNumber": "A-202",
+     "periodStart": "2026-03-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-03-05",
+     "total": 600000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 600000
+    },
+    {
+     "number": "INV-2026-000014",
+     "unitNumber": "A-202",
+     "periodStart": "2026-04-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-04-05",
+     "total": 600000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 600000
+    },
+    {
+     "number": "INV-2026-000019",
+     "unitNumber": "A-202",
+     "periodStart": "2026-05-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-05-05",
+     "total": 600000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 600000
+    },
+    {
+     "number": "INV-2026-000023",
+     "unitNumber": "A-202",
+     "periodStart": "2026-06-01",
+     "issueDate": "2026-06-15",
+     "dueDate": "2026-06-05",
+     "total": 600000,
+     "paid": 0,
+     "credited": 0,
+     "balance": 600000
+    }
+   ]
+  }
+ },
+ "statements": {
+  "alpha": {
+   "opening": 0,
+   "entries": [
+    {
+     "date": "2026-01-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000001",
+     "description": "MPESA payment FXREF0001",
+     "debit": 0,
+     "credit": 5150000,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -5150000
+    },
+    {
+     "date": "2026-02-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000002",
+     "description": "MPESA payment FXREF0002",
+     "debit": 0,
+     "credit": 5150000,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -10300000
+    },
+    {
+     "date": "2026-03-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000003",
+     "description": "MPESA payment FXREF0003",
+     "debit": 0,
+     "credit": 5150000,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -15450000
+    },
+    {
+     "date": "2026-04-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000004",
+     "description": "MPESA payment FXREF0004",
+     "debit": 0,
+     "credit": 5150000,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -20600000
+    },
+    {
+     "date": "2026-05-10",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000005",
+     "description": "MPESA payment FXREF0005",
+     "debit": 0,
+     "credit": 3000000,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -23600000
+    },
+    {
+     "date": "2026-06-02",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000006",
+     "description": "MPESA payment FXREF0006",
+     "debit": 0,
+     "credit": 500000,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -24100000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000001",
+     "description": "Invoice — unit A-101 (2026-01)",
+     "debit": 5150000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-01-01",
+     "balance": -18950000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000004",
+     "description": "Invoice — unit A-101 (2026-02)",
+     "debit": 5150000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-02-01",
+     "balance": -13800000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000007",
+     "description": "Invoice — unit A-101 (2026-03)",
+     "debit": 5150000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-03-01",
+     "balance": -8650000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000011",
+     "description": "Invoice — unit A-101 (2026-04)",
+     "debit": 5150000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-04-01",
+     "balance": -3500000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000015",
+     "description": "Invoice — unit A-101 (2026-05)",
+     "debit": 5150000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-05-01",
+     "balance": 1650000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000020",
+     "description": "Invoice — unit A-101 (2026-06)",
+     "debit": 5150000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-06-01",
+     "balance": 6800000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000024",
+     "description": "Invoice — unit A-101",
+     "debit": 250000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Alpha (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": null,
+     "balance": 7050000
+    }
+   ],
+   "charges": 31150000,
+   "payments": 24100000,
+   "credits": 0,
+   "reversals": 0,
+   "closing": 7050000
+  },
+  "beta": {
+   "opening": 0,
+   "entries": [
+    {
+     "date": "2026-03-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000007",
+     "description": "MPESA payment FXREF0007",
+     "debit": 0,
+     "credit": 3000000,
+     "party": {
+      "name": "Tenant Beta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -3000000
+    },
+    {
+     "date": "2026-04-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000008",
+     "description": "MPESA payment FXREF0008",
+     "debit": 0,
+     "credit": 3000000,
+     "party": {
+      "name": "Tenant Beta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -6000000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000008",
+     "description": "Invoice — unit A-102 (2026-03)",
+     "debit": 3000000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Beta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-03-01",
+     "balance": -3000000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000012",
+     "description": "Invoice — unit A-102 (2026-04)",
+     "debit": 3000000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Beta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-04-01",
+     "balance": 0
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000016",
+     "description": "Invoice — unit A-102 (2026-05)",
+     "debit": 3000000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Beta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-05-01",
+     "balance": 3000000
+    }
+   ],
+   "charges": 9000000,
+   "payments": 6000000,
+   "credits": 0,
+   "reversals": 0,
+   "closing": 3000000
+  },
+  "gamma": {
+   "opening": 0,
+   "entries": [
+    {
+     "date": "2026-06-03",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000015",
+     "description": "MPESA payment FXREF0015",
+     "debit": 0,
+     "credit": 700000,
+     "party": {
+      "name": "Tenant Gamma (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -700000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000017",
+     "description": "Invoice — unit A-103 (2026-05)",
+     "debit": 4000000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Gamma (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-05-01",
+     "balance": 3300000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000021",
+     "description": "Invoice — unit A-103 (2026-06)",
+     "debit": 4000000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Gamma (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-06-01",
+     "balance": 7300000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "CREDIT_NOTE",
+     "reference": "CN-2026-000001",
+     "description": "Credit note on INV-2026-000017: Fixture: agreed discount for late handover",
+     "debit": 0,
+     "credit": 1000000,
+     "party": {
+      "name": "Tenant Gamma (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-05-01",
+     "balance": 6300000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "PAYMENT_REVERSAL",
+     "reference": "RCT-2026-000015",
+     "description": "Reversal: Fixture: bounced",
+     "debit": 700000,
+     "credit": 0,
+     "party": {
+      "name": "Tenant Gamma (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": 7000000
+    }
+   ],
+   "charges": 8000000,
+   "payments": 700000,
+   "credits": 1000000,
+   "reversals": 700000,
+   "closing": 7000000
+  },
+  "delta": {
+   "opening": 0,
+   "entries": [
+    {
+     "date": "2026-01-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000009",
+     "description": "MPESA payment FXREF0009",
+     "debit": 0,
+     "credit": 200000,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -200000
+    },
+    {
+     "date": "2026-02-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000010",
+     "description": "MPESA payment FXREF0010",
+     "debit": 0,
+     "credit": 200000,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -400000
+    },
+    {
+     "date": "2026-03-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000011",
+     "description": "MPESA payment FXREF0011",
+     "debit": 0,
+     "credit": 200000,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -600000
+    },
+    {
+     "date": "2026-04-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000012",
+     "description": "MPESA payment FXREF0012",
+     "debit": 0,
+     "credit": 200000,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -800000
+    },
+    {
+     "date": "2026-05-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000013",
+     "description": "MPESA payment FXREF0013",
+     "debit": 0,
+     "credit": 200000,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -1000000
+    },
+    {
+     "date": "2026-06-01",
+     "kind": "PAYMENT",
+     "reference": "RCT-2026-000014",
+     "description": "MPESA payment FXREF0014",
+     "debit": 0,
+     "credit": 200000,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/payments/<id>",
+     "balance": -1200000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000002",
+     "description": "Invoice — unit A-201 (2026-01)",
+     "debit": 200000,
+     "credit": 0,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-01-01",
+     "balance": -1000000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000005",
+     "description": "Invoice — unit A-201 (2026-02)",
+     "debit": 200000,
+     "credit": 0,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-02-01",
+     "balance": -800000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000009",
+     "description": "Invoice — unit A-201 (2026-03)",
+     "debit": 200000,
+     "credit": 0,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-03-01",
+     "balance": -600000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000013",
+     "description": "Invoice — unit A-201 (2026-04)",
+     "debit": 200000,
+     "credit": 0,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-04-01",
+     "balance": -400000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000018",
+     "description": "Invoice — unit A-201 (2026-05)",
+     "debit": 200000,
+     "credit": 0,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-05-01",
+     "balance": -200000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000022",
+     "description": "Invoice — unit A-201 (2026-06)",
+     "debit": 200000,
+     "credit": 0,
+     "party": {
+      "name": "Owner Delta (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-06-01",
+     "balance": 0
+    }
+   ],
+   "charges": 1200000,
+   "payments": 1200000,
+   "credits": 0,
+   "reversals": 0,
+   "closing": 0
+  },
+  "epsilon": {
+   "opening": 0,
+   "entries": [
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000003",
+     "description": "Invoice — unit A-202 (2026-01)",
+     "debit": 600000,
+     "credit": 0,
+     "party": {
+      "name": "Managed Epsilon (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-01-01",
+     "balance": 600000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000006",
+     "description": "Invoice — unit A-202 (2026-02)",
+     "debit": 600000,
+     "credit": 0,
+     "party": {
+      "name": "Managed Epsilon (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-02-01",
+     "balance": 1200000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000010",
+     "description": "Invoice — unit A-202 (2026-03)",
+     "debit": 600000,
+     "credit": 0,
+     "party": {
+      "name": "Managed Epsilon (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-03-01",
+     "balance": 1800000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000014",
+     "description": "Invoice — unit A-202 (2026-04)",
+     "debit": 600000,
+     "credit": 0,
+     "party": {
+      "name": "Managed Epsilon (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-04-01",
+     "balance": 2400000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000019",
+     "description": "Invoice — unit A-202 (2026-05)",
+     "debit": 600000,
+     "credit": 0,
+     "party": {
+      "name": "Managed Epsilon (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-05-01",
+     "balance": 3000000
+    },
+    {
+     "date": "2026-06-15",
+     "kind": "INVOICE",
+     "reference": "INV-2026-000023",
+     "description": "Invoice — unit A-202 (2026-06)",
+     "debit": 600000,
+     "credit": 0,
+     "party": {
+      "name": "Managed Epsilon (fixture)"
+     },
+     "href": "/invoices/<id>",
+     "billingPeriod": "2026-06-01",
+     "balance": 3600000
+    }
+   ],
+   "charges": 3600000,
+   "payments": 0,
+   "credits": 0,
+   "reversals": 0,
+   "closing": 3600000
+  }
+ },
+ "reports": {
+  "tenant": {
+   "doc": {
+    "key": "tenant",
+    "title": "Tenant Statement",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026",
+    "filters": [
+     [
+      "Account",
+      "Tenant Alpha (fixture)"
+     ],
+     [
+      "Units",
+      "A-101"
+     ],
+     [
+      "Agreements",
+      "rental (01 Jan 2026 – open)"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Opening balance (end of 31 Dec 2025)",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Invoiced",
+      "value": 31150000,
+      "type": "money"
+     },
+     {
+      "label": "Payments received",
+      "value": 24100000,
+      "type": "money"
+     },
+     {
+      "label": "Credits",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Reversals",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Closing balance (end of 15 Jun 2026)",
+      "value": 7050000,
+      "type": "money",
+      "note": "Owed on invoices less unallocated payments"
+     },
+     {
+      "label": "Outstanding on invoices at the end",
+      "value": 7550000,
+      "type": "money"
+     },
+     {
+      "label": "Unallocated payments at the end",
+      "value": 500000,
+      "type": "money",
+      "note": "Not applied to any invoice"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Statement",
+      "columns": [
+       {
+        "key": "date",
+        "label": "Date",
+        "type": "date"
+       },
+       {
+        "key": "type",
+        "label": "Entry",
+        "type": "text"
+       },
+       {
+        "key": "reference",
+        "label": "Reference",
+        "type": "text"
+       },
+       {
+        "key": "description",
+        "label": "Description",
+        "type": "text"
+       },
+       {
+        "key": "debit",
+        "label": "Charge (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credit",
+        "label": "Payment / credit (KES)",
+        "type": "money"
+       },
+       {
+        "key": "balance",
+        "label": "Balance (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "date": "2026-01-01",
+        "type": "Opening balance",
+        "reference": "",
+        "description": "As at the end of 31 Dec 2025",
+        "debit": null,
+        "credit": null,
+        "balance": 0
+       },
+       {
+        "date": "2026-01-01",
+        "type": "Payment",
+        "reference": "RCT-2026-000001",
+        "description": "MPESA payment FXREF0001",
+        "debit": null,
+        "credit": 5150000,
+        "balance": -5150000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-02-01",
+        "type": "Payment",
+        "reference": "RCT-2026-000002",
+        "description": "MPESA payment FXREF0002",
+        "debit": null,
+        "credit": 5150000,
+        "balance": -10300000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-03-01",
+        "type": "Payment",
+        "reference": "RCT-2026-000003",
+        "description": "MPESA payment FXREF0003",
+        "debit": null,
+        "credit": 5150000,
+        "balance": -15450000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-04-01",
+        "type": "Payment",
+        "reference": "RCT-2026-000004",
+        "description": "MPESA payment FXREF0004",
+        "debit": null,
+        "credit": 5150000,
+        "balance": -20600000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-05-10",
+        "type": "Payment",
+        "reference": "RCT-2026-000005",
+        "description": "MPESA payment FXREF0005",
+        "debit": null,
+        "credit": 3000000,
+        "balance": -23600000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-06-02",
+        "type": "Payment",
+        "reference": "RCT-2026-000006",
+        "description": "MPESA payment FXREF0006",
+        "debit": null,
+        "credit": 500000,
+        "balance": -24100000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000001",
+        "description": "Invoice — unit A-101 (2026-01)",
+        "debit": 5150000,
+        "credit": null,
+        "balance": -18950000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000004",
+        "description": "Invoice — unit A-101 (2026-02)",
+        "debit": 5150000,
+        "credit": null,
+        "balance": -13800000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000007",
+        "description": "Invoice — unit A-101 (2026-03)",
+        "debit": 5150000,
+        "credit": null,
+        "balance": -8650000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000011",
+        "description": "Invoice — unit A-101 (2026-04)",
+        "debit": 5150000,
+        "credit": null,
+        "balance": -3500000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000015",
+        "description": "Invoice — unit A-101 (2026-05)",
+        "debit": 5150000,
+        "credit": null,
+        "balance": 1650000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000020",
+        "description": "Invoice — unit A-101 (2026-06)",
+        "debit": 5150000,
+        "credit": null,
+        "balance": 6800000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "type": "Invoice",
+        "reference": "INV-2026-000024",
+        "description": "Invoice — unit A-101",
+        "debit": 250000,
+        "credit": null,
+        "balance": 7050000,
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "totals": {
+       "date": null,
+       "type": "Closing balance",
+       "reference": "",
+       "description": "",
+       "debit": 31150000,
+       "credit": 24100000,
+       "balance": 7050000
+      },
+      "empty": "No entries in this period.",
+      "note": "Invoices are dated by issue date, payments by the date received, reversals and credit notes by the day they were made."
+     },
+     {
+      "title": "Invoices issued in the period",
+      "columns": [
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text"
+       },
+       {
+        "key": "issued",
+        "label": "Invoice date",
+        "type": "date"
+       },
+       {
+        "key": "due",
+        "label": "Due date",
+        "type": "date"
+       },
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "lines",
+        "label": "Lines",
+        "type": "text"
+       },
+       {
+        "key": "total",
+        "label": "Amount (KES)",
+        "type": "money"
+       },
+       {
+        "key": "paid",
+        "label": "Paid (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credited",
+        "label": "Credited (KES)",
+        "type": "money"
+       },
+       {
+        "key": "balance",
+        "label": "Remaining (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "number": "INV-2026-000001",
+        "issued": "2026-06-15",
+        "due": "2026-01-05",
+        "unit": "A-101",
+        "lines": "Rent 50000.00; Water 1500.00",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000004",
+        "issued": "2026-06-15",
+        "due": "2026-02-05",
+        "unit": "A-101",
+        "lines": "Rent 50000.00; Water 1500.00",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000007",
+        "issued": "2026-06-15",
+        "due": "2026-03-05",
+        "unit": "A-101",
+        "lines": "Rent 50000.00; Water 1500.00",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000011",
+        "issued": "2026-06-15",
+        "due": "2026-04-05",
+        "unit": "A-101",
+        "lines": "Rent 50000.00; Water 1500.00",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000015",
+        "issued": "2026-06-15",
+        "due": "2026-05-05",
+        "unit": "A-101",
+        "lines": "Rent 50000.00; Water 1500.00",
+        "total": 5150000,
+        "paid": 3000000,
+        "credited": 0,
+        "balance": 2150000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000020",
+        "issued": "2026-06-15",
+        "due": "2026-06-05",
+        "unit": "A-101",
+        "lines": "Rent 50000.00; Water 1500.00",
+        "total": 5150000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 5150000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000024",
+        "issued": "2026-06-15",
+        "due": "2026-06-30",
+        "unit": "A-101",
+        "lines": "Key replacement 2500.00",
+        "total": 250000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 250000,
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "empty": "No invoices were issued to this account in the period.",
+      "note": "Paid, credited and remaining as at 15 Jun 2026."
+     },
+     {
+      "title": "Payments received in the period",
+      "columns": [
+       {
+        "key": "received",
+        "label": "Date received",
+        "type": "date"
+       },
+       {
+        "key": "reference",
+        "label": "Reference",
+        "type": "text"
+       },
+       {
+        "key": "method",
+        "label": "Method",
+        "type": "text"
+       },
+       {
+        "key": "amount",
+        "label": "Amount (KES)",
+        "type": "money"
+       },
+       {
+        "key": "allocated",
+        "label": "Allocated (KES)",
+        "type": "money"
+       },
+       {
+        "key": "unallocated",
+        "label": "Unallocated (KES)",
+        "type": "money"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "received": "2026-01-01",
+        "reference": "FXREF0001 · RCT-2026-000001",
+        "method": "MPESA",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "status": "Verified",
+        "_href": "/payments/<id>"
+       },
+       {
+        "received": "2026-02-01",
+        "reference": "FXREF0002 · RCT-2026-000002",
+        "method": "MPESA",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "status": "Verified",
+        "_href": "/payments/<id>"
+       },
+       {
+        "received": "2026-03-01",
+        "reference": "FXREF0003 · RCT-2026-000003",
+        "method": "MPESA",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "status": "Verified",
+        "_href": "/payments/<id>"
+       },
+       {
+        "received": "2026-04-01",
+        "reference": "FXREF0004 · RCT-2026-000004",
+        "method": "MPESA",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "status": "Verified",
+        "_href": "/payments/<id>"
+       },
+       {
+        "received": "2026-05-10",
+        "reference": "FXREF0005 · RCT-2026-000005",
+        "method": "MPESA",
+        "amount": 3000000,
+        "allocated": 3000000,
+        "unallocated": 0,
+        "status": "Verified",
+        "_href": "/payments/<id>"
+       },
+       {
+        "received": "2026-06-02",
+        "reference": "FXREF0006 · RCT-2026-000006",
+        "method": "MPESA",
+        "amount": 500000,
+        "allocated": 0,
+        "unallocated": 500000,
+        "status": "Verified",
+        "_href": "/payments/<id>"
+       }
+      ],
+      "empty": "No payments were received from this account in the period.",
+      "note": "Unallocated money is not applied to any invoice until it is allocated."
+     }
+    ],
+    "notes": [
+     "Pending and rejected payments are not included. Amounts owed are not cash."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "92822b9070856c9cffe30ed8fcca7f737ad2de898d85ee845a403acefe9e1d70",
+   "xlsxSha256": "1f15fb247bbded0cf83d59417ecaf921ba23e2f6055ae23af61d111423055e26"
+  },
+  "property": {
+   "doc": {
+    "key": "property",
+    "title": "Property Statement",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026",
+    "filters": [
+     [
+      "Unit",
+      "A-101 · 2 Bedroom"
+     ],
+     [
+      "Occupancy at the end",
+      "rental — Tenant Alpha (fixture)"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Outstanding at the start (end of 31 Dec 2025)",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Billed (by invoice date)",
+      "value": 31150000,
+      "type": "money",
+      "note": "Invoices issued in the period"
+     },
+     {
+      "label": "Payments applied to its invoices",
+      "value": 23600000,
+      "type": "money",
+      "note": "Allocations made, less allocations reversed"
+     },
+     {
+      "label": "Credits",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Outstanding at the end (15 Jun 2026)",
+      "value": 7550000,
+      "type": "money"
+     },
+     {
+      "label": "Expenses recorded for the unit",
+      "value": 400000,
+      "type": "money",
+      "note": "Approved or paid, by service date; via its work orders"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Agreements in the period",
+      "columns": [
+       {
+        "key": "type",
+        "label": "Agreement",
+        "type": "text"
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "from",
+        "label": "From",
+        "type": "date"
+       },
+       {
+        "key": "to",
+        "label": "To",
+        "type": "date"
+       },
+       {
+        "key": "rent",
+        "label": "Rent (KES)",
+        "type": "money"
+       },
+       {
+        "key": "fee",
+        "label": "Management fee (KES)",
+        "type": "money"
+       },
+       {
+        "key": "charges",
+        "label": "Approved charges",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "type": "Rental",
+        "party": "Tenant Alpha (fixture)",
+        "from": "2026-01-01",
+        "to": null,
+        "rent": 5000000,
+        "fee": null,
+        "charges": "Water 1500.00",
+        "_href": "/agreements/<id>"
+       }
+      ],
+      "empty": "No agreement on this unit in the period (vacant)."
+     },
+     {
+      "title": "Invoices issued",
+      "columns": [
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text"
+       },
+       {
+        "key": "issued",
+        "label": "Invoice date",
+        "type": "date"
+       },
+       {
+        "key": "due",
+        "label": "Due date",
+        "type": "date"
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "total",
+        "label": "Amount (KES)",
+        "type": "money"
+       },
+       {
+        "key": "paid",
+        "label": "Paid (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credited",
+        "label": "Credited (KES)",
+        "type": "money"
+       },
+       {
+        "key": "balance",
+        "label": "Remaining (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "number": "INV-2026-000001",
+        "issued": "2026-06-15",
+        "due": "2026-01-05",
+        "party": "Tenant Alpha (fixture)",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000004",
+        "issued": "2026-06-15",
+        "due": "2026-02-05",
+        "party": "Tenant Alpha (fixture)",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000007",
+        "issued": "2026-06-15",
+        "due": "2026-03-05",
+        "party": "Tenant Alpha (fixture)",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000011",
+        "issued": "2026-06-15",
+        "due": "2026-04-05",
+        "party": "Tenant Alpha (fixture)",
+        "total": 5150000,
+        "paid": 5150000,
+        "credited": 0,
+        "balance": 0,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000015",
+        "issued": "2026-06-15",
+        "due": "2026-05-05",
+        "party": "Tenant Alpha (fixture)",
+        "total": 5150000,
+        "paid": 3000000,
+        "credited": 0,
+        "balance": 2150000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000020",
+        "issued": "2026-06-15",
+        "due": "2026-06-05",
+        "party": "Tenant Alpha (fixture)",
+        "total": 5150000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 5150000,
+        "_href": "/invoices/<id>"
+       },
+       {
+        "number": "INV-2026-000024",
+        "issued": "2026-06-15",
+        "due": "2026-06-30",
+        "party": "Tenant Alpha (fixture)",
+        "total": 250000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 250000,
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "totals": {
+       "number": "Total",
+       "issued": null,
+       "due": null,
+       "party": "",
+       "total": 31150000,
+       "paid": null,
+       "credited": null,
+       "balance": null
+      },
+      "empty": "No invoices were issued for this unit in the period."
+     },
+     {
+      "title": "Payments applied and credits",
+      "columns": [
+       {
+        "key": "date",
+        "label": "Date",
+        "type": "date"
+       },
+       {
+        "key": "entry",
+        "label": "Entry",
+        "type": "text"
+       },
+       {
+        "key": "invoice",
+        "label": "Invoice",
+        "type": "text"
+       },
+       {
+        "key": "amount",
+        "label": "Amount (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "date": "2026-06-15",
+        "entry": "Payment allocated",
+        "invoice": "INV-2026-000001",
+        "amount": 5150000
+       },
+       {
+        "date": "2026-06-15",
+        "entry": "Payment allocated",
+        "invoice": "INV-2026-000004",
+        "amount": 5150000
+       },
+       {
+        "date": "2026-06-15",
+        "entry": "Payment allocated",
+        "invoice": "INV-2026-000007",
+        "amount": 5150000
+       },
+       {
+        "date": "2026-06-15",
+        "entry": "Payment allocated",
+        "invoice": "INV-2026-000011",
+        "amount": 5150000
+       },
+       {
+        "date": "2026-06-15",
+        "entry": "Payment allocated",
+        "invoice": "INV-2026-000015",
+        "amount": 3000000
+       }
+      ],
+      "empty": "No payments were applied to this unit's invoices and no credits were recorded in the period.",
+      "note": "A payment belongs to the account; here it counts when it is allocated to this unit's invoices."
+     },
+     {
+      "title": "Expenses",
+      "columns": [
+       {
+        "key": "date",
+        "label": "Service date",
+        "type": "date"
+       },
+       {
+        "key": "number",
+        "label": "Expense",
+        "type": "text"
+       },
+       {
+        "key": "category",
+        "label": "Category",
+        "type": "text"
+       },
+       {
+        "key": "description",
+        "label": "Description",
+        "type": "text"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "amount",
+        "label": "Amount (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "date": "2026-06-01",
+        "number": "EXP-2026-000004",
+        "category": "Repairs",
+        "description": "Fixture Locksmiths — Fixture Locksmiths 2026-06-01",
+        "status": "Paid",
+        "amount": 400000,
+        "_href": "/expenses/<id>"
+       }
+      ],
+      "empty": "No expenses were recorded for this unit in the period."
+     }
+    ],
+    "notes": [
+     "Amounts received are verified payments allocated to invoices, not a bank balance."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "108b2541b2015b65a6e5b263fe6dcde93afc1a8fe7724cfed3239546d005c87a",
+   "xlsxSha256": "4ea92e83ef38a7ed17a898be3fa46dfcc07a2308a0b10c291eb46bedb1bb3f3a"
+  },
+  "revenue": {
+   "doc": {
+    "key": "revenue",
+    "title": "Revenue Breakdown",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026 (billing period) · collected and owed as at 15 Jun 2026",
+    "filters": [
+     [
+      "Account",
+      "All"
+     ],
+     [
+      "Unit",
+      "All"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Total billed",
+      "value": 52950000,
+      "type": "money",
+      "note": "24 invoice(s), 5 account(s)"
+     },
+     {
+      "label": "Total collected",
+      "value": 30800000,
+      "type": "money",
+      "note": "Verified payments allocated, less reversals"
+     },
+     {
+      "label": "Total still owed",
+      "value": 21150000,
+      "type": "money"
+     },
+     {
+      "label": "Credited (adjustments)",
+      "value": 1000000,
+      "type": "money"
+     },
+     {
+      "label": "Collection rate",
+      "value": 0.5816808309726157,
+      "type": "percent",
+      "note": "Collected ÷ billed"
+     }
+    ],
+    "sections": [
+     {
+      "title": "By revenue stream",
+      "columns": [
+       {
+        "key": "stream",
+        "label": "Revenue stream",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Billed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "collected",
+        "label": "Collected (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credited",
+        "label": "Credited (KES)",
+        "type": "money"
+       },
+       {
+        "key": "owed",
+        "label": "Still owed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "rate",
+        "label": "Collection rate",
+        "type": "percent"
+       },
+       {
+        "key": "accounts",
+        "label": "Accounts",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       {
+        "stream": "Rent",
+        "billed": 47000000,
+        "collected": 26000000,
+        "credited": 1000000,
+        "owed": 15000000,
+        "rate": 0.6190476190476191,
+        "accounts": 3
+       },
+       {
+        "stream": "Management fees",
+        "billed": 3600000,
+        "collected": 0,
+        "credited": 0,
+        "owed": 3600000,
+        "rate": 0,
+        "accounts": 1
+       },
+       {
+        "stream": "Water",
+        "billed": 900000,
+        "collected": 600000,
+        "credited": 0,
+        "owed": 150000,
+        "rate": 0.8,
+        "accounts": 1
+       },
+       {
+        "stream": "Other service and shared charges",
+        "billed": 1450000,
+        "collected": 1200000,
+        "credited": 0,
+        "owed": 250000,
+        "rate": 0.8275862068965517,
+        "accounts": 2
+       },
+       {
+        "stream": "Part-paid invoices with several streams (not attributable)",
+        "billed": null,
+        "collected": 3000000,
+        "credited": 0,
+        "owed": 2150000,
+        "rate": null,
+        "accounts": 1
+       }
+      ],
+      "totals": {
+       "stream": "Total",
+       "billed": 52950000,
+       "collected": 30800000,
+       "credited": 1000000,
+       "owed": 21150000,
+       "rate": 0.5816808309726157,
+       "accounts": null
+      },
+      "empty": "Nothing billed in the period.",
+      "note": "Each stream's billed amount is exact (its invoice lines). Its collected and owed amounts include only invoices where the split is certain; the not-attributable row holds the rest, so the totals equal the invoices' payments, credits and balances."
+     },
+     {
+      "title": "By property",
+      "columns": [
+       {
+        "key": "property",
+        "label": "Property",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Billed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "collected",
+        "label": "Collected (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credited",
+        "label": "Credited (KES)",
+        "type": "money"
+       },
+       {
+        "key": "owed",
+        "label": "Still owed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "rate",
+        "label": "Collection rate",
+        "type": "percent"
+       }
+      ],
+      "rows": [
+       {
+        "property": "Baseline Building (fixture)",
+        "billed": 52950000,
+        "collected": 30800000,
+        "credited": 1000000,
+        "owed": 21150000,
+        "rate": 0.5816808309726157
+       }
+      ],
+      "totals": {
+       "property": "Total",
+       "billed": 52950000,
+       "collected": 30800000,
+       "credited": 1000000,
+       "owed": 21150000,
+       "rate": null
+      },
+      "empty": "Nothing billed in the period."
+     },
+     {
+      "title": "Not attributable: part-paid invoices with several streams",
+      "columns": [
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text",
+        "link": true,
+        "nowrap": true
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "streams",
+        "label": "Streams on the invoice",
+        "type": "text"
+       },
+       {
+        "key": "total",
+        "label": "Invoice (KES)",
+        "type": "money"
+       },
+       {
+        "key": "paid",
+        "label": "Paid (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credited",
+        "label": "Credited (KES)",
+        "type": "money"
+       },
+       {
+        "key": "owed",
+        "label": "Still owed (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "number": "INV-2026-000015",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "streams": "Rent, Water",
+        "total": 5150000,
+        "paid": 3000000,
+        "credited": 0,
+        "owed": 2150000,
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "empty": "",
+      "note": "Payments are applied to whole invoices; no approved rule splits a part-payment between rent and other charges, so these amounts are shown here rather than estimated."
+     }
+    ],
+    "notes": [
+     "Water and garbage are recognised by the charge description (the system has no separate category for them); see the Water and Garbage reports for the descriptions found."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "6cac1aeef898381282800c227161d9df4e3f389637225091e414ab4275c96b59",
+   "xlsxSha256": "9bfc209b3192bcf8b57bdb5c3e7f78ec800b2bf487096dd20ba57dd3668ee1f1"
+  },
+  "managementfees": {
+   "doc": {
+    "key": "managementfees",
+    "title": "Management Fee Revenue",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026 (billing period) · collected and owed as at 15 Jun 2026",
+    "filters": [
+     [
+      "Account",
+      "All"
+     ],
+     [
+      "Unit",
+      "All"
+     ],
+     [
+      "Collection status",
+      "All"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Management fees billed",
+      "value": 3600000,
+      "type": "money",
+      "note": "6 invoice(s)"
+     },
+     {
+      "label": "Management fees collected",
+      "value": 0,
+      "type": "money",
+      "note": "Verified payments allocated, less reversals"
+     },
+     {
+      "label": "Management fees still owed",
+      "value": 3600000,
+      "type": "money"
+     },
+     {
+      "label": "Collection rate",
+      "value": 0,
+      "type": "percent",
+      "note": "Collected ÷ billed (attributable invoices)"
+     },
+     {
+      "label": "Accounts billed",
+      "value": 1,
+      "type": "number",
+      "note": "1 unit(s)"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Management fees: invoice by invoice",
+      "columns": [
+       {
+        "key": "period",
+        "label": "Billing period",
+        "type": "date"
+       },
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text",
+        "link": true,
+        "nowrap": true
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Management fees (KES)",
+        "type": "money"
+       },
+       {
+        "key": "collected",
+        "label": "Collected (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Still owed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "paidOn",
+        "label": "Last payment",
+        "type": "date"
+       },
+       {
+        "key": "refs",
+        "label": "Payment reference",
+        "type": "text",
+        "nowrap": true
+       }
+      ],
+      "rows": [
+       {
+        "period": "2026-01-01",
+        "number": "INV-2026-000003",
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "billed": 600000,
+        "collected": 0,
+        "outstanding": 600000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-02-01",
+        "number": "INV-2026-000006",
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "billed": 600000,
+        "collected": 0,
+        "outstanding": 600000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-03-01",
+        "number": "INV-2026-000010",
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "billed": 600000,
+        "collected": 0,
+        "outstanding": 600000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-04-01",
+        "number": "INV-2026-000014",
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "billed": 600000,
+        "collected": 0,
+        "outstanding": 600000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-05-01",
+        "number": "INV-2026-000019",
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "billed": 600000,
+        "collected": 0,
+        "outstanding": 600000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-06-01",
+        "number": "INV-2026-000023",
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "billed": 600000,
+        "collected": 0,
+        "outstanding": 600000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "totals": {
+       "period": null,
+       "number": "Total",
+       "party": null,
+       "unit": null,
+       "billed": 3600000,
+       "collected": 0,
+       "outstanding": 3600000,
+       "status": null,
+       "paidOn": null,
+       "refs": null
+      },
+      "empty": "No management fees billed in the period.",
+      "note": "Collected and still owed come from the invoice's verified payment allocations and credit notes (the same records as statements and balances). An invoice that also bills other charges and is part-paid or credited is shown as Not attributable: payments are applied to whole invoices, and no rule splits them between charges."
+     }
+    ],
+    "notes": [
+     "Management fees are billed monthly to owners of managed units from their management agreement (category Management fee). The system records fees billed and collected; it does not keep a separate earned figure or deduct fees from rent."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "40a00f18ac2715ad7e7a0599ec624513be2e14bcab76e831d594cf09e2a4c024",
+   "xlsxSha256": "7d4027813b34ae765fc9ccb0faaf99130feae80a0fa470f67179ce3889708ef7"
+  },
+  "water": {
+   "doc": {
+    "key": "water",
+    "title": "Water Revenue",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026 (billing period) · collected and owed as at 15 Jun 2026",
+    "filters": [
+     [
+      "Account",
+      "All"
+     ],
+     [
+      "Unit",
+      "All"
+     ],
+     [
+      "Collection status",
+      "All"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Water billed",
+      "value": 900000,
+      "type": "money",
+      "note": "6 invoice(s)"
+     },
+     {
+      "label": "Water collected",
+      "value": 600000,
+      "type": "money",
+      "note": "Verified payments allocated, less reversals"
+     },
+     {
+      "label": "Water still owed",
+      "value": 150000,
+      "type": "money"
+     },
+     {
+      "label": "Collection rate",
+      "value": 0.8,
+      "type": "percent",
+      "note": "Collected ÷ billed (attributable invoices)"
+     },
+     {
+      "label": "Accounts billed",
+      "value": 1,
+      "type": "number",
+      "note": "1 unit(s)"
+     },
+     {
+      "label": "Billed on part-paid mixed invoices",
+      "value": 150000,
+      "type": "money",
+      "note": "Collected share not attributable (see note)"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Water: invoice by invoice",
+      "columns": [
+       {
+        "key": "period",
+        "label": "Billing period",
+        "type": "date"
+       },
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text",
+        "link": true,
+        "nowrap": true
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Water (KES)",
+        "type": "money"
+       },
+       {
+        "key": "collected",
+        "label": "Collected (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Still owed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "paidOn",
+        "label": "Last payment",
+        "type": "date"
+       },
+       {
+        "key": "refs",
+        "label": "Payment reference",
+        "type": "text",
+        "nowrap": true
+       }
+      ],
+      "rows": [
+       {
+        "period": "2026-01-01",
+        "number": "INV-2026-000001",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "billed": 150000,
+        "collected": 150000,
+        "outstanding": 0,
+        "status": "Paid",
+        "paidOn": "2026-01-01",
+        "refs": "RCT-2026-000001",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-02-01",
+        "number": "INV-2026-000004",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "billed": 150000,
+        "collected": 150000,
+        "outstanding": 0,
+        "status": "Paid",
+        "paidOn": "2026-02-01",
+        "refs": "RCT-2026-000002",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-03-01",
+        "number": "INV-2026-000007",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "billed": 150000,
+        "collected": 150000,
+        "outstanding": 0,
+        "status": "Paid",
+        "paidOn": "2026-03-01",
+        "refs": "RCT-2026-000003",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-04-01",
+        "number": "INV-2026-000011",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "billed": 150000,
+        "collected": 150000,
+        "outstanding": 0,
+        "status": "Paid",
+        "paidOn": "2026-04-01",
+        "refs": "RCT-2026-000004",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-05-01",
+        "number": "INV-2026-000015",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "billed": 150000,
+        "collected": null,
+        "outstanding": null,
+        "status": "Not attributable",
+        "paidOn": "2026-05-10",
+        "refs": "RCT-2026-000005",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "period": "2026-06-01",
+        "number": "INV-2026-000020",
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "billed": 150000,
+        "collected": 0,
+        "outstanding": 150000,
+        "status": "Unpaid",
+        "paidOn": null,
+        "refs": "—",
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "totals": {
+       "period": null,
+       "number": "Total",
+       "party": null,
+       "unit": null,
+       "billed": 900000,
+       "collected": 600000,
+       "outstanding": 150000,
+       "status": null,
+       "paidOn": null,
+       "refs": null
+      },
+      "empty": "No water billed in the period.",
+      "note": "Collected and still owed come from the invoice's verified payment allocations and credit notes (the same records as statements and balances). An invoice that also bills other charges and is part-paid or credited is shown as Not attributable: payments are applied to whole invoices, and no rule splits them between charges."
+     }
+    ],
+    "notes": [
+     "Water has no category of its own: it is recognised by the charge description (service, shared or other charges whose description names it). Descriptions found: Water."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "77a08771b4c488995ad7b023cbb35c399fef7965b67da8bd81bc9f3d084fc828",
+   "xlsxSha256": "8a9387e60a240543a685be0d4c78e9d2280101ea6620883bc4f7279b90988230"
+  },
+  "garbage": {
+   "doc": {
+    "key": "garbage",
+    "title": "Garbage Revenue",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026 (billing period) · collected and owed as at 15 Jun 2026",
+    "filters": [
+     [
+      "Account",
+      "All"
+     ],
+     [
+      "Unit",
+      "All"
+     ],
+     [
+      "Collection status",
+      "All"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Garbage billed",
+      "value": 0,
+      "type": "money",
+      "note": "0 invoice(s)"
+     },
+     {
+      "label": "Garbage collected",
+      "value": 0,
+      "type": "money",
+      "note": "Verified payments allocated, less reversals"
+     },
+     {
+      "label": "Garbage still owed",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Collection rate",
+      "value": null,
+      "type": "percent",
+      "note": "Collected ÷ billed (attributable invoices)"
+     },
+     {
+      "label": "Accounts billed",
+      "value": 0,
+      "type": "number",
+      "note": "0 unit(s)"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Garbage: invoice by invoice",
+      "columns": [
+       {
+        "key": "period",
+        "label": "Billing period",
+        "type": "date"
+       },
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text",
+        "link": true,
+        "nowrap": true
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Garbage (KES)",
+        "type": "money"
+       },
+       {
+        "key": "collected",
+        "label": "Collected (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Still owed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "paidOn",
+        "label": "Last payment",
+        "type": "date"
+       },
+       {
+        "key": "refs",
+        "label": "Payment reference",
+        "type": "text",
+        "nowrap": true
+       }
+      ],
+      "rows": [],
+      "totals": {
+       "period": null,
+       "number": "Total",
+       "party": null,
+       "unit": null,
+       "billed": 0,
+       "collected": 0,
+       "outstanding": 0,
+       "status": null,
+       "paidOn": null,
+       "refs": null
+      },
+      "empty": "No garbage billed in the period.",
+      "note": "Collected and still owed come from the invoice's verified payment allocations and credit notes (the same records as statements and balances). An invoice that also bills other charges and is part-paid or credited is shown as Not attributable: payments are applied to whole invoices, and no rule splits them between charges."
+     }
+    ],
+    "notes": [
+     "Garbage has no category of its own: it is recognised by the charge description (service, shared or other charges whose description names it). Descriptions found: none."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "db26c9dd4dcd31ec7898da98b1fee551ffec1c273d0023fc2d9d5ed9ac15ae72",
+   "xlsxSha256": "80a7a9aba3fdd1bea160501cf20f39c371b26942e36cdc00720b5cf5aba03865"
+  },
+  "collections": {
+   "doc": {
+    "key": "collections",
+    "title": "Collections Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026",
+    "filters": [
+     [
+      "Period",
+      "01 Jan 2026 – 15 Jun 2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Received",
+      "value": 32000000,
+      "type": "money",
+      "note": "15 verified receipt(s), by date received"
+     },
+     {
+      "label": "Reversed",
+      "value": 700000,
+      "type": "money",
+      "note": "On the day each was reversed"
+     },
+     {
+      "label": "Net collected",
+      "value": 31300000,
+      "type": "money",
+      "note": "Received less reversed"
+     },
+     {
+      "label": "M-Pesa",
+      "value": 31300000,
+      "type": "money"
+     },
+     {
+      "label": "Bank",
+      "value": 0,
+      "type": "money"
+     },
+     {
+      "label": "Cash",
+      "value": 0,
+      "type": "money"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Receipts and reversals",
+      "columns": [
+       {
+        "key": "date",
+        "label": "Date",
+        "type": "date"
+       },
+       {
+        "key": "receipt",
+        "label": "Receipt",
+        "type": "text"
+       },
+       {
+        "key": "party",
+        "label": "Tenant / account",
+        "type": "text"
+       },
+       {
+        "key": "method",
+        "label": "Method",
+        "type": "text"
+       },
+       {
+        "key": "reference",
+        "label": "Reference",
+        "type": "text"
+       },
+       {
+        "key": "kind",
+        "label": "Entry",
+        "type": "text"
+       },
+       {
+        "key": "amount",
+        "label": "Amount (KES)",
+        "type": "money"
+       },
+       {
+        "key": "allocated",
+        "label": "Allocated now (KES)",
+        "type": "money"
+       },
+       {
+        "key": "unallocated",
+        "label": "Unallocated now (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "date": "2026-01-01",
+        "receipt": "RCT-2026-000001",
+        "party": "Tenant Alpha (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0001",
+        "kind": "Receipt",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-01-01",
+        "receipt": "RCT-2026-000009",
+        "party": "Owner Delta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0009",
+        "kind": "Receipt",
+        "amount": 200000,
+        "allocated": 200000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-02-01",
+        "receipt": "RCT-2026-000002",
+        "party": "Tenant Alpha (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0002",
+        "kind": "Receipt",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-02-01",
+        "receipt": "RCT-2026-000010",
+        "party": "Owner Delta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0010",
+        "kind": "Receipt",
+        "amount": 200000,
+        "allocated": 200000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-03-01",
+        "receipt": "RCT-2026-000011",
+        "party": "Owner Delta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0011",
+        "kind": "Receipt",
+        "amount": 200000,
+        "allocated": 200000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-03-01",
+        "receipt": "RCT-2026-000007",
+        "party": "Tenant Beta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0007",
+        "kind": "Receipt",
+        "amount": 3000000,
+        "allocated": 3000000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-03-01",
+        "receipt": "RCT-2026-000003",
+        "party": "Tenant Alpha (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0003",
+        "kind": "Receipt",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-04-01",
+        "receipt": "RCT-2026-000008",
+        "party": "Tenant Beta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0008",
+        "kind": "Receipt",
+        "amount": 3000000,
+        "allocated": 3000000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-04-01",
+        "receipt": "RCT-2026-000004",
+        "party": "Tenant Alpha (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0004",
+        "kind": "Receipt",
+        "amount": 5150000,
+        "allocated": 5150000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-04-01",
+        "receipt": "RCT-2026-000012",
+        "party": "Owner Delta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0012",
+        "kind": "Receipt",
+        "amount": 200000,
+        "allocated": 200000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-05-01",
+        "receipt": "RCT-2026-000013",
+        "party": "Owner Delta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0013",
+        "kind": "Receipt",
+        "amount": 200000,
+        "allocated": 200000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-05-10",
+        "receipt": "RCT-2026-000005",
+        "party": "Tenant Alpha (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0005",
+        "kind": "Receipt",
+        "amount": 3000000,
+        "allocated": 3000000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-06-01",
+        "receipt": "RCT-2026-000014",
+        "party": "Owner Delta (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0014",
+        "kind": "Receipt",
+        "amount": 200000,
+        "allocated": 200000,
+        "unallocated": 0,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-06-02",
+        "receipt": "RCT-2026-000006",
+        "party": "Tenant Alpha (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0006",
+        "kind": "Receipt",
+        "amount": 500000,
+        "allocated": 0,
+        "unallocated": 500000,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-06-03",
+        "receipt": "RCT-2026-000015",
+        "party": "Tenant Gamma (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0015",
+        "kind": "Receipt (reversed later)",
+        "amount": 700000,
+        "allocated": null,
+        "unallocated": null,
+        "_href": "/payments/<id>"
+       },
+       {
+        "date": "2026-06-15",
+        "receipt": "RCT-2026-000015",
+        "party": "Tenant Gamma (fixture)",
+        "method": "M-Pesa",
+        "reference": "FXREF0015",
+        "kind": "Reversal",
+        "amount": -700000,
+        "allocated": null,
+        "unallocated": null,
+        "_href": "/payments/<id>"
+       }
+      ],
+      "totals": {
+       "date": null,
+       "receipt": "Net collected",
+       "party": "",
+       "method": "",
+       "reference": "",
+       "kind": "",
+       "amount": 31300000,
+       "allocated": null,
+       "unallocated": null
+      },
+      "empty": "No money was received or reversed in this period.",
+      "note": "Verified payments only; pending and rejected payments are not money received. A receipt reversed later still counts on the day it was received, and its reversal counts on the day it was made."
+     }
+    ],
+    "notes": [
+     "Collections are cash received; invoices (amounts billed) are not collections."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "dec4037919abe4732c7f3709f81ea94654c4901739b892a605bf17027aaa7e69",
+   "xlsxSha256": "ae2aba56789c4f1403756620d0fcf73858945655516a0eb7de591962b6d77b52"
+  },
+  "arrears": {
+   "doc": {
+    "key": "arrears",
+    "title": "Arrears Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "As at 15 Jun 2026",
+    "filters": [
+     [
+      "As at",
+      "15 Jun 2026"
+     ],
+     [
+      "Unit",
+      "All"
+     ],
+     [
+      "Account",
+      "All"
+     ],
+     [
+      "Days overdue",
+      "All"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Outstanding",
+      "value": 21150000,
+      "type": "money",
+      "note": "12 invoice(s), 4 account(s)"
+     },
+     {
+      "label": "Not yet due",
+      "value": 250000,
+      "type": "money",
+      "note": "1 invoice(s)"
+     },
+     {
+      "label": "1–30 days",
+      "value": 9750000,
+      "type": "money",
+      "note": "3 invoice(s)"
+     },
+     {
+      "label": "31–60 days",
+      "value": 8750000,
+      "type": "money",
+      "note": "4 invoice(s)"
+     },
+     {
+      "label": "61–90 days",
+      "value": 600000,
+      "type": "money",
+      "note": "1 invoice(s)"
+     },
+     {
+      "label": "Over 90 days",
+      "value": 1800000,
+      "type": "money",
+      "note": "3 invoice(s)"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Unpaid invoices",
+      "columns": [
+       {
+        "key": "party",
+        "label": "Tenant / account",
+        "type": "text"
+       },
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "number",
+        "label": "Invoice",
+        "type": "text"
+       },
+       {
+        "key": "issued",
+        "label": "Invoice date",
+        "type": "date"
+       },
+       {
+        "key": "due",
+        "label": "Due date",
+        "type": "date"
+       },
+       {
+        "key": "days",
+        "label": "Days overdue",
+        "type": "number"
+       },
+       {
+        "key": "total",
+        "label": "Original (KES)",
+        "type": "money"
+       },
+       {
+        "key": "paid",
+        "label": "Paid (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credited",
+        "label": "Credited (KES)",
+        "type": "money"
+       },
+       {
+        "key": "balance",
+        "label": "Remaining (KES)",
+        "type": "money"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "number": "INV-2026-000003",
+        "issued": "2026-06-15",
+        "due": "2026-01-05",
+        "days": 161,
+        "total": 600000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 600000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "number": "INV-2026-000006",
+        "issued": "2026-06-15",
+        "due": "2026-02-05",
+        "days": 130,
+        "total": 600000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 600000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "number": "INV-2026-000010",
+        "issued": "2026-06-15",
+        "due": "2026-03-05",
+        "days": 102,
+        "total": 600000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 600000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "number": "INV-2026-000014",
+        "issued": "2026-06-15",
+        "due": "2026-04-05",
+        "days": 71,
+        "total": 600000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 600000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "number": "INV-2026-000015",
+        "issued": "2026-06-15",
+        "due": "2026-05-05",
+        "days": 41,
+        "total": 5150000,
+        "paid": 3000000,
+        "credited": 0,
+        "balance": 2150000,
+        "status": "Part-paid, overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Tenant Beta (fixture)",
+        "unit": "A-102",
+        "number": "INV-2026-000016",
+        "issued": "2026-06-15",
+        "due": "2026-05-05",
+        "days": 41,
+        "total": 3000000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 3000000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Tenant Gamma (fixture)",
+        "unit": "A-103",
+        "number": "INV-2026-000017",
+        "issued": "2026-06-15",
+        "due": "2026-05-05",
+        "days": 41,
+        "total": 4000000,
+        "paid": 0,
+        "credited": 1000000,
+        "balance": 3000000,
+        "status": "Part-paid, overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "number": "INV-2026-000019",
+        "issued": "2026-06-15",
+        "due": "2026-05-05",
+        "days": 41,
+        "total": 600000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 600000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "number": "INV-2026-000020",
+        "issued": "2026-06-15",
+        "due": "2026-06-05",
+        "days": 10,
+        "total": 5150000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 5150000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Tenant Gamma (fixture)",
+        "unit": "A-103",
+        "number": "INV-2026-000021",
+        "issued": "2026-06-15",
+        "due": "2026-06-05",
+        "days": 10,
+        "total": 4000000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 4000000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Managed Epsilon (fixture)",
+        "unit": "A-202",
+        "number": "INV-2026-000023",
+        "issued": "2026-06-15",
+        "due": "2026-06-05",
+        "days": 10,
+        "total": 600000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 600000,
+        "status": "Overdue",
+        "_href": "/invoices/<id>"
+       },
+       {
+        "party": "Tenant Alpha (fixture)",
+        "unit": "A-101",
+        "number": "INV-2026-000024",
+        "issued": "2026-06-15",
+        "due": "2026-06-30",
+        "days": 0,
+        "total": 250000,
+        "paid": 0,
+        "credited": 0,
+        "balance": 250000,
+        "status": "Not yet due",
+        "_href": "/invoices/<id>"
+       }
+      ],
+      "totals": {
+       "party": "Total",
+       "unit": "",
+       "number": "",
+       "issued": null,
+       "due": null,
+       "days": null,
+       "total": 25150000,
+       "paid": 3000000,
+       "credited": 1000000,
+       "balance": 21150000
+      },
+      "empty": "No unpaid invoices as at 15 Jun 2026.",
+      "note": "Days overdue are counted from the due date to 15 Jun 2026. Paid = verified payments allocated to the invoice by that date; settled invoices are left out."
+     }
+    ],
+    "notes": [
+     "Ageing is a factual measure; no penalty or late fee is implied."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "119b16e9a3a4b7b4d952fcb7af1a053220d1e802d5f3c715c3a73af0e7bb3c4b",
+   "xlsxSha256": "32ca3ba25e2aff8b95b8ba28e55305e659813d106f92f7a3acdd3a3a91965640"
+  },
+  "reconciliation": {
+   "doc": {
+    "key": "reconciliation",
+    "title": "Balances Owed Check",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "As at 15 Jun 2026",
+    "filters": [
+     [
+      "As at",
+      "15 Jun 2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Accounts checked",
+      "value": 5,
+      "type": "number"
+     },
+     {
+      "label": "Not agreeing",
+      "value": 0,
+      "type": "number",
+      "note": "Every account agrees"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Accounts",
+      "columns": [
+       {
+        "key": "party",
+        "label": "Tenant / account",
+        "type": "text"
+       },
+       {
+        "key": "statement",
+        "label": "Statement balance (KES)",
+        "type": "money"
+       },
+       {
+        "key": "invoices",
+        "label": "Invoice balances (KES)",
+        "type": "money"
+       },
+       {
+        "key": "unallocated",
+        "label": "Unallocated payments (KES)",
+        "type": "money"
+       },
+       {
+        "key": "result",
+        "label": "Result",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "party": "Tenant Alpha (fixture)",
+        "statement": 7050000,
+        "invoices": 7550000,
+        "unallocated": 500000,
+        "result": "Agrees",
+        "_href": "/accounts/<id>"
+       },
+       {
+        "party": "Tenant Beta (fixture)",
+        "statement": 3000000,
+        "invoices": 3000000,
+        "unallocated": 0,
+        "result": "Agrees",
+        "_href": "/accounts/<id>"
+       },
+       {
+        "party": "Tenant Gamma (fixture)",
+        "statement": 7000000,
+        "invoices": 7000000,
+        "unallocated": 0,
+        "result": "Agrees",
+        "_href": "/accounts/<id>"
+       },
+       {
+        "party": "Owner Delta (fixture)",
+        "statement": 0,
+        "invoices": 0,
+        "unallocated": 0,
+        "result": "Agrees",
+        "_href": "/accounts/<id>"
+       },
+       {
+        "party": "Managed Epsilon (fixture)",
+        "statement": 3600000,
+        "invoices": 3600000,
+        "unallocated": 0,
+        "result": "Agrees",
+        "_href": "/accounts/<id>"
+       }
+      ],
+      "empty": "No account has any invoice or payment yet.",
+      "note": "Statement balance must equal invoice balances less unallocated verified payments."
+     }
+    ],
+    "notes": [],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "e868ee573fd65d5bb45e6c163a3f6e1eb8ad55ef95d6f47c04e044456ba27a24",
+   "xlsxSha256": "25786e2991f47475a7bbbb52e2f4e38cf870b47944d871449f5b7821b2d74ff1"
+  },
+  "rentroll": {
+   "doc": {
+    "key": "rentroll",
+    "title": "Rent Roll and Owner Charges",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "As at 15 Jun 2026",
+    "filters": [
+     [
+      "As at",
+      "15 Jun 2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Agreements in force",
+      "value": 5,
+      "type": "number"
+     },
+     {
+      "label": "Rent per month",
+      "value": 9000000,
+      "type": "money"
+     },
+     {
+      "label": "Management fees per month",
+      "value": 600000,
+      "type": "money"
+     },
+     {
+      "label": "Approved charges per month",
+      "value": 350000,
+      "type": "money"
+     },
+     {
+      "label": "Total per month",
+      "value": 9950000,
+      "type": "money"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Agreements in force",
+      "columns": [
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "party",
+        "label": "Account",
+        "type": "text"
+       },
+       {
+        "key": "type",
+        "label": "Agreement",
+        "type": "text"
+       },
+       {
+        "key": "start",
+        "label": "From",
+        "type": "date"
+       },
+       {
+        "key": "end",
+        "label": "To",
+        "type": "date"
+       },
+       {
+        "key": "due",
+        "label": "Due day",
+        "type": "number"
+       },
+       {
+        "key": "rent",
+        "label": "Rent (KES)",
+        "type": "money"
+       },
+       {
+        "key": "fee",
+        "label": "Management fee (KES)",
+        "type": "money"
+       },
+       {
+        "key": "other",
+        "label": "Charges (KES)",
+        "type": "money"
+       },
+       {
+        "key": "total",
+        "label": "Per month (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "unit": "A-101",
+        "party": "Tenant Alpha (fixture)",
+        "type": "Rental",
+        "start": "2026-01-01",
+        "end": null,
+        "due": 5,
+        "rent": 5000000,
+        "fee": 0,
+        "other": 150000,
+        "total": 5150000
+       },
+       {
+        "unit": "A-103",
+        "party": "Tenant Gamma (fixture)",
+        "type": "Rental",
+        "start": "2026-04-16",
+        "end": null,
+        "due": 5,
+        "rent": 4000000,
+        "fee": 0,
+        "other": 0,
+        "total": 4000000
+       },
+       {
+        "unit": "A-201",
+        "party": "Owner Delta (fixture)",
+        "type": "Ownership",
+        "start": "2026-01-01",
+        "end": null,
+        "due": 5,
+        "rent": 0,
+        "fee": 0,
+        "other": 200000,
+        "total": 200000
+       },
+       {
+        "unit": "A-202",
+        "party": "Managed Epsilon (fixture)",
+        "type": "Management",
+        "start": "2026-01-01",
+        "end": null,
+        "due": 5,
+        "rent": 0,
+        "fee": 600000,
+        "other": 0,
+        "total": 600000
+       },
+       {
+        "unit": "A-202",
+        "party": "Managed Epsilon (fixture)",
+        "type": "Ownership",
+        "start": "2026-01-01",
+        "end": null,
+        "due": 5,
+        "rent": 0,
+        "fee": 0,
+        "other": 0,
+        "total": 0
+       }
+      ],
+      "totals": {
+       "unit": "Total",
+       "party": "",
+       "type": "",
+       "start": null,
+       "end": null,
+       "due": null,
+       "rent": 9000000,
+       "fee": 600000,
+       "other": 350000,
+       "total": 9950000
+      },
+      "empty": "No agreement is in force on 15 Jun 2026.",
+      "note": "The agreed terms of each agreement (not amounts billed or received). Owners are charged approved charges and management fees, never rent."
+     }
+    ],
+    "notes": [
+     "A deposit is an agreed term and is not included here: it is not billed or recorded as received."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "1320f81cf42ae3615933afc5589b3ab9cf884e0613a4179fb9a436d2aa7174a3",
+   "xlsxSha256": "74b17ccfd1f6c201ec5d9ba60cd71df31b4905c268fd88bb0e954dc20b162855"
+  },
+  "occupancy": {
+   "doc": {
+    "key": "occupancy",
+    "title": "Occupancy Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "As at 15 Jun 2026",
+    "filters": [
+     [
+      "As at",
+      "15 Jun 2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Units in use",
+      "value": 6,
+      "type": "number",
+      "note": "0 retired, not counted"
+     },
+     {
+      "label": "Occupied",
+      "value": 4,
+      "type": "number"
+     },
+     {
+      "label": "Vacant",
+      "value": 2,
+      "type": "number"
+     },
+     {
+      "label": "Occupancy",
+      "value": 0.6666666666666666,
+      "type": "percent"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Units",
+      "columns": [
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "floor",
+        "label": "Floor",
+        "type": "text"
+       },
+       {
+        "key": "type",
+        "label": "Unit type",
+        "type": "text"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "tenant",
+        "label": "Tenant",
+        "type": "text"
+       },
+       {
+        "key": "owner",
+        "label": "Owner",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "unit": "A-101",
+        "floor": "1st",
+        "type": "2 Bedroom",
+        "status": "Rented",
+        "tenant": "Tenant Alpha (fixture)",
+        "owner": "—",
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-102",
+        "floor": "1st",
+        "type": "1 Bedroom",
+        "status": "Vacant",
+        "tenant": "—",
+        "owner": "—",
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-103",
+        "floor": "1st",
+        "type": "1 Bedroom",
+        "status": "Rented",
+        "tenant": "Tenant Gamma (fixture)",
+        "owner": "—",
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-201",
+        "floor": "2nd",
+        "type": "3 Bedroom",
+        "status": "Purchased (owner)",
+        "tenant": "—",
+        "owner": "Owner Delta (fixture)",
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-202",
+        "floor": "2nd",
+        "type": "2 Bedroom",
+        "status": "Purchased (managed by BAKAAL)",
+        "tenant": "—",
+        "owner": "Managed Epsilon (fixture)",
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-203",
+        "floor": "2nd",
+        "type": "Shop",
+        "status": "Vacant",
+        "tenant": "—",
+        "owner": "—",
+        "_href": "/units/<id>"
+       }
+      ],
+      "empty": "No units registered.",
+      "note": "Occupancy follows the agreements in force on the date (start and end dates included; cancelled agreements never count)."
+     }
+    ],
+    "notes": [],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "c7e57bc9ae4484dfe790e46036dc61cf0277625d88970f0b860f895ac39f92de",
+   "xlsxSha256": "c46761dc0a6a8d8fdae1366fc6896dd3a0a9b1f5541320bb5e4e8eae35978aa3"
+  },
+  "vacant": {
+   "doc": {
+    "key": "vacant",
+    "title": "Vacant Units Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "As at 15 Jun 2026",
+    "filters": [
+     [
+      "As at",
+      "15 Jun 2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Units in use",
+      "value": 6,
+      "type": "number",
+      "note": "0 retired, not counted"
+     },
+     {
+      "label": "Occupied",
+      "value": 4,
+      "type": "number"
+     },
+     {
+      "label": "Vacant",
+      "value": 2,
+      "type": "number"
+     },
+     {
+      "label": "Occupancy",
+      "value": 0.6666666666666666,
+      "type": "percent"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Vacant units",
+      "columns": [
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "floor",
+        "label": "Floor",
+        "type": "text"
+       },
+       {
+        "key": "type",
+        "label": "Unit type",
+        "type": "text"
+       },
+       {
+        "key": "readiness",
+        "label": "Readiness",
+        "type": "text"
+       },
+       {
+        "key": "lastEnd",
+        "label": "Last agreement ended",
+        "type": "date"
+       },
+       {
+        "key": "nextStart",
+        "label": "Next agreement starts",
+        "type": "date"
+       },
+       {
+        "key": "nextAccount",
+        "label": "Next account",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "unit": "A-102",
+        "floor": "1st",
+        "type": "1 Bedroom",
+        "readiness": "Cleaning required",
+        "lastEnd": "2026-05-31",
+        "nextStart": null,
+        "nextAccount": "—",
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-203",
+        "floor": "2nd",
+        "type": "Shop",
+        "readiness": "Ready",
+        "lastEnd": null,
+        "nextStart": null,
+        "nextAccount": "—",
+        "_href": "/units/<id>"
+       }
+      ],
+      "empty": "No unit in use is vacant on 15 Jun 2026.",
+      "note": "Vacant = no agreement in force on the date (the same rule as occupancy). A unit with an agreement starting later is vacant until it starts; retired units are not listed."
+     }
+    ],
+    "notes": [],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "73268a68ad313802d6b2b7bd047bd4421e2ca8ea1cc07486a4cbd0e1e39e9edc",
+   "xlsxSha256": "0c415b49d25e66f215f6d6cbb1e358365bfdefa992321502896e0b58fd7b8467"
+  },
+  "grouping": {
+   "doc": {
+    "key": "grouping",
+    "title": "Property Grouping Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026",
+    "filters": [
+     [
+      "Property",
+      "Baseline Building (fixture)"
+     ],
+     [
+      "Occupancy as at",
+      "15 Jun 2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Units in use",
+      "value": 6,
+      "type": "number"
+     },
+     {
+      "label": "Occupied",
+      "value": 4,
+      "type": "number"
+     },
+     {
+      "label": "Vacant",
+      "value": 2,
+      "type": "number"
+     },
+     {
+      "label": "Occupancy",
+      "value": 0.6666666666666666,
+      "type": "percent"
+     },
+     {
+      "label": "Billed (by invoice date)",
+      "value": 52950000,
+      "type": "money",
+      "note": "The Month on Month report counts by billing month"
+     },
+     {
+      "label": "Received (applied)",
+      "value": 30800000,
+      "type": "money"
+     },
+     {
+      "label": "Outstanding at end",
+      "value": 21150000,
+      "type": "money"
+     },
+     {
+      "label": "Expenses (units + building)",
+      "value": 7200000,
+      "type": "money"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Property",
+      "columns": [
+       {
+        "key": "property",
+        "label": "Property",
+        "type": "text"
+       },
+       {
+        "key": "units",
+        "label": "Units",
+        "type": "number"
+       },
+       {
+        "key": "occupied",
+        "label": "Occupied",
+        "type": "number"
+       },
+       {
+        "key": "vacant",
+        "label": "Vacant",
+        "type": "number"
+       },
+       {
+        "key": "agreements",
+        "label": "Agreements in force",
+        "type": "number"
+       },
+       {
+        "key": "billed",
+        "label": "Billed by invoice date (KES)",
+        "type": "money"
+       },
+       {
+        "key": "received",
+        "label": "Received, applied (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Outstanding (KES)",
+        "type": "money"
+       },
+       {
+        "key": "pastDue",
+        "label": "Arrears (KES)",
+        "type": "money"
+       },
+       {
+        "key": "costs",
+        "label": "Expenses (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "property": "Baseline Building (fixture)",
+        "units": 6,
+        "occupied": 4,
+        "vacant": 2,
+        "agreements": 5,
+        "billed": 52950000,
+        "received": 30800000,
+        "outstanding": 21150000,
+        "pastDue": 20900000,
+        "costs": 7200000
+       }
+      ],
+      "empty": "No property set up.",
+      "note": "BAKAAL manages one property; building-wide expenses (not linked to a unit) are included in its total."
+     },
+     {
+      "title": "Units",
+      "columns": [
+       {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "agreements",
+        "label": "Agreements",
+        "type": "number"
+       },
+       {
+        "key": "account",
+        "label": "Account(s)",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Billed by invoice date (KES)",
+        "type": "money"
+       },
+       {
+        "key": "received",
+        "label": "Received, applied (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Outstanding (KES)",
+        "type": "money"
+       },
+       {
+        "key": "pastDue",
+        "label": "Arrears (KES)",
+        "type": "money"
+       },
+       {
+        "key": "costs",
+        "label": "Expenses (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "unit": "A-101",
+        "status": "Occupied",
+        "agreements": 1,
+        "account": "Tenant Alpha (fixture)",
+        "billed": 31150000,
+        "received": 23600000,
+        "outstanding": 7550000,
+        "pastDue": 7300000,
+        "costs": 400000,
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-102",
+        "status": "Vacant",
+        "agreements": 0,
+        "account": "—",
+        "billed": 9000000,
+        "received": 6000000,
+        "outstanding": 3000000,
+        "pastDue": 3000000,
+        "costs": 0,
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-103",
+        "status": "Occupied",
+        "agreements": 1,
+        "account": "Tenant Gamma (fixture)",
+        "billed": 8000000,
+        "received": 0,
+        "outstanding": 7000000,
+        "pastDue": 7000000,
+        "costs": 0,
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-201",
+        "status": "Occupied",
+        "agreements": 1,
+        "account": "Owner Delta (fixture)",
+        "billed": 1200000,
+        "received": 1200000,
+        "outstanding": 0,
+        "pastDue": 0,
+        "costs": 0,
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-202",
+        "status": "Occupied",
+        "agreements": 2,
+        "account": "Managed Epsilon (fixture), Managed Epsilon (fixture)",
+        "billed": 3600000,
+        "received": 0,
+        "outstanding": 3600000,
+        "pastDue": 3600000,
+        "costs": 0,
+        "_href": "/units/<id>"
+       },
+       {
+        "unit": "A-203",
+        "status": "Vacant",
+        "agreements": 0,
+        "account": "—",
+        "billed": 0,
+        "received": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "costs": 0,
+        "_href": "/units/<id>"
+       }
+      ],
+      "totals": {
+       "unit": "Total (units)",
+       "status": "",
+       "agreements": null,
+       "account": "",
+       "billed": 52950000,
+       "received": 30800000,
+       "outstanding": 21150000,
+       "pastDue": 20900000,
+       "costs": 400000
+      },
+      "empty": "No units registered.",
+      "note": "Occupancy and agreements as at 15 Jun 2026. Billed by issue date; received = payments allocated to the unit's invoices in the period."
+     }
+    ],
+    "notes": [
+     "Building-wide expenses not linked to a unit: 68000.00 KES."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "cf76a304e4ec114fce60cf96d4af9778a9dc8353ac9531807108b4052b120066",
+   "xlsxSha256": "168714b436a56e429b7e9d7d0cdfa06585c2d2bd04906fd42d3cebbe3e5e326b"
+  },
+  "month": {
+   "doc": {
+    "key": "month",
+    "title": "Month on Month Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "2026 (January to 15 Jun 2026)",
+    "filters": [
+     [
+      "Year",
+      "2026"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Billed",
+      "value": 52950000,
+      "type": "money",
+      "note": "By billing month (manual invoices: invoice date)"
+     },
+     {
+      "label": "Received, net",
+      "value": 31300000,
+      "type": "money"
+     },
+     {
+      "label": "Credits",
+      "value": 1000000,
+      "type": "money"
+     },
+     {
+      "label": "Expenses",
+      "value": 7200000,
+      "type": "money"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Months",
+      "columns": [
+       {
+        "key": "month",
+        "label": "Month",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Billed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "received",
+        "label": "Received (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credits",
+        "label": "Credits (KES)",
+        "type": "money"
+       },
+       {
+        "key": "costs",
+        "label": "Expenses (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Owed at end (KES)",
+        "type": "money"
+       },
+       {
+        "key": "pastDue",
+        "label": "Arrears (KES)",
+        "type": "money"
+       },
+       {
+        "key": "occupancy",
+        "label": "Occupied",
+        "type": "text"
+       },
+       {
+        "key": "rate",
+        "label": "Occupancy",
+        "type": "percent"
+       },
+       {
+        "key": "billedChange",
+        "label": "Billed vs prev. (KES)",
+        "type": "money"
+       },
+       {
+        "key": "receivedChange",
+        "label": "Received vs prev. (KES)",
+        "type": "money"
+       },
+       {
+        "key": "collection",
+        "label": "Rec. ÷ billed",
+        "type": "percent"
+       }
+      ],
+      "rows": [
+       {
+        "month": "Jan 2026",
+        "billed": 5950000,
+        "received": 5350000,
+        "credits": 0,
+        "costs": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "3 / 6",
+        "rate": 0.5,
+        "billedChange": null,
+        "receivedChange": null,
+        "collection": 0.8991596638655462
+       },
+       {
+        "month": "Feb 2026",
+        "billed": 5950000,
+        "received": 5350000,
+        "credits": 0,
+        "costs": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "3 / 6",
+        "rate": 0.5,
+        "billedChange": 0,
+        "receivedChange": 0,
+        "collection": 0.8991596638655462
+       },
+       {
+        "month": "Mar 2026",
+        "billed": 8950000,
+        "received": 8350000,
+        "credits": 0,
+        "costs": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "4 / 6",
+        "rate": 0.6666666666666666,
+        "billedChange": 3000000,
+        "receivedChange": 3000000,
+        "collection": 0.9329608938547486
+       },
+       {
+        "month": "Apr 2026",
+        "billed": 8950000,
+        "received": 8350000,
+        "credits": 0,
+        "costs": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "5 / 6",
+        "rate": 0.8333333333333334,
+        "billedChange": 0,
+        "receivedChange": 0,
+        "collection": 0.9329608938547486
+       },
+       {
+        "month": "May 2026",
+        "billed": 12950000,
+        "received": 3200000,
+        "credits": 0,
+        "costs": 6800000,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "5 / 6",
+        "rate": 0.8333333333333334,
+        "billedChange": 4000000,
+        "receivedChange": -5150000,
+        "collection": 0.2471042471042471
+       },
+       {
+        "month": "Jun 2026 (to 15 Jun 2026)",
+        "billed": 10200000,
+        "received": 700000,
+        "credits": 1000000,
+        "costs": 400000,
+        "outstanding": 21150000,
+        "pastDue": 20900000,
+        "occupancy": "4 / 6",
+        "rate": 0.6666666666666666,
+        "billedChange": -2750000,
+        "receivedChange": -2500000,
+        "collection": 0.06862745098039216
+       }
+      ],
+      "totals": {
+       "month": "Total",
+       "billed": 52950000,
+       "received": 31300000,
+       "credits": 1000000,
+       "costs": 7200000,
+       "outstanding": null,
+       "pastDue": null,
+       "occupancy": "",
+       "rate": null,
+       "billedChange": null,
+       "receivedChange": null,
+       "collection": 0.591123701605288
+      },
+      "empty": "This year has not started yet.",
+      "note": "Rec. ÷ billed compares the month's net receipts with its billing (N/A when nothing was billed); it is not the dashboard collection rate. Future months are not shown."
+     }
+    ],
+    "notes": [
+     "Billed = invoices by billing month (manual invoices by issue date). Received = verified payments by date received, less reversals on the day they were made — not a bank balance. Occupied = units occupied / units in use.",
+     "Expenses = approved and paid costs by service date. Outstanding and arrears are as at the last day shown. Occupancy counts units now in use (retirements are not dated)."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "d663083ae3e63da659e174cf67ced35958fdbb2581783fcd38678995915c3c87",
+   "xlsxSha256": "d29cd55317e6827de5f77f1b2f55506817179d8db952a3539773c5788f2fb178"
+  },
+  "year": {
+   "doc": {
+    "key": "year",
+    "title": "Year on Year Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "2024 – 2026",
+    "filters": [
+     [
+      "Last year shown",
+      "2026"
+     ],
+     [
+      "Years",
+      "3"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Billed 2026 (to date)",
+      "value": 52950000,
+      "type": "money"
+     },
+     {
+      "label": "Received 2026 (to date)",
+      "value": 31300000,
+      "type": "money"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Calendar years",
+      "columns": [
+       {
+        "key": "year",
+        "label": "Year",
+        "type": "text"
+       },
+       {
+        "key": "billed",
+        "label": "Billed (KES)",
+        "type": "money"
+       },
+       {
+        "key": "received",
+        "label": "Received (KES)",
+        "type": "money"
+       },
+       {
+        "key": "credits",
+        "label": "Credits (KES)",
+        "type": "money"
+       },
+       {
+        "key": "costs",
+        "label": "Expenses (KES)",
+        "type": "money"
+       },
+       {
+        "key": "outstanding",
+        "label": "Owed at end (KES)",
+        "type": "money"
+       },
+       {
+        "key": "pastDue",
+        "label": "Arrears (KES)",
+        "type": "money"
+       },
+       {
+        "key": "occupancy",
+        "label": "Occupied",
+        "type": "text"
+       },
+       {
+        "key": "rate",
+        "label": "Occupancy",
+        "type": "percent"
+       },
+       {
+        "key": "billedChange",
+        "label": "Billed vs prev. (KES)",
+        "type": "money"
+       },
+       {
+        "key": "billedPct",
+        "label": "Billed %",
+        "type": "percent"
+       },
+       {
+        "key": "receivedChange",
+        "label": "Received vs prev. (KES)",
+        "type": "money"
+       },
+       {
+        "key": "receivedPct",
+        "label": "Received %",
+        "type": "percent"
+       }
+      ],
+      "rows": [
+       {
+        "year": "2024",
+        "billed": 0,
+        "received": 0,
+        "credits": 0,
+        "costs": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "0 / 6",
+        "rate": 0,
+        "billedChange": null,
+        "billedPct": null,
+        "receivedChange": null,
+        "receivedPct": null
+       },
+       {
+        "year": "2025",
+        "billed": 0,
+        "received": 0,
+        "credits": 0,
+        "costs": 0,
+        "outstanding": 0,
+        "pastDue": 0,
+        "occupancy": "0 / 6",
+        "rate": 0,
+        "billedChange": 0,
+        "billedPct": null,
+        "receivedChange": 0,
+        "receivedPct": null
+       },
+       {
+        "year": "2026 (to 15 Jun 2026)",
+        "billed": 52950000,
+        "received": 31300000,
+        "credits": 1000000,
+        "costs": 7200000,
+        "outstanding": 21150000,
+        "pastDue": 20900000,
+        "occupancy": "4 / 6",
+        "rate": 0.6666666666666666,
+        "billedChange": 52950000,
+        "billedPct": null,
+        "receivedChange": 31300000,
+        "receivedPct": null
+       }
+      ],
+      "empty": "No years to show.",
+      "note": "Changes compare each year with the one before; a year in progress is compared fairly in the next table. N/A where the previous figure is zero."
+     },
+     {
+      "title": "Same period compared (01 Jan – 15 Jun)",
+      "columns": [
+       {
+        "key": "measure",
+        "label": "Measure",
+        "type": "text"
+       },
+       {
+        "key": "now",
+        "label": "2026 (KES)",
+        "type": "money"
+       },
+       {
+        "key": "before",
+        "label": "2025 (KES)",
+        "type": "money"
+       },
+       {
+        "key": "change",
+        "label": "Change (KES)",
+        "type": "money"
+       },
+       {
+        "key": "pct",
+        "label": "Change",
+        "type": "percent"
+       }
+      ],
+      "rows": [
+       {
+        "measure": "Billed",
+        "now": 52950000,
+        "before": 0,
+        "change": 52950000,
+        "pct": null
+       },
+       {
+        "measure": "Received, net",
+        "now": 31300000,
+        "before": 0,
+        "change": 31300000,
+        "pct": null
+       },
+       {
+        "measure": "Credits",
+        "now": 1000000,
+        "before": 0,
+        "change": 1000000,
+        "pct": null
+       },
+       {
+        "measure": "Expenses",
+        "now": 7200000,
+        "before": 0,
+        "change": 7200000,
+        "pct": null
+       }
+      ],
+      "empty": "—"
+     }
+    ],
+    "notes": [
+     "Billed = invoices by billing month (manual invoices by issue date). Received = verified payments by date received, less reversals on the day they were made — not a bank balance. Occupied = units occupied / units in use.",
+     "Expenses = approved and paid costs by service date. Outstanding and arrears are as at the last day shown. Occupancy counts units now in use (retirements are not dated)."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "9f75e2e9d1ceff35c06c930ed31c2096604fa764cd421f1137d468a4078bb4a3",
+   "xlsxSha256": "d6077ec4b481632d991c1ccbd7f83c5109400fce92239822d32f35764ccd243f"
+  },
+  "expenses": {
+   "doc": {
+    "key": "expenses",
+    "title": "Expenses Report",
+    "generatedAt": "15 Jun 2026, 12:01",
+    "period": "01 Jan 2026 – 15 Jun 2026",
+    "filters": [
+     [
+      "Status",
+      "Approved and paid (costs)"
+     ],
+     [
+      "Category",
+      "All"
+     ],
+     [
+      "Unit",
+      "All"
+     ]
+    ],
+    "summary": [
+     {
+      "label": "Total listed",
+      "value": 7200000,
+      "type": "money",
+      "note": "4 expense(s)"
+     },
+     {
+      "label": "Costs (approved or paid)",
+      "value": 7200000,
+      "type": "money"
+     },
+     {
+      "label": "Paid",
+      "value": 4200000,
+      "type": "money"
+     },
+     {
+      "label": "Approved, not yet paid",
+      "value": 3000000,
+      "type": "money"
+     }
+    ],
+    "sections": [
+     {
+      "title": "Expenses",
+      "columns": [
+       {
+        "key": "date",
+        "label": "Expense date",
+        "type": "date"
+       },
+       {
+        "key": "unit",
+        "label": "Property (Unit)",
+        "type": "text"
+       },
+       {
+        "key": "category",
+        "label": "Category",
+        "type": "text"
+       },
+       {
+        "key": "description",
+        "label": "Description",
+        "type": "text"
+       },
+       {
+        "key": "status",
+        "label": "Status",
+        "type": "text"
+       },
+       {
+        "key": "amount",
+        "label": "Amount (KES)",
+        "type": "money"
+       },
+       {
+        "key": "reference",
+        "label": "Reference",
+        "type": "text"
+       }
+      ],
+      "rows": [
+       {
+        "date": "2026-05-01",
+        "unit": "Building",
+        "category": "Water",
+        "description": "Fixture Water Co — Fixture Water Co 2026-05-01",
+        "status": "Paid 10 Jun 2026",
+        "amount": 1800000,
+        "reference": "EXP-2026-000001 · FXEXP-EXP-2026-000001",
+        "_href": "/expenses/<id>"
+       },
+       {
+        "date": "2026-05-01",
+        "unit": "Building",
+        "category": "Security",
+        "description": "Fixture Guards — Fixture Guards 2026-05-01",
+        "status": "Approved",
+        "amount": 3000000,
+        "reference": "EXP-2026-000002",
+        "_href": "/expenses/<id>"
+       },
+       {
+        "date": "2026-05-01",
+        "unit": "Building",
+        "category": "Salaries",
+        "description": "Fixture Caretaker — Salary for May 2026",
+        "status": "Paid 05 Jun 2026",
+        "amount": 2000000,
+        "reference": "EXP-2026-000005 · FXSAL-1",
+        "_href": "/expenses/<id>"
+       },
+       {
+        "date": "2026-06-01",
+        "unit": "A-101",
+        "category": "Repairs",
+        "description": "Fixture Locksmiths — Fixture Locksmiths 2026-06-01",
+        "status": "Paid 10 Jun 2026",
+        "amount": 400000,
+        "reference": "EXP-2026-000004 · WO-2026-000001 · FXEXP-EXP-2026-000004",
+        "_href": "/expenses/<id>"
+       }
+      ],
+      "totals": {
+       "date": null,
+       "unit": "Total",
+       "category": "",
+       "description": "",
+       "status": "",
+       "amount": 7200000,
+       "reference": ""
+      },
+      "empty": "No expenses match these filters in the period.",
+      "note": "Expense date = the service month (or the day recorded when there is no service period). Paid shows the payment date; it is not a bank movement."
+     },
+     {
+      "title": "By category",
+      "columns": [
+       {
+        "key": "k",
+        "label": "Category",
+        "type": "text"
+       },
+       {
+        "key": "count",
+        "label": "Expenses",
+        "type": "number"
+       },
+       {
+        "key": "total",
+        "label": "Amount (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "k": "Repairs",
+        "count": 1,
+        "total": 400000
+       },
+       {
+        "k": "Salaries",
+        "count": 1,
+        "total": 2000000
+       },
+       {
+        "k": "Security",
+        "count": 1,
+        "total": 3000000
+       },
+       {
+        "k": "Water",
+        "count": 1,
+        "total": 1800000
+       }
+      ],
+      "empty": "—"
+     },
+     {
+      "title": "By property (unit)",
+      "columns": [
+       {
+        "key": "k",
+        "label": "Unit",
+        "type": "text"
+       },
+       {
+        "key": "count",
+        "label": "Expenses",
+        "type": "number"
+       },
+       {
+        "key": "total",
+        "label": "Amount (KES)",
+        "type": "money"
+       }
+      ],
+      "rows": [
+       {
+        "k": "A-101",
+        "count": 1,
+        "total": 400000
+       },
+       {
+        "k": "Building",
+        "count": 3,
+        "total": 6800000
+       }
+      ],
+      "empty": "—"
+     }
+    ],
+    "notes": [
+     "Only approved and paid expenses are costs; drafts, those awaiting approval and rejected ones are listed only when chosen."
+    ],
+    "property": {
+     "scope": "PROPERTY",
+     "name": "Baseline Building (fixture)",
+     "code": null,
+     "address": "Fixture Road 1",
+     "city": null,
+     "country": null,
+     "contactPhone": null,
+     "contactEmail": null,
+     "logoSha256": null
+    }
+   },
+   "pdfSha256": "4a24f2514ebced1036c0f0da89824d7368e816d57685af712b934289e0f44e73",
+   "xlsxSha256": "48759682aeb596aaecda719f8b831fb76c7b47fa6cf8d34014f6cc2763b96600"
+  }
+ },
+ "billingPreview": {
+  "may": {
+   "periodStart": "2026-05-01",
+   "periodEnd": "2026-05-31",
+   "categories": [
+    "RENT",
+    "SERVICE_CHARGE",
+    "SHARED_CHARGE",
+    "MANAGEMENT_FEE",
+    "OTHER"
+   ],
+   "invoices": [],
+   "exceptions": [
+    {
+     "unitNumber": "A-101",
+     "partyName": "Tenant Alpha (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Rent, Water. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-102",
+     "partyName": "Tenant Beta (fixture)",
+     "endDate": "2026-05-31",
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Rent. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-103",
+     "partyName": "Tenant Gamma (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Rent. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-201",
+     "partyName": "Owner Delta (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Security. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-202",
+     "partyName": "Managed Epsilon (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Management fee. Nothing is billed twice."
+    }
+   ],
+   "nothingToBill": [
+    {
+     "unitNumber": "A-202",
+     "partyName": "Managed Epsilon (fixture)",
+     "endDate": null
+    }
+   ],
+   "reviews": [],
+   "ended": []
+  },
+  "june": {
+   "periodStart": "2026-06-01",
+   "periodEnd": "2026-06-30",
+   "categories": [
+    "RENT",
+    "SERVICE_CHARGE",
+    "SHARED_CHARGE",
+    "MANAGEMENT_FEE",
+    "OTHER"
+   ],
+   "invoices": [],
+   "exceptions": [
+    {
+     "unitNumber": "A-101",
+     "partyName": "Tenant Alpha (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Rent, Water. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-103",
+     "partyName": "Tenant Gamma (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Rent. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-201",
+     "partyName": "Owner Delta (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Security. Nothing is billed twice."
+    },
+    {
+     "unitNumber": "A-202",
+     "partyName": "Managed Epsilon (fixture)",
+     "endDate": null,
+     "code": "ALREADY_INVOICED",
+     "message": "Already billed for this month: Management fee. Nothing is billed twice."
+    }
+   ],
+   "nothingToBill": [
+    {
+     "unitNumber": "A-202",
+     "partyName": "Managed Epsilon (fixture)",
+     "endDate": null
+    }
+   ],
+   "reviews": [],
+   "ended": [
+    {
+     "unitNumber": "A-102",
+     "partyName": "Tenant Beta (fixture)",
+     "endDate": "2026-05-31"
+    }
+   ]
+  },
+  "july": "Future months cannot be billed in advance."
+ }
+}

@@ -1,3 +1,5 @@
+import { listBlocks } from "@/server/services/properties";
+import { WorkingPropertyBanner } from "@/components/working-property-banner";
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
 import { findBuilding } from "@/server/services/common";
@@ -17,14 +19,17 @@ export const metadata = { title: "Register Unit & Account" };
  */
 export default async function RegisterUnitPage() {
   const actor = await requirePage("units.manage");
-  const building = await findBuilding();
-  if (!building) return <NoBuilding actor={actor} title="Register Unit & Account" />;
-  const [registration, unitTypes] = await Promise.all([unitRegistration(actor), unitTypeOptions()]);
+  const building = await findBuilding(actor);
+  if (!building) return <NoBuilding actor={actor} title="Register Unit & Account" path="/units/new" />;
+  const [registration, unitTypes, blocks] = await Promise.all([unitRegistration(actor), unitTypeOptions(), listBlocks(actor, building.id, { activeOnly: true })]);
   return (
     <>
       <PageHeader title="Register Unit & Account" description="Register a unit and its tenant or owner in one step." back={{ href: "/units", label: "Units" }} />
+      <WorkingPropertyBanner actor={actor} />
       <RegisterForm
-        buildingName={building.name}
+        propertyName={building.name}
+        buildingName={`${building.code ? `${building.code} · ` : ""}${building.name}`}
+        blocks={blocks.map((b) => ({ id: b.id, name: b.name }))}
         capacity={registration}
         canAccount={can(actor.role, "accounts.manage") && can(actor.role, "agreements.manage")}
         canEditSensitive={can(actor.role, "accounts.view_sensitive")}

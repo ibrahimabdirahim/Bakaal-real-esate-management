@@ -1,6 +1,7 @@
 // Units, accounts (people/companies) and agreements.
 
 import { db, type DbOrTx, type Tx } from "@/server/db";
+import { accountVisible, accountWhere, canAccessProperty, propertyWhere, requireAccountAccess, requireActiveProperty, requireOperationalContext, requireRecordAccess, requireWorkingProperty, scopeIds } from "@/server/properties/access";
 import { audit } from "@/server/audit";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/permissions";
@@ -23,14 +24,13 @@ export type UnitFilter = Occupancy | "OCCUPIED" | "RETIRED" | "";
 
 export async function listUnits(actor: Actor, filter: { q?: string; occupancy?: UnitFilter } = {}) {
   requirePermission(actor, "units.view");
-  const building = await getBuilding();
   const today = todayISO();
   const units = await db.unit.findMany({
     where: {
-      buildingId: building.id,
+      ...propertyWhere(actor),
       ...(filter.q ? { OR: [{ unitNumber: { contains: filter.q, mode: "insensitive" } }, { unitType: { contains: filter.q, mode: "insensitive" } }] } : {}),
     },
-    include: { agreements: { include: { party: { select: { id: true, displayName: true } }, moveOuts: { where: { status: "IN_PROGRESS" }, select: { id: true } } } } },
+    include: { building: { select: { id: true, code: true, name: true } }, block: { select: { id: true, name: true } }, agreements: { include: { party: { select: { id: true, displayName: true } }, moveOuts: { where: { status: "IN_PROGRESS" }, select: { id: true } } } } },
   });
   const rows = units.map((u) => {
     const spans = u.agreements.map((a) => ({
@@ -45,6 +45,9 @@ export async function listUnits(actor: Actor, filter: { q?: string; occupancy?: 
     return {
       id: u.id,
       unitNumber: u.unitNumber,
+      /** The unit's property (multi-property) and optional block. */
+      property: u.building,
+      block: u.block,
       floor: u.floor,
       unitType: u.unitType,
       isActive: u.isActive,
@@ -64,7 +67,7 @@ export async function listUnits(actor: Actor, filter: { q?: string; occupancy?: 
       everAssigned: spans.some((a) => a.status !== "CANCELLED"),
     };
   });
-  rows.sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }));
+  rows.sort((a, b) => (a.property.code ?? a.property.name).localeCompare(b.property.code ?? b.property.name) || a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }));
   switch (filter.occupancy) {
     case undefined:
     case "":
@@ -85,9 +88,11 @@ export async function getUnit(actor: Actor, id: string) {
     include: {
       agreements: { include: { party: true, charges: { orderBy: { effectiveFrom: "asc" } } }, orderBy: { startDate: "desc" } },
       workOrders: { orderBy: { createdAt: "desc" }, take: 20 },
+      building: { select: { id: true, code: true, name: true, status: true } },
+      block: { select: { id: true, name: true } },
     },
   });
-  if (!unit) return null;
+  if (!unit || !canAccessProperty(actor, unit.buildingId)) return null;
   const canSeeFinance = can(actor.role, "invoices.view");
   const invoices = canSeeFinance
     ? await db.invoice.findMany({ where: { unitId: id, status: "ISSUED" }, include: { party: true }, orderBy: { issueDate: "desc" }, take: 24 })
@@ -126,7 +131,7 @@ async function unitOutstanding(tx: DbOrTx, unitId: string): Promise<Cents> {
 export async function retirementOverview(actor: Actor, id: string) {
   requirePermission(actor, "units.manage");
   const unit = await db.unit.findUnique({ where: { id }, include: { building: { select: { name: true } } } });
-  if (!unit) return null;
+  if (!unit || !canAccessProperty(actor, unit.buildingId)) return null;
   const today = todayISO();
   const [blocking, latest, workOrders] = await Promise.all([
     db.agreement.findMany({ where: blockingAgreements(id), include: { party: { select: { id: true, displayName: true } } }, orderBy: [{ type: "asc" }, { startDate: "asc" }] }),
@@ -158,6 +163,7 @@ export type RetirementOverview = NonNullable<Awaited<ReturnType<typeof retiremen
  */
 export async function retireUnit(actor: Actor, id: string, input: { reason: string; otherReason: string | null; notes: string | null }) {
   requirePermission(actor, "units.manage");
+  await requireRecordAccess(actor, "unit", id);
   const reason = Object.keys(RETIREMENT_REASONS).find((k) => k === input.reason) as RetirementReason | undefined;
   if (!reason) throw new BusinessError("Choose the reason for retiring the unit.");
   const other = input.otherReason?.trim() || null;
@@ -206,6 +212,7 @@ export async function retireUnit(actor: Actor, id: string, input: { reason: stri
 /** Returns a retired unit to use (a separate, confirmed and audited action; nothing else changes). */
 export async function returnUnitToUse(actor: Actor, id: string, reason: string | null) {
   requirePermission(actor, "units.manage");
+  await requireRecordAccess(actor, "unit", id);
   const why = reason?.trim() || null;
   if (why && why.length > 300) throw new BusinessError("Keep the reason to 300 characters or fewer.");
   return db.$transaction(async (tx) => {
@@ -222,6 +229,7 @@ export async function returnUnitToUse(actor: Actor, id: string, reason: string |
 /** The latest retirement record of a unit (who, when, why), or null (e.g. retired before records were kept). */
 export async function unitRetirementRecord(actor: Actor, id: string) {
   requirePermission(actor, "units.view");
+  await requireRecordAccess(actor, "unit", id);
   const event = await db.auditEvent.findFirst({ where: { entityType: "Unit", entityId: id, action: "unit.retire" }, orderBy: { occurredAt: "desc" } });
   if (!event) return null;
   const after = (event.after ?? {}) as { reasonText?: string | null; notes?: string | null; statusAtRetirement?: string; lastAgreement?: { id: string; type: string; partyId: string; account: string; status: string; endDate: string | null } | null };
@@ -236,6 +244,8 @@ export interface UnitInput {
   floor: string | null;
   unitType: string | null;
   notes: string | null;
+  /** Optional block of the same property (multi-property). Undefined = unchanged / none. */
+  blockId?: string | null;
 }
 
 /**
@@ -269,6 +279,7 @@ export async function unitTypeOptions(tx: DbOrTx = db): Promise<string[]> {
  */
 export async function createUnitType(actor: Actor, input: { name: string; description: string | null }) {
   requirePermission(actor, "units.manage");
+  requireOperationalContext(actor); // "All properties" is read-only
   const problem = unitTypeNameProblem(input.name);
   if (problem) throw new BusinessError(problem);
   const name = normalizeUnitTypeName(input.name);
@@ -290,10 +301,27 @@ export async function createUnitType(actor: Actor, input: { name: string; descri
   }
 }
 
-/** Creates a unit inside the caller's transaction (its number free in the building), with its audit entry. */
+/** The property of a unit the actor may reach (refused as "not found" otherwise). */
+async function unitProperty(actor: Actor, unitId: string, tx: DbOrTx = db) {
+  const u = await tx.unit.findUnique({ where: { id: unitId }, select: { building: true } });
+  // Same wording as before multi-property (the workflow test and users rely on it).
+  if (!u) throw new BusinessError("Choose a unit of this building.");
+  await requireWorkingProperty(actor, u.building.id, tx);
+  return u.building;
+}
+
+/** A unit's block must be an active block of the same property (the database checks too). */
+async function requireBlockOf(tx: DbOrTx, buildingId: string, blockId: string | null | undefined) {
+  if (!blockId) return;
+  const block = await tx.block.findUnique({ where: { id: blockId } });
+  if (!block || block.buildingId !== buildingId) throw new BusinessError("Choose a block of this property.");
+  if (!block.isActive) throw new BusinessError(`Block ${block.name} is no longer in use.`);
+}
+
 async function insertUnit(tx: Tx, actor: Actor, buildingId: string, input: UnitInput) {
   await requireFreeUnitNumber(tx, buildingId, input.unitNumber);
-  const unit = await tx.unit.create({ data: { buildingId, ...input } });
+  await requireBlockOf(tx, buildingId, input.blockId);
+  const unit = await tx.unit.create({ data: { buildingId, ...input, blockId: input.blockId ?? null } });
   await audit(tx, actor, { action: "unit.create", entityType: "Unit", entityId: unit.id, summary: `Created unit ${unit.unitNumber}`, after: unit });
   return unit;
 }
@@ -302,7 +330,8 @@ export async function createUnit(actor: Actor, input: UnitInput) {
   requirePermission(actor, "units.manage");
   const typeProblem = unitTypeProblem(input.unitType, null, await unitTypeOptions());
   if (typeProblem) throw new BusinessError(typeProblem);
-  const building = await getBuilding();
+  const building = await getBuilding(actor);
+  if (building.status === "ARCHIVED") throw new BusinessError(`${building.code ?? building.name} is archived: units cannot be added.`);
   try {
     return await db.$transaction((tx) => insertUnit(tx, actor, building.id, input));
   } catch (e) {
@@ -318,6 +347,7 @@ export async function createUnit(actor: Actor, input: UnitInput) {
  */
 export async function updateUnit(actor: Actor, id: string, input: UnitInput) {
   requirePermission(actor, "units.manage");
+  await requireRecordAccess(actor, "unit", id);
   try {
     return await db.$transaction(async (tx) => {
       const before = await tx.unit.findUniqueOrThrow({ where: { id } });
@@ -325,7 +355,8 @@ export async function updateUnit(actor: Actor, id: string, input: UnitInput) {
       const typeProblem = unitTypeProblem(input.unitType, before.unitType, await unitTypeOptions(tx));
       if (typeProblem) throw new BusinessError(typeProblem);
       await requireFreeUnitNumber(tx, before.buildingId, input.unitNumber, id);
-      const unit = await tx.unit.update({ where: { id }, data: { unitNumber: input.unitNumber, floor: input.floor, unitType: input.unitType, notes: input.notes } });
+      if (input.blockId !== undefined) await requireBlockOf(tx, before.buildingId, input.blockId);
+      const unit = await tx.unit.update({ where: { id }, data: { unitNumber: input.unitNumber, floor: input.floor, unitType: input.unitType, notes: input.notes, ...(input.blockId !== undefined ? { blockId: input.blockId } : {}) } });
       await audit(tx, actor, { action: "unit.update", entityType: "Unit", entityId: id, summary: `Updated unit ${unit.unitNumber}`, before, after: unit });
       return unit;
     });
@@ -342,7 +373,7 @@ export async function updateUnit(actor: Actor, id: string, input: UnitInput) {
  */
 export async function unitRegistration(actor: Actor) {
   requirePermission(actor, "units.view");
-  const building = await findBuilding();
+  const building = await findBuilding(actor);
   if (!building) return null;
   const [registered, retired] = await Promise.all([
     db.unit.count({ where: { buildingId: building.id, isActive: true } }),
@@ -374,13 +405,17 @@ export async function listParties(actor: Actor, q?: string, { includeArchived = 
   const today = todayISO();
   const parties = await db.party.findMany({
     where: {
-      ...(includeArchived ? {} : { archivedAt: null }),
-      ...(q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }, { email: { contains: q, mode: "insensitive" } }] } : {}),
+      // Accounts are global (one per person or company); only those visible in the actor's property scope are listed.
+      AND: [
+        accountWhere(actor),
+        includeArchived ? {} : { archivedAt: null },
+        q ? { OR: [{ displayName: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }, { email: { contains: q, mode: "insensitive" } }] } : {},
+      ],
     },
-    include: { agreements: { include: { unit: { select: { unitNumber: true } } } }, _count: { select: { agreements: true, invoices: true, payments: true } } },
+    include: { agreements: { where: propertyWhere(actor), include: { unit: { select: { unitNumber: true } } } }, _count: { select: { agreements: true, invoices: true, payments: true } } },
     orderBy: { displayName: "asc" },
   });
-  const balances = can(actor.role, "invoices.view") ? await partyBalances(parties.map((p) => p.id)) : null;
+  const balances = can(actor.role, "invoices.view") ? await partyBalances(parties.map((p) => p.id), scopeIds(actor)) : null;
   const rows = parties.map((p) => {
     const live = p.agreements.filter((a) => a.status !== "CANCELLED" && fromDbDate(a.startDate) <= today && (a.endDate == null || fromDbDate(a.endDate) >= today));
     const types = accountTypesOf(live.map((a) => a.type));
@@ -409,16 +444,18 @@ export async function listParties(actor: Actor, q?: string, { includeArchived = 
  * Balances per account, as accountBalance (F49): outstanding on issued invoices after allocated
  * payments and credit notes, and verified money not yet allocated (shown apart, never deducted from an invoice).
  */
-export async function partyBalances(partyIds: string[]): Promise<Map<string, { outstanding: Cents; unallocated: Cents }>> {
+export async function partyBalances(partyIds: string[], propertyIds: string[] | null = null): Promise<Map<string, { outstanding: Cents; unallocated: Cents }>> {
   const map = new Map<string, { outstanding: Cents; unallocated: Cents }>(partyIds.map((id) => [id, { outstanding: 0, unallocated: 0 }]));
   if (partyIds.length === 0) return map;
+  // Optionally limited to some properties (an account is global; its balance is shown per property scope).
+  const scope = propertyIds;
   const rows = await db.$queryRaw<{ partyId: string; outstanding: string; unallocated: string }[]>`
     SELECT p.id AS "partyId",
-      COALESCE((SELECT SUM(i.total) FROM "Invoice" i WHERE i."partyId" = p.id AND i.status = 'ISSUED'), 0)
-    - COALESCE((SELECT SUM(c.amount) FROM "CreditNote" c JOIN "Invoice" i ON i.id = c."invoiceId" WHERE i."partyId" = p.id AND i.status = 'ISSUED'), 0)
-    - COALESCE((SELECT SUM(a.amount) FROM "PaymentAllocation" a JOIN "Invoice" i ON i.id = a."invoiceId" WHERE i."partyId" = p.id AND i.status = 'ISSUED' AND a."reversedAt" IS NULL), 0) AS outstanding,
-      COALESCE((SELECT SUM(pm.amount) FROM "Payment" pm WHERE pm."partyId" = p.id AND pm.status = 'VERIFIED'), 0)
-    - COALESCE((SELECT SUM(a.amount) FROM "PaymentAllocation" a JOIN "Payment" pm ON pm.id = a."paymentId" WHERE pm."partyId" = p.id AND pm.status = 'VERIFIED' AND a."reversedAt" IS NULL), 0) AS unallocated
+      COALESCE((SELECT SUM(i.total) FROM "Invoice" i WHERE i."partyId" = p.id AND i.status = 'ISSUED' AND (${scope}::text[] IS NULL OR i."buildingId" = ANY(${scope}))), 0)
+    - COALESCE((SELECT SUM(c.amount) FROM "CreditNote" c JOIN "Invoice" i ON i.id = c."invoiceId" WHERE i."partyId" = p.id AND i.status = 'ISSUED' AND (${scope}::text[] IS NULL OR i."buildingId" = ANY(${scope}))), 0)
+    - COALESCE((SELECT SUM(a.amount) FROM "PaymentAllocation" a JOIN "Invoice" i ON i.id = a."invoiceId" WHERE i."partyId" = p.id AND i.status = 'ISSUED' AND a."reversedAt" IS NULL AND (${scope}::text[] IS NULL OR i."buildingId" = ANY(${scope}))), 0) AS outstanding,
+      COALESCE((SELECT SUM(pm.amount) FROM "Payment" pm WHERE pm."partyId" = p.id AND pm.status = 'VERIFIED' AND (${scope}::text[] IS NULL OR pm."buildingId" = ANY(${scope}))), 0)
+    - COALESCE((SELECT SUM(a.amount) FROM "PaymentAllocation" a JOIN "Payment" pm ON pm.id = a."paymentId" WHERE pm."partyId" = p.id AND pm.status = 'VERIFIED' AND a."reversedAt" IS NULL AND (${scope}::text[] IS NULL OR pm."buildingId" = ANY(${scope}))), 0) AS unallocated
     FROM "Party" p WHERE p.id = ANY(${partyIds})`;
   for (const r of rows) map.set(r.partyId, { outstanding: cents(r.outstanding) ?? 0, unallocated: cents(r.unallocated) ?? 0 });
   return map;
@@ -429,10 +466,10 @@ export async function getParty(actor: Actor, id: string) {
   const party = await db.party.findUnique({
     where: { id },
     include: {
-      agreements: { include: { unit: true, charges: true }, orderBy: { startDate: "desc" } },
+      agreements: { where: propertyWhere(actor), include: { unit: true, charges: true, building: { select: { id: true, code: true, name: true } } }, orderBy: { startDate: "desc" } },
     },
   });
-  if (!party) return null;
+  if (!party || !(await accountVisible(actor, id))) return null;
   const sensitive = can(actor.role, "accounts.view_sensitive");
   const [linked, archive, deletion] = await Promise.all([
     linkedRecordCounts(db, id),
@@ -498,8 +535,11 @@ export async function createParty(actor: Actor, input: PartyInput) {
     await lockAccountContacts(tx);
     const matches = await findDuplicates(tx, input);
     if (matches.length) throw new DuplicateAccountError(matches);
-    const party = await tx.party.create({ data: input });
-    await audit(tx, actor, { action: "account.create", entityType: "Party", entityId: party.id, summary: `Created account ${party.displayName}`, after: maskParty(party) });
+    // Accounts are global; the property it is created in makes it visible there before it has agreements.
+    // (Scripts and tests without a session keep the release-1 behaviour: the first building, if any.)
+    const origin = actor.propertyId === undefined ? await findBuilding() : await getBuilding(actor);
+    const party = await tx.party.create({ data: { ...input, originBuildingId: origin?.id ?? null } });
+    await audit(tx, actor, { action: "account.create", entityType: "Party", entityId: party.id, summary: `Created account ${party.displayName}`, after: maskParty(party), propertyId: origin?.id ?? null });
     return party;
   });
 }
@@ -511,6 +551,8 @@ export async function createParty(actor: Actor, input: PartyInput) {
  */
 export async function updateParty(actor: Actor, id: string, input: PartyInput) {
   requirePermission(actor, "accounts.manage");
+  requireOperationalContext(actor); // "All properties" is read-only
+  await requireAccountAccess(actor, id);
   return db.$transaction(async (tx) => {
     await lockAccountContacts(tx);
     const before = await tx.party.findUniqueOrThrow({ where: { id } });
@@ -592,6 +634,8 @@ export function deleteBlocker(check: DeletionCheck, { archived = false }: { arch
 /** Permanently deletes an account with no history (F25), after the one shared confirmation (F57). */
 export async function deleteParty(actor: Actor, id: string, reason: string | null = null) {
   requirePermission(actor, "accounts.delete");
+  requireOperationalContext(actor); // "All properties" is read-only
+  await requireAccountAccess(actor, id);
   return db.$transaction(async (tx) => {
     // FOR UPDATE waits for (and then blocks) any transaction adding records for this account.
     const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Party" WHERE id = ${id} FOR UPDATE`;
@@ -629,6 +673,8 @@ export async function findDeletedParty(actor: Actor, id: string) {
  */
 export async function archiveParty(actor: Actor, id: string, reason: string) {
   requirePermission(actor, "accounts.manage");
+  requireOperationalContext(actor); // "All properties" is read-only
+  await requireAccountAccess(actor, id);
   const why = reason.trim();
   if (!why) throw new BusinessError("Give a reason for archiving this account.");
   return db.$transaction(async (tx) => {
@@ -699,7 +745,7 @@ async function insertAgreement(tx: Tx, actor: Actor, input: AgreementInput, buil
   // (retired: refused here; the new agreement: retirement refused).
   await tx.$queryRaw`SELECT id FROM "Unit" WHERE id = ${input.unitId} FOR SHARE`;
   const unit = await tx.unit.findUnique({ where: { id: input.unitId }, select: { buildingId: true, isActive: true } });
-  if (!unit || unit.buildingId !== buildingId) throw new BusinessError("Choose a unit of this building.");
+  if (!unit || unit.buildingId !== buildingId) throw new BusinessError("Choose a unit of this property.");
   if (!unit.isActive) throw new BusinessError("This unit is retired and cannot receive new agreements.");
   const ag = await tx.agreement.create({
     data: {
@@ -739,7 +785,9 @@ export async function createAgreement(actor: Actor, input: AgreementInput, { doc
   requirePermission(actor, "agreements.manage");
   const problem = validateAgreement(input);
   if (problem) throw new BusinessError(problem);
-  const building = await getBuilding();
+  // The agreement belongs to its unit's property (multi-property), which the actor must be able to reach.
+  const building = await unitProperty(actor, input.unitId);
+  requireActiveProperty(building, "a new agreement");
   if (input.type === "MANAGEMENT") {
     const owner = await db.agreement.findFirst({
       where: {
@@ -766,9 +814,9 @@ export async function getAgreement(actor: Actor, id: string) {
   requirePermission(actor, "agreements.view");
   const ag = await db.agreement.findUnique({
     where: { id },
-    include: { unit: true, party: true, charges: { orderBy: { effectiveFrom: "asc" } }, moveOuts: { orderBy: { createdAt: "desc" }, select: { id: true, status: true, createdAt: true, cancelledAt: true, cancelReason: true, cancelReasonOther: true } } },
+    include: { unit: true, party: true, building: { select: { id: true, code: true, name: true, currency: true } }, charges: { orderBy: { effectiveFrom: "asc" } }, moveOuts: { orderBy: { createdAt: "desc" }, select: { id: true, status: true, createdAt: true, cancelledAt: true, cancelReason: true, cancelReasonOther: true } } },
   });
-  if (!ag) return null;
+  if (!ag || !canAccessProperty(actor, ag.buildingId)) return null;
   const invoices = can(actor.role, "invoices.view")
     ? await db.invoice.findMany({ where: { agreementId: id }, orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }] })
     : [];
@@ -784,8 +832,9 @@ export async function listAgreements(actor: Actor, filter: { status?: string; ty
     where: {
       ...(ending ? { status: { not: "CANCELLED" as const }, endDate: { gte: toDbDate(ending.from), lte: toDbDate(ending.to) } } : filter.status ? { status: filter.status as "ACTIVE" } : {}),
       ...(filter.type ? { type: filter.type as "RENTAL" } : {}),
+      ...propertyWhere(actor),
     },
-    include: { unit: true, party: true },
+    include: { unit: true, party: true, building: { select: { id: true, code: true, name: true } } },
     orderBy: ending ? [{ endDate: "asc" }, { startDate: "desc" }] : [{ status: "asc" }, { startDate: "desc" }],
   });
 }
@@ -869,7 +918,9 @@ export function missingTermsFor(input: NewAccountInput): string[] {
  */
 export async function createAccount(actor: Actor, input: NewAccountInput) {
   checkNewAccount(actor, input);
-  const building = await getBuilding();
+  // A new account is registered with an agreement on a unit: it belongs to that unit's property.
+  const building = await unitProperty(actor, input.unitId);
+  requireActiveProperty(building, "a new agreement");
   try {
     return await db.$transaction((tx) => insertAccount(tx, actor, building.id, input));
   } catch (e) {
@@ -899,8 +950,8 @@ async function insertAccount(tx: Tx, actor: Actor, buildingId: string, input: Ne
   await lockAccountContacts(tx);
   const matches = await findDuplicates(tx, input.party);
   if (matches.length) throw new DuplicateAccountError(matches);
-  const party = await tx.party.create({ data: input.party });
-  await audit(tx, actor, { action: "account.create", entityType: "Party", entityId: party.id, summary: `Created account ${party.displayName} (${ACCOUNT_TYPE_LABELS[input.accountType]})`, after: { ...maskParty(party), accountType: input.accountType } });
+  const party = await tx.party.create({ data: { ...input.party, originBuildingId: buildingId } });
+  await audit(tx, actor, { action: "account.create", entityType: "Party", entityId: party.id, summary: `Created account ${party.displayName} (${ACCOUNT_TYPE_LABELS[input.accountType]})`, after: { ...maskParty(party), accountType: input.accountType }, propertyId: buildingId });
   const mainAg = await insertAgreement(tx, actor, { ...main, partyId: party.id }, building.id);
   const managementAg = management ? await insertAgreement(tx, actor, { ...management, partyId: party.id }, building.id) : null;
   const chargedAg = managementAg ?? mainAg;
@@ -932,7 +983,8 @@ export async function registerUnit(actor: Actor, unit: UnitInput, account: Omit<
   if (typeProblem) throw new BusinessError(typeProblem);
   // The unit's id is not known yet: the account's checks do not depend on it.
   if (account) checkNewAccount(actor, { ...account, unitId: "" });
-  const building = await getBuilding();
+  const building = await getBuilding(actor);
+  if (building.status === "ARCHIVED" || (account && building.status !== "ACTIVE")) throw new BusinessError(`${building.code ?? building.name} is ${building.status.toLowerCase()}: ${account ? "a new agreement" : "a new unit"} is not allowed.`);
   try {
     return await db.$transaction(async (tx) => {
       const created = await insertUnit(tx, actor, building.id, unit);
@@ -1006,6 +1058,7 @@ export async function addAgreementCharge(
   input: { category: "SERVICE_CHARGE" | "SHARED_CHARGE" | "OTHER"; description: string; amount: Cents; effectiveFrom: ISODate; effectiveTo: ISODate | null },
 ) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "agreement", agreementId);
   if (input.effectiveTo && input.effectiveTo < input.effectiveFrom) throw new BusinessError("The charge end date cannot be before its start date.");
   return db.$transaction(async (tx) => {
     const ag = await tx.agreement.findUniqueOrThrow({ where: { id: agreementId }, include: { unit: true } });
@@ -1019,6 +1072,7 @@ export async function addAgreementCharge(
 /** Ends a recurring charge (no deletion, so issued invoices keep their history). */
 export async function endAgreementCharge(actor: Actor, chargeId: string, effectiveTo: ISODate) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "agreementCharge", chargeId);
   return db.$transaction(async (tx) => {
     const before = await tx.agreementCharge.findUniqueOrThrow({ where: { id: chargeId } });
     if (effectiveTo < fromDbDate(before.effectiveFrom)) throw new BusinessError("End date cannot be before the charge started.");
@@ -1064,6 +1118,7 @@ async function requireNoManagementBeyond(tx: DbOrTx, ownership: { unitId: string
  */
 export async function endAgreement(actor: Actor, id: string, endDate: ISODate, reason: string) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "agreement", id);
   try {
     return await db.$transaction((tx) => endAgreementIn(tx, actor, id, endDate, reason));
   } catch (e) {
@@ -1140,6 +1195,7 @@ export async function billedThroughProblem(tx: DbOrTx, agreementId: string, endD
 /** Cancels an agreement entered in error. Only allowed before anything was invoiced. */
 export async function cancelAgreement(actor: Actor, id: string, reason: string) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "agreement", id);
   return db.$transaction(async (tx) => {
     // Locked like Initiate Move-Out, so a move-out cannot be started while the agreement is being cancelled.
     await tx.$queryRaw`SELECT id FROM "Agreement" WHERE id = ${id} FOR UPDATE`;
@@ -1168,10 +1224,11 @@ const BILLING_ORDER = { MANAGEMENT: 0, RENTAL: 1, OWNERSHIP: 2 } as const;
  */
 export async function accountContext(actor: Actor, partyId: string, on: ISODate): Promise<AccountContext | null> {
   requirePermission(actor, "accounts.view");
+  if (!(await accountVisible(actor, partyId))) return null;
   requirePermission(actor, "agreements.view");
   const party = await db.party.findUnique({
     where: { id: partyId },
-    include: { agreements: { where: { status: { not: "CANCELLED" } }, include: { unit: true, charges: true }, orderBy: { startDate: "desc" } } },
+    include: { agreements: { where: { status: { not: "CANCELLED" }, ...propertyWhere(actor) }, include: { unit: true, charges: true }, orderBy: { startDate: "desc" } } },
   });
   if (!party) return null;
   const amountsShown = can(actor.role, "invoices.view");

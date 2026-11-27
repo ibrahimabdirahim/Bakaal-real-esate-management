@@ -2,6 +2,8 @@
 // "staged" (owner not set); saving a record attaches its staged files in the same database
 // transaction. Attached documents are never deleted, only soft-removed with a reason.
 import { errorFields, log } from "@/server/log";
+import { accountVisible, recordVisible, requireOperationalContext, requireRecordAccess, type ScopedRecord } from "@/server/properties/access";
+import { PropertyAccessError } from "@/server/auth/actor";
 import { db, type DbOrTx } from "@/server/db";
 import { audit } from "@/server/audit";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
@@ -63,6 +65,7 @@ export async function stageUpload(actor: Actor, input: { ownerType: DocumentOwne
   const rule = OWNER_RULES[input.ownerType];
   if (!rule) throw new BusinessError("Unknown record type for this document.");
   requirePermission(actor, rule.manage);
+  requireOperationalContext(actor); // uploads are for records being created or changed: never in "All properties"
   if (!rule.categories.includes(input.category)) throw new BusinessError("This kind of document cannot be attached here.");
   if (input.bytes.byteLength === 0) throw new BusinessError("The file is empty.");
   if (input.bytes.byteLength > MAX_DOCUMENT_BYTES) throw new BusinessError(`The file is larger than ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB.`);
@@ -141,6 +144,8 @@ async function requireOpenOwner(tx: DbOrTx, ownerType: DocumentOwner, ownerId: s
 export async function addDocuments(actor: Actor, ownerType: DocumentOwner, ownerId: string, documentIds: string[]) {
   requirePermission(actor, OWNER_RULES[ownerType].manage);
   if (documentIds.filter(Boolean).length === 0) throw new BusinessError("Choose at least one file to attach.");
+  if (!(await ownerVisible(actor, ownerType, ownerId))) throw new PropertyAccessError();
+  await requireOwnerWork(actor, ownerType, ownerId);
   return db.$transaction(async (tx) => {
     await requireOpenOwner(tx, ownerType, ownerId);
     return attachStaged(tx, actor, documentIds, ownerType, ownerId);
@@ -154,6 +159,8 @@ export async function removeDocument(actor: Actor, id: string, reason: string | 
   if (!doc || !doc.ownerType || !doc.ownerId) throw new BusinessError("Document not found.");
   const rule = OWNER_RULES[doc.ownerType];
   requirePermission(actor, rule.manage);
+  if (!(await ownerVisible(actor, doc.ownerType, doc.ownerId))) throw new BusinessError("Document not found.");
+  await requireOwnerWork(actor, doc.ownerType, doc.ownerId);
   // A cancelled move-out keeps its documents as they were (2026-11-23).
   if (doc.ownerType === "MOVE_OUT" && (await db.moveOut.findUnique({ where: { id: doc.ownerId }, select: { status: true } }))?.status === "CANCELLED") {
     throw new BusinessError("This move-out was cancelled; its record, documents included, is kept as it was.");
@@ -172,10 +179,27 @@ export async function removeDocument(actor: Actor, id: string, reason: string | 
   });
 }
 
-/** Whether the actor may see this attached document (record permission, sensitivity, salary privacy). */
+const OWNER_RECORD: Record<Exclude<DocumentOwner, "PARTY">, ScopedRecord> = { AGREEMENT: "agreement", UNIT: "unit", PAYMENT: "payment", EXPENSE: "expense", WORK_ORDER: "workOrder", STAFF_MEMBER: "staffMember", MOVE_OUT: "moveOut" };
+
+/** Multi-property: a document is reachable only through its owner record's property (an account: its visibility). */
+async function ownerVisible(actor: Actor, ownerType: DocumentOwner, ownerId: string) {
+  return ownerType === "PARTY" ? accountVisible(actor, ownerId) : recordVisible(actor, OWNER_RECORD[ownerType], ownerId);
+}
+
+/**
+ * Attaching or removing a document changes its record: only in the record's own selected property, never in
+ * "All properties" (read-only). An account is global: its documents need one property selected.
+ */
+async function requireOwnerWork(actor: Actor, ownerType: DocumentOwner, ownerId: string) {
+  requireOperationalContext(actor);
+  if (ownerType !== "PARTY") await requireRecordAccess(actor, OWNER_RECORD[ownerType], ownerId);
+}
+
+/** Whether the actor may see this attached document (record permission, property, sensitivity, salary privacy). */
 async function canView(actor: Actor, doc: { ownerType: DocumentOwner; ownerId: string; category: DocumentCategory }) {
   const rule = OWNER_RULES[doc.ownerType];
   if (!can(actor.role, rule.view)) return false;
+  if (!(await ownerVisible(actor, doc.ownerType, doc.ownerId))) return false;
   if (rule.sensitive?.categories.includes(doc.category) && !can(actor.role, rule.sensitive.permission)) return false;
   if (doc.ownerType === "EXPENSE" && !can(actor.role, "salary.view")) {
     const e = await db.expense.findUnique({ where: { id: doc.ownerId }, select: { category: true } });

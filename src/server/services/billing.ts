@@ -1,6 +1,7 @@
 // Billing runs and policies. The calculation itself lives in billing/compute.ts.
 
 import { db, type DbOrTx, type Tx } from "@/server/db";
+import { canAccessProperty, propertyWhere, requireActiveProperty, requireRecordAccess } from "@/server/properties/access";
 import { audit } from "@/server/audit";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
 import { cents, getBuilding, nextNumber } from "@/server/services/common";
@@ -84,7 +85,8 @@ export async function previewBilling(actor: Actor, periodStart: ISODate, scope: 
   requirePermission(actor, "billing.preview");
   checkPeriod(periodStart);
   const { categories, partyIds } = checkScope(scope);
-  const building = await getBuilding();
+  // Billing always runs inside one property (multi-property): the selected one; never in "All properties".
+  const building = await getBuilding(actor);
   const preview = computeBillingPreview({ periodStart, categories, ...(await loadInputs(db, building.id, periodStart, partyIds)) });
   // Display only: agreements that ended during the previous month are not billed for this one (no agreement is
   // billed after its end date); listed so the preview says so. Issuing recalculates everything itself.
@@ -228,7 +230,8 @@ export async function issueBilling(actor: Actor, periodStart: ISODate, scope: Bi
   requirePermission(actor, "billing.issue");
   checkPeriod(periodStart);
   const checked = checkScope(scope);
-  const building = await getBuilding();
+  const building = await getBuilding(actor);
+  requireActiveProperty(building, "a billing run");
   return db.$transaction(async (tx) => {
     const outcome = await billMonth(tx, actor, building.id, periodStart, checked, "BILLING_PAGE");
     if (!outcome.run) {
@@ -242,7 +245,7 @@ export async function issueBilling(actor: Actor, periodStart: ISODate, scope: Bi
 
 export async function listBillingRuns(actor: Actor) {
   requirePermission(actor, "billing.preview");
-  const runs = await db.billingRun.findMany({ orderBy: { issuedAt: "desc" }, take: 50 });
+  const runs = await db.billingRun.findMany({ where: propertyWhere(actor), include: { building: { select: { id: true, code: true, name: true } } }, orderBy: { issuedAt: "desc" }, take: 50 });
   const names = await db.user.findMany({ where: { id: { in: [...new Set(runs.map((r) => r.issuedById))] } }, select: { id: true, name: true } });
   const byId = new Map(names.map((u) => [u.id, u.name]));
   return runs.map((r) => ({ ...r, issuedBy: byId.get(r.issuedById) ?? "—", totalAmount: cents(r.totalAmount) }));
@@ -251,7 +254,7 @@ export async function listBillingRuns(actor: Actor) {
 /** Invoices issued for an account when it was registered (its first billing). */
 export async function registrationInvoices(actor: Actor, partyId: string) {
   requirePermission(actor, "invoices.view");
-  const rows = await db.invoice.findMany({ where: { partyId, billingRun: { source: "REGISTRATION" } }, select: { id: true, number: true, total: true, periodStart: true }, orderBy: { number: "asc" } });
+  const rows = await db.invoice.findMany({ where: { partyId, billingRun: { source: "REGISTRATION" }, ...propertyWhere(actor) }, select: { id: true, number: true, total: true, periodStart: true }, orderBy: { number: "asc" } });
   return rows.map((r) => ({ id: r.id, number: r.number ?? "", total: cents(r.total)!, periodStart: optionalFromDbDate(r.periodStart) }));
 }
 
@@ -261,7 +264,7 @@ export async function getBillingRun(actor: Actor, id: string) {
     where: { id },
     include: { invoices: { select: { id: true, number: true, total: true, party: { select: { id: true, displayName: true } }, unit: { select: { unitNumber: true } } }, orderBy: { number: "asc" } } },
   });
-  if (!run) return null;
+  if (!run || !canAccessProperty(actor, run.buildingId)) return null;
   const by = await db.user.findUnique({ where: { id: run.issuedById }, select: { name: true } });
   return { ...run, issuedBy: by?.name ?? "—", totalAmount: cents(run.totalAmount), invoices: run.invoices.map((i) => ({ ...i, total: cents(i.total)! })) };
 }
@@ -270,7 +273,7 @@ export async function getBillingRun(actor: Actor, id: string) {
 
 export async function listPolicies(actor: Actor) {
   requirePermission(actor, "settings.view");
-  return db.buildingPolicy.findMany({ orderBy: [{ key: "asc" }, { effectiveFrom: "desc" }] });
+  return db.buildingPolicy.findMany({ where: propertyWhere(actor), orderBy: [{ key: "asc" }, { effectiveFrom: "desc" }] });
 }
 
 /** Proposes a building-wide policy. It has no effect until separately approved. */
@@ -279,7 +282,7 @@ export async function proposePolicy(actor: Actor, input: { key: "DEFAULT_DUE_DAY
   if (input.key === "DEFAULT_DUE_DAY" && !/^([1-9]|1[0-9]|2[0-8])$/.test(input.value)) {
     throw new BusinessError("The default due day must be a whole number from 1 to 28.");
   }
-  const building = await getBuilding();
+  const building = await getBuilding(actor);
   return db.$transaction(async (tx) => {
     const p = await tx.buildingPolicy.create({
       data: { buildingId: building.id, key: input.key, value: input.value, effectiveFrom: toDbDate(input.effectiveFrom), note: input.note, createdById: actor.id },
@@ -292,6 +295,7 @@ export async function proposePolicy(actor: Actor, input: { key: "DEFAULT_DUE_DAY
 /** Approves a proposed policy. Approval is a separate, explicit, audited step. */
 export async function approvePolicy(actor: Actor, id: string) {
   requirePermission(actor, "policies.approve");
+  await requireRecordAccess(actor, "policy", id);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "BuildingPolicy" WHERE id = ${id} FOR UPDATE`;
     const p = await tx.buildingPolicy.findUniqueOrThrow({ where: { id } });

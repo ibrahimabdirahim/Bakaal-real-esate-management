@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // The development badge defaults to bottom-left, where it covers the sidebar's expand/collapse button.
   devIndicators: { position: "bottom-right" },
   poweredByHeader: false,
+  // Property profile images (up to 2 MB) are sent with the property form; the default action limit is 1 MB.
+  // Every action still validates its own input (the image: size, type from its bytes, dimensions).
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   // Baseline security headers for every response, static files included. The full Content-Security-Policy
   // (with a per-request nonce for scripts) is set by src/proxy.ts; frame-ancestors here also covers what
   // the proxy does not see (static files, document downloads).

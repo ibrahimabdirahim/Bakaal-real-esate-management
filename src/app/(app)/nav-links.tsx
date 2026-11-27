@@ -1,5 +1,6 @@
 "use client";
 
+import { PropertyMark } from "@/components/property-mark";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -187,11 +188,43 @@ const SIDEBAR_KEY = "bakaal.sidebar";
  * Application chrome matching the approved prototype: full-width navy top bar with the
  * logo and wordmark, compact navy sidebar (collapsible on desktop), drawer on small screens.
  */
+/** The top-left identity: the selected property, the portfolio ("All properties"), or none yet (company brand). */
+export type ChromeBrand = { kind: "property"; id: string; name: string; code: string | null; logoSha256: string | null } | { kind: "portfolio"; count: number } | null;
+
+/** Selected property: its image (or initials mark) and name; "All properties": the portfolio mark; BAKAAL stays as the subtitle. */
+function BrandBlock({ brand, compact = false }: { brand: ChromeBrand; compact?: boolean }) {
+  if (!brand) {
+    return (
+      <>
+        <BrandLogo width={compact ? 44 : 50} priority={!compact} className="rounded-md" />
+        <span className={`${compact ? "text-lg" : "text-xl"} font-extrabold tracking-wide`}>BAKAAL</span>
+      </>
+    );
+  }
+  const name = brand.kind === "property" ? brand.name : "All properties";
+  const sub = brand.kind === "property" ? `${brand.code ? `${brand.code} · ` : ""}BAKAAL Real Estate` : `Portfolio · ${brand.count} ${brand.count === 1 ? "property" : "properties"}`;
+  return (
+    <span className="flex min-w-0 items-center gap-2.5" data-brand={brand.kind === "property" ? (brand.code ?? brand.id) : "portfolio"}>
+      <span className="flex shrink-0 rounded-lg bg-white p-0.5 shadow-sm">
+        {brand.kind === "property" ? <PropertyMark property={brand} size="sm" className="!border-0" /> : <PropertyMark portfolio size="sm" />}
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className={`truncate font-bold tracking-wide ${compact ? "max-w-[11rem] text-base" : "max-w-[9rem] text-[15px] sm:max-w-[16rem] md:max-w-xs"}`} title={name}>
+          {name}
+        </span>
+        <span className="truncate text-[11px] font-medium tracking-wide text-slate-300 uppercase">{sub}</span>
+      </span>
+    </span>
+  );
+}
+
 export function AppChrome({
   groups,
   user,
   logout,
+  brand = null,
 }: {
+  brand?: ChromeBrand;
   groups: NavGroup[];
   user: { name: string; role: string };
   logout: () => Promise<void>;
@@ -248,11 +281,14 @@ export function AppChrome({
         <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className="hidden rounded-lg p-2 hover:bg-white/10 lg:block">
           <Menu className="size-5" aria-hidden />
         </button>
-        <Link href="/" className="flex min-w-0 items-center gap-3" aria-label="Bakaal — dashboard">
-          <BrandLogo width={50} priority className="rounded-md" />
-          <span className="text-xl font-extrabold tracking-wide">BAKAAL</span>
-          <span className="hidden h-6 w-px bg-white/25 md:block" aria-hidden />
-          <span className="hidden text-[13px] font-medium tracking-wide text-slate-200 md:block">REAL ESTATE MANAGEMENT</span>
+        <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${brand?.kind === "property" ? brand.name : brand ? "All properties" : "Bakaal"} — dashboard`}>
+          <BrandBlock brand={brand} />
+          {!brand && (
+            <>
+              <span className="hidden h-6 w-px bg-white/25 md:block" aria-hidden />
+              <span className="hidden text-[13px] font-medium tracking-wide text-slate-200 md:block">REAL ESTATE MANAGEMENT</span>
+            </>
+          )}
         </Link>
         <details className="group relative ml-auto">
           <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-white/10 [&::-webkit-details-marker]:hidden">
@@ -303,9 +339,8 @@ export function AppChrome({
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-navy-950/50" onClick={() => setDrawer(false)} />
           <div key={pathname} className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-navy-800 shadow-xl">
             <div className="flex items-center justify-between bg-navy-900 px-4 py-3">
-              <span className="flex items-center gap-2.5 text-white">
-                <BrandLogo width={44} className="rounded-md" />
-                <span className="text-lg font-extrabold tracking-wide">BAKAAL</span>
+              <span className="flex min-w-0 items-center gap-2.5 text-white">
+                <BrandBlock brand={brand} compact />
               </span>
               <button type="button" onClick={() => setDrawer(false)} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10" aria-label="Close menu">
                 <X className="size-5" aria-hidden />

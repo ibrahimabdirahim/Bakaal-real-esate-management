@@ -6,6 +6,7 @@
 // must not be the person who submitted it.
 
 import { db, type Tx } from "@/server/db";
+import { accessibleProperty, canAccessProperty, hasOrganizationAccess, propertyWhere, requireOperationalContext, requireRecordAccess, requireWorkingProperty } from "@/server/properties/access";
 import { audit } from "@/server/audit";
 import { attachStaged } from "@/server/services/documents";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
@@ -32,6 +33,13 @@ export interface ExpenseInput {
   evidenceNote: string | null;
   workOrderId: string | null;
   staffMemberId: string | null;
+  /**
+   * Multi-property (decision D10). true = an organization (head-office) expense with no property; it may be
+   * shared across properties with explicit `allocations` that add up to its amount. false/undefined = an
+   * expense of a property: the linked work order's or staff member's property, otherwise the selected one.
+   */
+  organization?: boolean;
+  allocations?: { propertyId: string; amount: Cents }[];
 }
 
 function checkExpense(actor: Actor, input: ExpenseInput) {
@@ -46,24 +54,64 @@ function checkExpense(actor: Actor, input: ExpenseInput) {
 }
 
 function expenseData(input: ExpenseInput) {
+  const { organization: _organization, allocations: _allocations, ...fields } = input;
+  void _organization;
+  void _allocations;
   return {
-    ...input,
+    ...fields,
     amount: centsToDecimalString(input.amount),
     servicePeriodStart: input.servicePeriodStart ? toDbDate(input.servicePeriodStart) : null,
     servicePeriodEnd: input.servicePeriodEnd ? toDbDate(input.servicePeriodEnd) : null,
   };
 }
 
+/**
+ * The property an expense belongs to (multi-property). An organization expense has none (null) and is
+ * recorded only by organization-wide staff; its optional shares must name accessible properties and add up
+ * to the amount exactly (no automatic split). A property expense takes its work order's or staff member's
+ * property, otherwise the selected property.
+ */
+async function expenseProperty(actor: Actor, input: ExpenseInput): Promise<string | null> {
+  if (input.organization) {
+    if (!hasOrganizationAccess(actor)) throw new BusinessError("Only staff with access to every property can record an organization expense.");
+    // Recorded from a selected property (never in "All properties", which is read-only); it still has no property.
+    requireOperationalContext(actor);
+    if (input.workOrderId || input.staffMemberId) throw new BusinessError("An organization expense cannot be linked to a property's work order or staff member.");
+    const shares = input.allocations ?? [];
+    if (shares.length) {
+      if (new Set(shares.map((a) => a.propertyId)).size !== shares.length) throw new BusinessError("Each property can appear only once in the allocation.");
+      if (shares.some((a) => !(a.amount > 0))) throw new BusinessError("Every allocated share must be more than zero.");
+      if (shares.reduce((t, a) => t + a.amount, 0) !== input.amount) throw new BusinessError("The allocated shares must add up exactly to the expense amount.");
+      for (const a of shares) await accessibleProperty(actor, a.propertyId);
+    }
+    return null;
+  }
+  if (input.allocations?.length) throw new BusinessError("Only an organization expense can be shared across properties.");
+  if (input.workOrderId) {
+    const w = await db.workOrder.findUnique({ where: { id: input.workOrderId }, select: { buildingId: true } });
+    if (!w) throw new BusinessError("Choose a work order.");
+    await requireWorkingProperty(actor, w.buildingId);
+    return w.buildingId;
+  }
+  if (input.staffMemberId) {
+    const st = await db.staffMember.findUnique({ where: { id: input.staffMemberId }, select: { buildingId: true } });
+    if (!st) throw new BusinessError("Choose a staff member.");
+    await requireWorkingProperty(actor, st.buildingId);
+    return st.buildingId;
+  }
+  return (await getBuilding(actor)).id;
+}
+
 export async function createExpense(actor: Actor, input: ExpenseInput, submit: boolean, { documentIds = [] }: { documentIds?: string[] } = {}) {
   requirePermission(actor, "expenses.submit");
   checkExpense(actor, input);
-  const building = await getBuilding();
+  const propertyId = await expenseProperty(actor, input);
   return db.$transaction(async (tx) => {
     const number = await nextNumber(tx, "EXP", "EXP", Number(todayISO().slice(0, 4)));
     const e = await tx.expense.create({
       data: {
         number,
-        buildingId: building.id,
+        buildingId: propertyId,
         ...expenseData(input),
         createdById: actor.id,
         status: submit ? "SUBMITTED" : "DRAFT",
@@ -78,6 +126,10 @@ export async function createExpense(actor: Actor, input: ExpenseInput, submit: b
       summary: `${submit ? "Submitted" : "Drafted"} expense ${number}: ${input.payee} ${formatMoney(input.amount)}`,
       after: expenseData(input),
     });
+    if (propertyId === null && input.allocations?.length) {
+      for (const a of input.allocations) await tx.expenseAllocation.create({ data: { expenseId: e.id, buildingId: a.propertyId, amount: centsToDecimalString(a.amount), createdById: actor.id } });
+      await audit(tx, actor, { action: "expense.allocate", entityType: "Expense", entityId: e.id, summary: `Shared ${number} across ${input.allocations.length} properties`, after: input.allocations, propertyId: null });
+    }
     await attachStaged(tx, actor, documentIds, "EXPENSE", e.id);
     return e;
   });
@@ -85,6 +137,7 @@ export async function createExpense(actor: Actor, input: ExpenseInput, submit: b
 
 export async function updateDraftExpense(actor: Actor, id: string, input: ExpenseInput, submit: boolean) {
   requirePermission(actor, "expenses.submit");
+  await requireRecordAccess(actor, "expense", id);
   checkExpense(actor, input);
   return db.$transaction(async (tx) => {
     const before = await tx.expense.findUniqueOrThrow({ where: { id } });
@@ -125,6 +178,7 @@ export function canDecideExpense(actor: Actor, e: { category: string; createdByI
  */
 export async function decideExpense(actor: Actor, id: string, decision: "APPROVED" | "REJECTED", reason: string | null) {
   requirePermission(actor, "expenses.approve");
+  await requireRecordAccess(actor, "expense", id);
   if (decision === "REJECTED" && !reason?.trim()) throw new BusinessError("A reason is required to reject an expense.");
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${id} FOR UPDATE`;
@@ -165,6 +219,7 @@ export async function markExpensePaid(
   { paidDate = todayISO(), documentIds = [] }: { paidDate?: ISODate; documentIds?: string[] } = {},
 ) {
   requirePermission(actor, "expenses.pay");
+  await requireRecordAccess(actor, "expense", id);
   if (paidDate > todayISO()) throw new BusinessError("The payment date cannot be in the future.");
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${id} FOR UPDATE`;
@@ -201,6 +256,7 @@ export async function markExpensePaid(
  */
 export async function deleteDraftExpense(actor: Actor, id: string) {
   requirePermission(actor, "expenses.submit");
+  await requireRecordAccess(actor, "expense", id);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${id} FOR UPDATE`;
     const e = await tx.expense.findUniqueOrThrow({ where: { id } });
@@ -223,10 +279,12 @@ export async function listExpenses(actor: Actor, filter: { status?: string; cate
         filter.status === "COSTS" ? { status: { in: ["APPROVED" as const, "PAID" as const] } } : filter.status ? { status: filter.status as "DRAFT" } : {},
         filter.category ? { category: filter.category as "WATER" } : {},
         hideSalaries ? { category: { not: "SALARIES" } } : {},
+        // Property scope; organization (head-office) expenses only appear for organization-wide staff in "All properties".
+        propertyWhere(actor),
       ],
     },
     // The unit comes from a linked work order (expenses have no unit of their own, F31).
-    include: { workOrder: { select: { id: true, number: true, unit: { select: { id: true, unitNumber: true } } } } },
+    include: { workOrder: { select: { id: true, number: true, unit: { select: { id: true, unitNumber: true } } } }, building: { select: { id: true, code: true, name: true } }, _count: { select: { allocations: true } } },
     orderBy: { createdAt: "desc" },
   });
   if (!filter.from || !filter.to) return rows;
@@ -236,8 +294,9 @@ export async function listExpenses(actor: Actor, filter: { status?: string; cate
 
 export async function getExpense(actor: Actor, id: string) {
   requirePermission(actor, "expenses.view");
-  const e = await db.expense.findUnique({ where: { id }, include: { workOrder: true, staffMember: true } });
+  const e = await db.expense.findUnique({ where: { id }, include: { workOrder: true, staffMember: true, building: { select: { id: true, code: true, name: true } }, allocations: { include: { building: { select: { id: true, code: true, name: true } } } } } });
   if (!e) return null;
+  if (e.buildingId ? !canAccessProperty(actor, e.buildingId) : !hasOrganizationAccess(actor)) return null;
   if (e.category === "SALARIES" && !can(actor.role, "salary.view")) return null;
   const users = await userNames([e.createdById, e.submittedById, e.decidedById, e.paidById]);
   return { expense: e, users };
@@ -258,7 +317,7 @@ export interface StaffInput {
 export async function listStaff(actor: Actor) {
   requirePermission(actor, "staff.view");
   const showSalary = can(actor.role, "salary.view");
-  const rows = await db.staffMember.findMany({ orderBy: [{ endDate: "desc" }, { fullName: "asc" }], include: { tasks: { where: { status: "OPEN" } } } });
+  const rows = await db.staffMember.findMany({ where: propertyWhere(actor), orderBy: [{ endDate: "desc" }, { fullName: "asc" }], include: { tasks: { where: { status: "OPEN" } } } });
   return rows.map((s) => ({ ...s, salaryAmount: showSalary ? cents(s.salaryAmount) : null, openTasks: s.tasks.length }));
 }
 
@@ -266,7 +325,9 @@ export async function saveStaff(actor: Actor, id: string | null, input: StaffInp
   requirePermission(actor, "staff.manage");
   const canSalary = can(actor.role, "salary.manage");
   if (input.endDate && input.startDate && input.endDate < input.startDate) throw new BusinessError("End date cannot be before the start date.");
-  const building = await getBuilding();
+  // A new staff member belongs to the selected property; an existing one stays in its own (access checked).
+  if (id) await requireRecordAccess(actor, "staffMember", id);
+  const building = id ? null : await getBuilding(actor);
   return db.$transaction(async (tx) => {
     const data = {
       fullName: input.fullName,
@@ -284,7 +345,7 @@ export async function saveStaff(actor: Actor, id: string | null, input: StaffInp
       await audit(tx, actor, { action: "staff.update", entityType: "StaffMember", entityId: id, summary: `Updated staff record ${after.fullName}${canSalary && String(before.salaryAmount) !== String(after.salaryAmount) ? " (salary changed)" : ""}`, before: mask(before), after: mask(after) });
       return after;
     }
-    const s = await tx.staffMember.create({ data: { buildingId: building.id, ...data } });
+    const s = await tx.staffMember.create({ data: { buildingId: building!.id, ...data } });
     await audit(tx, actor, { action: "staff.create", entityType: "StaffMember", entityId: s.id, summary: `Added staff record ${s.fullName} (${s.position})`, after: mask(s) });
     return s;
   });
@@ -293,6 +354,7 @@ export async function saveStaff(actor: Actor, id: string | null, input: StaffInp
 /** Sets a staff member's salary (for roles with salary access but not staff management). */
 export async function setStaffSalary(actor: Actor, id: string, salaryAmount: Cents | null) {
   requirePermission(actor, "salary.manage");
+  await requireRecordAccess(actor, "staffMember", id);
   return db.$transaction(async (tx) => {
     const before = await tx.staffMember.findUniqueOrThrow({ where: { id } });
     const after = await tx.staffMember.update({ where: { id }, data: { salaryAmount: salaryAmount != null ? centsToDecimalString(salaryAmount) : null } });
@@ -304,7 +366,7 @@ export async function setStaffSalary(actor: Actor, id: string, salaryAmount: Cen
 export async function getStaffMember(actor: Actor, id: string) {
   requirePermission(actor, "staff.view");
   const s = await db.staffMember.findUnique({ where: { id }, include: { tasks: { orderBy: [{ status: "asc" }, { dueDate: "asc" }] } } });
-  if (!s) return null;
+  if (!s || !canAccessProperty(actor, s.buildingId)) return null;
   const showSalary = can(actor.role, "salary.view");
   const salaryExpenses = showSalary ? await db.expense.findMany({ where: { staffMemberId: id, category: "SALARIES" }, orderBy: [{ servicePeriodStart: "desc" }, { createdAt: "desc" }] }) : [];
   return { staff: { ...s, salaryAmount: showSalary ? cents(s.salaryAmount) : null }, salaryExpenses, showSalary };
@@ -312,19 +374,23 @@ export async function getStaffMember(actor: Actor, id: string) {
 
 export async function listTasks(actor: Actor, status: "OPEN" | "DONE" | "CANCELLED" | "" = "OPEN") {
   requirePermission(actor, "staff.view");
-  return db.staffTask.findMany({ where: status ? { status } : {}, include: { staffMember: true }, orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }] });
+  return db.staffTask.findMany({ where: { ...(status ? { status } : {}), ...propertyWhere(actor) }, include: { staffMember: true }, orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }] });
 }
 
 export async function createTask(actor: Actor, input: { title: string; staffMemberId: string | null; dueDate: ISODate | null; notes: string | null }) {
   requirePermission(actor, "tasks.manage");
   return db.$transaction(async (tx) => {
     // A task goes to current staff only: someone whose end date has passed is a former staff member.
+    let buildingId: string;
     if (input.staffMemberId) {
-      const s = await tx.staffMember.findUnique({ where: { id: input.staffMemberId }, select: { fullName: true, endDate: true } });
+      const s = await tx.staffMember.findUnique({ where: { id: input.staffMemberId }, select: { fullName: true, endDate: true, buildingId: true } });
       if (!s) throw new BusinessError("Choose a staff member.");
+      await requireWorkingProperty(actor, s.buildingId, tx);
       if (s.endDate && fromDbDate(s.endDate) < todayISO()) throw new BusinessError(`${s.fullName} has left (former staff). Assign the task to a current staff member.`);
-    }
-    const t = await tx.staffTask.create({ data: { ...input, dueDate: input.dueDate ? toDbDate(input.dueDate) : null, createdById: actor.id } });
+      // A task belongs to its staff member's property (multi-property).
+      buildingId = s.buildingId;
+    } else buildingId = (await getBuilding(actor)).id;
+    const t = await tx.staffTask.create({ data: { ...input, buildingId, dueDate: input.dueDate ? toDbDate(input.dueDate) : null, createdById: actor.id } });
     await audit(tx, actor, { action: "task.create", entityType: "StaffTask", entityId: t.id, summary: `Created task "${t.title}"` });
     return t;
   });
@@ -332,6 +398,7 @@ export async function createTask(actor: Actor, input: { title: string; staffMemb
 
 export async function setTaskStatus(actor: Actor, id: string, status: "DONE" | "CANCELLED") {
   requirePermission(actor, "tasks.manage");
+  await requireRecordAccess(actor, "staffTask", id);
   return db.$transaction(async (tx) => {
     const t = await tx.staffTask.findUniqueOrThrow({ where: { id } });
     if (t.status !== "OPEN") throw new BusinessError("This task is already closed.");
@@ -355,8 +422,15 @@ export interface WorkOrderInput {
 export async function createWorkOrder(actor: Actor, input: WorkOrderInput) {
   requirePermission(actor, "workorders.manage");
   if (!input.unitId && !input.location) throw new BusinessError("Choose a unit or describe the common area.");
-  const building = await getBuilding();
-  return db.$transaction((tx) => insertWorkOrder(tx, actor, building.id, input, null));
+  // A unit's work order belongs to the unit's property; a common-area one to the selected property.
+  let buildingId: string;
+  if (input.unitId) {
+    const u = await db.unit.findUnique({ where: { id: input.unitId }, select: { buildingId: true } });
+    if (!u) throw new BusinessError("Choose a unit.");
+    await requireWorkingProperty(actor, u.buildingId);
+    buildingId = u.buildingId;
+  } else buildingId = (await getBuilding(actor)).id;
+  return db.$transaction((tx) => insertWorkOrder(tx, actor, buildingId, input, null));
 }
 
 /** Opens a work order inside the caller's transaction (also from a tenant move-out, which it then references). */
@@ -391,6 +465,7 @@ export async function updateWorkOrder(
   },
 ) {
   requirePermission(actor, "workorders.manage");
+  await requireRecordAccess(actor, "workOrder", id);
   return db.$transaction(async (tx) => {
     // Locked, so two people saving at once apply one status change at a time (as decideQuote does).
     await tx.$queryRaw`SELECT id FROM "WorkOrder" WHERE id = ${id} FOR UPDATE`;
@@ -423,6 +498,7 @@ export async function updateWorkOrder(
 
 export async function decideQuote(actor: Actor, id: string, approved: boolean) {
   requirePermission(actor, "workorders.approve_quote");
+  await requireRecordAccess(actor, "workOrder", id);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "WorkOrder" WHERE id = ${id} FOR UPDATE`;
     const w = await tx.workOrder.findUniqueOrThrow({ where: { id } });
@@ -446,7 +522,7 @@ export async function decideQuote(actor: Actor, id: string, approved: boolean) {
 /** Work orders per status, all of them (the Maintenance summary; filters on the list do not change it). */
 export async function workOrderCounts(actor: Actor) {
   requirePermission(actor, "workorders.view");
-  const rows = await db.workOrder.groupBy({ by: ["status"], _count: { _all: true } });
+  const rows = await db.workOrder.groupBy({ by: ["status"], where: propertyWhere(actor), _count: { _all: true } });
   const of = (s: string) => rows.find((r) => r.status === s)?._count._all ?? 0;
   return { total: rows.reduce((t, r) => t + r._count._all, 0), open: of("OPEN"), assigned: of("ASSIGNED"), inProgress: of("IN_PROGRESS"), completed: of("COMPLETED"), cancelled: of("CANCELLED") };
 }
@@ -454,15 +530,17 @@ export async function workOrderCounts(actor: Actor) {
 export async function listWorkOrders(actor: Actor, status?: string) {
   requirePermission(actor, "workorders.view");
   return db.workOrder.findMany({
-    where:
-      status === "OPEN_ALL" || !status
-        ? { status: { in: ["OPEN", "ASSIGNED", "IN_PROGRESS"] } }
+    where: {
+      ...propertyWhere(actor),
+      ...(status === "OPEN_ALL" || !status
+        ? { status: { in: ["OPEN" as const, "ASSIGNED" as const, "IN_PROGRESS" as const] } }
         : status === "NOT_STARTED"
-          ? { status: { in: ["OPEN", "ASSIGNED"] } }
+          ? { status: { in: ["OPEN" as const, "ASSIGNED" as const] } }
           : status === "ALL"
             ? {}
-            : { status: status as "OPEN" },
-    include: { unit: true },
+            : { status: status as "OPEN" }),
+    },
+    include: { unit: true, building: { select: { id: true, code: true, name: true } } },
     orderBy: [{ createdAt: "desc" }],
   });
 }
@@ -471,12 +549,12 @@ export async function listWorkOrders(actor: Actor, status?: string) {
 export async function workOrdersForUnits(actor: Actor, unitIds: string[]) {
   requirePermission(actor, "workorders.view");
   if (unitIds.length === 0) return [];
-  return db.workOrder.findMany({ where: { unitId: { in: unitIds } }, include: { unit: true }, orderBy: [{ createdAt: "desc" }], take: 50 });
+  return db.workOrder.findMany({ where: { unitId: { in: unitIds }, ...propertyWhere(actor) }, include: { unit: true }, orderBy: [{ createdAt: "desc" }], take: 50 });
 }
 
 export async function getWorkOrder(actor: Actor, id: string) {
   requirePermission(actor, "workorders.view");
-  const w = await db.workOrder.findUnique({ where: { id }, include: { unit: true, expenses: true } });
-  if (!w) return null;
+  const w = await db.workOrder.findUnique({ where: { id }, include: { unit: true, expenses: true, building: { select: { id: true, code: true, name: true } } } });
+  if (!w || !canAccessProperty(actor, w.buildingId)) return null;
   return { workOrder: w, users: await userNames([w.createdById]) };
 }

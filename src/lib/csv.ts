@@ -12,3 +12,12 @@ export function csvCell(v: unknown): string {
 export function toCsv(head: string[], rows: unknown[][]): string {
   return "\uFEFF" + [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
+
+/**
+ * A file that names whose data it holds (multi-property, 2026-11-25): a few "label,value" lines (property or
+ * portfolio, period, generated), a blank line, then the table. Excel opens it as before.
+ */
+export function toCsvWithContext(context: [string, string][], head: string[], rows: unknown[][]): string {
+  const pre = context.map(([k, v]) => [csvCell(k), csvCell(v)].join(","));
+  return "﻿" + [...pre, "", ...[head, ...rows].map((r) => r.map(csvCell).join(","))].join("\r\n") + "\r\n";
+}

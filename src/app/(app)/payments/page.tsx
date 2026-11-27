@@ -5,6 +5,7 @@ import { AccountBanner } from "../finance/account-banner";
 import { RowActions } from "@/components/row-actions";
 import { paymentActions } from "../finance/record-actions";
 import { requirePage } from "@/server/auth/session";
+import { propertyLabels } from "@/components/property-tag";
 import { can } from "@/server/auth/permissions";
 import { listPayments } from "@/server/services/finance";
 import { Card, FilterBar, FilterInput, FilterPills, FilterSubmit, Money, Notice, PageHeader, Pagination, Table, Td } from "@/components/ui";
@@ -19,6 +20,7 @@ export const metadata = { title: "Payments" };
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   const actor = await requirePage("payments.view");
+  const labels = await propertyLabels(actor);
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "";
   const q = typeof sp.q === "string" ? sp.q : "";
@@ -107,6 +109,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                           {canUnits ? <Link href={`/units/${u.id}`} className="hover:underline">{u.unitNumber}</Link> : u.unitNumber}
                         </span>
                       ))}
+                  {labels ? ` · ${labels.get(p.buildingId) ?? ""}` : ""}
                 </span>
               </Td>
               <Td>

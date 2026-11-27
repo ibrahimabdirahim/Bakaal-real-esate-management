@@ -1,3 +1,4 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
 import Link from "next/link";
 import { DocumentsCard } from "../../documents/documents-card";
 import { notFound } from "next/navigation";
@@ -24,6 +25,7 @@ export default async function StaffMemberPage({ params }: PageProps<"/staff/[id]
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={s.buildingId} path={`/staff/${id}`} />
       <PageHeader icon={UserCog}
         title={s.fullName}
         back={{ href: "/staff", label: "Staff" }}

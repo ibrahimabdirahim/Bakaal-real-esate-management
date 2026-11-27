@@ -22,9 +22,17 @@ UNION ALL SELECT 'management agreement without an ownership record', count(*) FR
 UNION ALL SELECT 'recurring charge billed twice in one month', count(*) FROM (SELECT i."agreementId", i."periodStart", l."sourceType", l."sourceId" FROM "InvoiceLine" l JOIN "Invoice" i ON i.id = l."invoiceId" WHERE i.kind = 'RECURRING' GROUP BY 1, 2, 3, 4 HAVING count(*) > 1) d
 UNION ALL SELECT 'recurring invoice line without its billed-charge record', count(*) FROM "InvoiceLine" l JOIN "Invoice" i ON i.id = l."invoiceId" WHERE i.kind = 'RECURRING'
   AND NOT EXISTS (SELECT 1 FROM "BilledCharge" b WHERE b."invoiceId" = i.id AND b."sourceType" = l."sourceType" AND b."sourceId" = l."sourceId" AND b.amount = l.amount AND b.category = l.category)
+-- A manual invoice's Rent line (billing month required, 2026-11) records its month as agreement rent, so the
+-- month can never be billed twice; its line itself is a manual line. That case is consistent when the manual
+-- invoice has exactly one Rent line of the same amount (audit 2026-11-26, FSA-02); anything else still counts.
 UNION ALL SELECT 'billed-charge record without its invoice line', count(*) FROM "BilledCharge" b JOIN "Invoice" i ON i.id = b."invoiceId"
   WHERE i."agreementId" IS DISTINCT FROM b."agreementId" OR i."periodStart" IS DISTINCT FROM b."periodStart"
-  OR NOT EXISTS (SELECT 1 FROM "InvoiceLine" l WHERE l."invoiceId" = i.id AND l."sourceType" = b."sourceType" AND l."sourceId" = b."sourceId")
+  OR NOT (
+    EXISTS (SELECT 1 FROM "InvoiceLine" l WHERE l."invoiceId" = i.id AND l."sourceType" = b."sourceType" AND l."sourceId" = b."sourceId")
+    OR (i.kind = 'MANUAL' AND b."sourceType" = 'AGREEMENT_RENT' AND b.category = 'RENT'
+        AND (SELECT count(*) FROM "InvoiceLine" l WHERE l."invoiceId" = i.id AND l.category = 'RENT') = 1
+        AND EXISTS (SELECT 1 FROM "InvoiceLine" l WHERE l."invoiceId" = i.id AND l.category = 'RENT' AND l.amount = b.amount))
+  )
 UNION ALL SELECT 'agreement or charge on an archived account', count(*) FROM "Agreement" g JOIN "Party" p ON p.id = g."partyId" WHERE p."archivedAt" IS NOT NULL AND g."createdAt" > p."archivedAt"
 UNION ALL SELECT 'attached document whose record is missing', count(*) FROM "Document" d WHERE d."ownerType" IS NOT NULL AND NOT (
      (d."ownerType" = 'PARTY' AND (EXISTS (SELECT 1 FROM "Party" x WHERE x.id = d."ownerId") OR EXISTS (SELECT 1 FROM "AuditEvent" e WHERE e."entityId" = d."ownerId" AND e.action = 'account.delete')))
@@ -47,4 +55,20 @@ UNION ALL SELECT 'document attached to or removed from a cancelled move-out afte
 UNION ALL SELECT 'agreement in force or starting later on a retired unit', count(*) FROM "Agreement" a
   JOIN "Unit" u ON u.id = a."unitId"
   WHERE NOT u."isActive" AND a.status <> 'CANCELLED' AND (a."endDate" IS NULL OR a."endDate" >= (now() AT TIME ZONE 'Africa/Nairobi')::date)
-UNION ALL SELECT 'paid expense that was never approved', count(*) FROM "Expense" WHERE status = 'PAID' AND "decidedById" IS NULL;
+UNION ALL SELECT 'paid expense that was never approved', count(*) FROM "Expense" WHERE status = 'PAID' AND "decidedById" IS NULL
+-- Multi-property (migration 20261125200000): every record stays inside one property; the triggers enforce it,
+-- these checks prove it for the data as stored (including rows written before the triggers existed).
+UNION ALL SELECT 'agreement in another property than its unit', count(*) FROM "Agreement" a JOIN "Unit" u ON u.id = a."unitId" WHERE a."buildingId" <> u."buildingId"
+UNION ALL SELECT 'invoice in another property than its unit or agreement', count(*) FROM "Invoice" i JOIN "Unit" u ON u.id = i."unitId" LEFT JOIN "Agreement" a ON a.id = i."agreementId"
+  WHERE i."buildingId" <> u."buildingId" OR (a.id IS NOT NULL AND a."buildingId" <> i."buildingId")
+UNION ALL SELECT 'payment allocated to an invoice of another property', count(*) FROM "PaymentAllocation" pa JOIN "Payment" p ON p.id = pa."paymentId" JOIN "Invoice" i ON i.id = pa."invoiceId" WHERE p."buildingId" <> i."buildingId"
+UNION ALL SELECT 'work order in another property than its unit or move-out', count(*) FROM "WorkOrder" w LEFT JOIN "Unit" u ON u.id = w."unitId" LEFT JOIN "MoveOut" m ON m.id = w."moveOutId" LEFT JOIN "Unit" mu ON mu.id = m."unitId"
+  WHERE (u.id IS NOT NULL AND u."buildingId" <> w."buildingId") OR (mu.id IS NOT NULL AND mu."buildingId" <> w."buildingId")
+UNION ALL SELECT 'expense in another property than its work order or staff member', count(*) FROM "Expense" e LEFT JOIN "WorkOrder" w ON w.id = e."workOrderId" LEFT JOIN "StaffMember" s ON s.id = e."staffMemberId"
+  WHERE (w.id IS NOT NULL AND w."buildingId" IS DISTINCT FROM e."buildingId") OR (s.id IS NOT NULL AND s."buildingId" IS DISTINCT FROM e."buildingId")
+UNION ALL SELECT 'staff task in another property than its staff member', count(*) FROM "StaffTask" t JOIN "StaffMember" s ON s.id = t."staffMemberId" WHERE t."buildingId" IS DISTINCT FROM s."buildingId"
+UNION ALL SELECT 'unit in a block of another property', count(*) FROM "Unit" u JOIN "Block" b ON b.id = u."blockId" WHERE b."buildingId" <> u."buildingId"
+UNION ALL SELECT 'expense allocation on a property expense', count(*) FROM "ExpenseAllocation" x JOIN "Expense" e ON e.id = x."expenseId" WHERE e."buildingId" IS NOT NULL
+UNION ALL SELECT 'shared organization expense whose shares do not add up to its amount', count(*) FROM (
+  SELECT e.id FROM "Expense" e JOIN "ExpenseAllocation" x ON x."expenseId" = e.id GROUP BY e.id, e.amount HAVING sum(x.amount) <> e.amount) bad
+UNION ALL SELECT 'salary expense without a property', count(*) FROM "Expense" WHERE category = 'SALARIES' AND "buildingId" IS NULL;

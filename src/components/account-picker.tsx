@@ -7,6 +7,7 @@ import { Select } from "@/components/forms";
 import { centsToDecimalString, formatMoney, type Cents } from "@/lib/money";
 import { formatDate, type ISODate } from "@/lib/dates";
 import { chooseUnit, type AccountContext, type ContextUnit } from "@/lib/account-context";
+import { usePropertyContext } from "@/components/property-context";
 
 type Option = { value: string; label: string };
 type Lookup = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: AccountContext };
@@ -20,19 +21,25 @@ const AGREEMENT_LABELS = { RENTAL: "Rental agreement", OWNERSHIP: "Ownership rec
 export function useAccountContext(partyId: string, on: ISODate): Lookup {
   const [lookup, setLookup] = useState<{ key: string; value: Lookup }>({ key: "", value: { status: "idle" } });
   const key = partyId ? `${partyId}|${on}` : "";
+  const pageContext = usePropertyContext();
   useEffect(() => {
     if (!key) return;
     const ctrl = new AbortController();
     fetch(`/api/accounts/${encodeURIComponent(partyId)}/context?on=${on}`, { signal: ctrl.signal, cache: "no-store" })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
+        // Multi-property: an answer computed for another property context (switched in another tab) is not shown.
+        if (r.ok && pageContext !== undefined && body.propertyContext !== undefined && body.propertyContext !== pageContext) {
+          setLookup({ key, value: { status: "error", message: "The selected property changed in another tab. Reload this page before continuing." } });
+          return;
+        }
         setLookup({ key, value: r.ok ? { status: "ready", data: body as AccountContext } : { status: "error", message: body.error ?? "The account's details could not be loaded." } });
       })
       .catch((e) => {
         if (!ctrl.signal.aborted) setLookup({ key, value: { status: "error", message: e instanceof Error ? e.message : "The account's details could not be loaded." } });
       });
     return () => ctrl.abort();
-  }, [key, partyId, on]);
+  }, [key, partyId, on, pageContext]);
   if (!key) return { status: "idle" };
   return lookup.key === key ? lookup.value : { status: "loading" };
 }

@@ -2,9 +2,13 @@
 // screen, the PDF and the Excel file all lay out, so their rows and totals are the same. Permissions
 // are checked here, so a hand-made URL to the page or the download gets nothing it should not.
 import { requirePermission, type Actor } from "@/server/auth/actor";
+import { accountVisible, accountWhere, propertyWhere, recordVisible, scopeIds } from "@/server/properties/access";
+import { STREAM_LABELS, STREAMS, streamLines, streamTotals, type Stream, type StreamLine } from "./revenue";
 import { can, type Permission } from "@/server/auth/permissions";
 import { db } from "@/server/db";
 import { findBuilding } from "@/server/services/common";
+import { propertyIdentity } from "@/server/properties/identity";
+import { rowPropertyLabels } from "@/server/properties/export-labels";
 import { accountStatement, collectionsReport, occupancyReport, reconciliationCheck, rentRoll } from "@/server/services/reports";
 import { AGEING_BUCKETS, ageingBucket } from "@/server/ledger";
 import { formatDate, formatDateTime, isISODate, monthStart, todayISO, type ISODate } from "@/lib/dates";
@@ -13,12 +17,13 @@ import { checkRange, dayBefore, monthsOf, sameSpanLastYear, within, yearRange, t
 import type { ReportColumn, ReportDoc, ReportRow, ReportSection } from "@/lib/report-doc";
 import { balancesAsOf, invoiceAsOf, loadReportData, occupancyOn, paymentAsOf, receivedIn, type ReportData } from "./data";
 
-export type ReportKey = "tenant" | "property" | "arrears" | "expenses" | "month" | "year" | "grouping" | "collections" | "rentroll" | "reconciliation" | "occupancy" | "vacant";
-export type FilterKey = "partyId" | "unitId" | "from" | "to" | "asOf" | "year" | "years" | "category" | "status" | "bucket";
+export type ReportKey = "tenant" | "property" | "arrears" | "expenses" | "month" | "year" | "grouping" | "collections" | "rentroll" | "reconciliation" | "occupancy" | "vacant" | "revenue" | "managementfees" | "water" | "garbage";
+export type FilterKey = "partyId" | "unitId" | "from" | "to" | "asOf" | "year" | "years" | "category" | "status" | "bucket" | "collection";
 
 /** The categories of the Reports workspace (2026-11-23), in this order. */
 export const REPORT_CATEGORIES = {
   financial: "Financial",
+  revenue: "Revenue",
   property: "Property",
   management: "Management",
   transactions: "Transactions and expenses",
@@ -29,6 +34,10 @@ export type ReportCategory = keyof typeof REPORT_CATEGORIES;
 export const REPORT_DEFS: { key: ReportKey; label: string; description: string; permission: Permission; filters: FilterKey[]; category: ReportCategory }[] = [
   { key: "tenant", category: "financial", label: "Tenant Statement", description: "An account's invoices, payments, credits and reversals with the running balance.", permission: "reports.financial", filters: ["partyId", "from", "to"] },
   { key: "property", category: "financial", label: "Property Statement", description: "A unit's billing, payments allocated to it, credits, expenses and balance.", permission: "reports.financial", filters: ["unitId", "from", "to"] },
+  { key: "revenue", category: "revenue", label: "Revenue Breakdown", description: "Billed, collected and still owed by revenue stream (rent, management fees, water, garbage, other charges) and by property, for invoices of a billing period.", permission: "reports.financial", filters: ["from", "to", "partyId", "unitId"] },
+  { key: "managementfees", category: "revenue", label: "Management Fee Revenue", description: "Management fees billed to owners of managed units, what has been collected and what is still owed, invoice by invoice.", permission: "reports.financial", filters: ["from", "to", "partyId", "unitId", "collection"] },
+  { key: "water", category: "revenue", label: "Water Revenue", description: "Water charges billed to accounts, what has been collected and what is still owed, invoice by invoice.", permission: "reports.financial", filters: ["from", "to", "partyId", "unitId", "collection"] },
+  { key: "garbage", category: "revenue", label: "Garbage Revenue", description: "Garbage charges billed to accounts, what has been collected and what is still owed, invoice by invoice.", permission: "reports.financial", filters: ["from", "to", "partyId", "unitId", "collection"] },
   { key: "collections", category: "financial", label: "Collections Report", description: "Verified money received in a period, each reversal on the day it was made; by method.", permission: "reports.financial", filters: ["from", "to"] },
   { key: "arrears", category: "financial", label: "Arrears Report", description: "Unpaid invoices as at a date, by days overdue.", permission: "reports.financial", filters: ["asOf", "unitId", "partyId", "bucket"] },
   { key: "reconciliation", category: "financial", label: "Balances Owed Check", description: "Each account's statement balance against its invoice balances less unallocated payments; they must agree.", permission: "reports.financial", filters: [] },
@@ -58,17 +67,64 @@ export type ReportParams = Partial<Record<FilterKey, string>>;
 export type ReportResult = { doc: ReportDoc } | { error: string } | { needs: string };
 
 const col = (key: string, label: string, type: ReportColumn["type"] = "text"): ReportColumn => ({ key, label, type });
+/** An identifier column (invoice number) that carries the row's link and stays on one line (BBR-002, BBR-003). */
+const idCol = (key: string, label: string): ReportColumn => ({ key, label, type: "text", link: true, nowrap: true });
 const range = (r: Range) => `${formatDate(r.from)} – ${formatDate(r.to)}`;
 const pct = (now: number, before: number) => (before === 0 ? null : (now - before) / before);
 
 /** Runs a report for the actor; a missing required choice or an invalid range is returned, not guessed. */
 export async function runReport(actor: Actor, key: ReportKey, p: ReportParams, today = todayISO()): Promise<ReportResult> {
+  const result = await buildReport(actor, key, p, today);
+  // Every report names whose data it holds (the selected property, or the portfolio), from the database.
+  if ("doc" in result) {
+    result.doc.property = await propertyIdentity(actor);
+    if (result.doc.property.scope === "PORTFOLIO") await labelPortfolioRows(actor, result.doc);
+  }
+  return result;
+}
+
+const ROW_KINDS = { units: "unit", invoices: "invoice", payments: "payment", expenses: "expense", agreements: "agreement" } as const;
+
+/**
+ * Portfolio reports (2026-11-26): each row that belongs to one record (a unit, invoice, payment, expense or
+ * agreement) gets a first "Property" column with that record's property code, read from the database. Rows
+ * that are totals over records (an account, a month) are not given a property: they cover every property in
+ * view, which a note says. Figures are not touched.
+ */
+async function labelPortfolioRows(actor: Actor, doc: ReportDoc) {
+  let partial = false;
+  for (const sec of doc.sections) {
+    const refs = sec.rows.map((r) => {
+      const m = typeof r._href === "string" ? /^\/(units|invoices|payments|expenses|agreements)\/([^/?#]+)/.exec(r._href) : null;
+      return m ? { kind: ROW_KINDS[m[1] as keyof typeof ROW_KINDS], id: m[2] } : null;
+    });
+    if (!sec.rows.length || refs.every((x) => !x)) {
+      if (sec.rows.length) partial = true;
+      continue;
+    }
+    const labels = new Map<string, string>();
+    for (const kind of new Set(refs.filter(Boolean).map((x) => x!.kind))) {
+      for (const [id, label] of await rowPropertyLabels(actor, kind, refs.filter((x) => x?.kind === kind).map((x) => x!.id))) labels.set(`${kind}:${id}`, label);
+    }
+    sec.columns = [{ key: "_property", label: "Property", type: "text", nowrap: true }, ...sec.columns];
+    sec.rows = sec.rows.map((r, i) => ({ _property: refs[i] ? (labels.get(`${refs[i]!.kind}:${refs[i]!.id}`) ?? "—") : "—", ...r }));
+  }
+  doc.notes = [
+    partial
+      ? "All properties: rows that belong to one property show its code; rows that total an account or a period cover every property in view."
+      : "All properties: each row shows the code of the property it belongs to.",
+    ...doc.notes,
+  ];
+}
+
+async function buildReport(actor: Actor, key: ReportKey, p: ReportParams, today: ISODate): Promise<ReportResult> {
   const def = REPORT_DEFS.find((d) => d.key === key);
   if (!def) return { error: "Unknown report." };
   requirePermission(actor, def.permission);
   const showSalaries = can(actor.role, "salary.view");
   const fallback = { from: monthStart(today), to: today };
-  const data = await loadReportData();
+  // Every report reads only the actor's property scope (the selected property, or all accessible ones).
+  const data = await loadReportData(propertyWhere(actor));
   if (!showSalaries) data.expenses = data.expenses.filter((e) => e.category !== "SALARIES");
   const generatedAt = formatDateTime(new Date());
   const base = { key, title: def.label, generatedAt };
@@ -76,12 +132,14 @@ export async function runReport(actor: Actor, key: ReportKey, p: ReportParams, t
   switch (key) {
     case "tenant": {
       if (!p.partyId) return { needs: "Choose a tenant or account, then Submit." };
+      if (!(await accountVisible(actor, p.partyId))) return { error: "That account was not found." };
       const r = checkRange(p.from, p.to, fallback);
       if ("error" in r) return r;
       return { doc: await tenantStatement(actor, data, p.partyId, r.range, base) };
     }
     case "property": {
       if (!p.unitId) return { needs: "Choose a unit, then Submit." };
+      if (!(await recordVisible(actor, "unit", p.unitId))) return { error: "That unit was not found." };
       const r = checkRange(p.from, p.to, fallback);
       if ("error" in r) return r;
       return { doc: propertyStatement(data, p.unitId, r.range, base) };
@@ -110,7 +168,17 @@ export async function runReport(actor: Actor, key: ReportKey, p: ReportParams, t
     case "grouping": {
       const r = checkRange(p.from, p.to, fallback);
       if ("error" in r) return r;
-      return { doc: await grouping(data, r.range, base) };
+      return { doc: await grouping(actor, data, r.range, base) };
+    }
+    case "revenue":
+    case "managementfees":
+    case "water":
+    case "garbage": {
+      const r = checkRange(p.from, p.to, fallback);
+      if ("error" in r) return r;
+      const ids = scopeIds(actor);
+      const names = await db.building.findMany({ where: ids ? { id: { in: ids } } : {}, select: { id: true, code: true, name: true } });
+      return { doc: key === "revenue" ? revenueBreakdown(data, r.range, p, base, today, names) : streamReport(data, key === "managementfees" ? "MANAGEMENT_FEE" : key === "water" ? "WATER" : "GARBAGE", r.range, p, base, today) };
     }
     case "collections": {
       const r = checkRange(p.from, p.to, fallback);
@@ -442,8 +510,9 @@ function yearOnYear(data: ReportData, year: number, count: number, today: ISODat
 
 // ---------------------------------------------------------------- Property Grouping
 
-async function grouping(data: ReportData, r: Range, base: Base): Promise<ReportDoc> {
-  const building = await findBuilding();
+async function grouping(actor: Actor, data: ReportData, r: Range, base: Base): Promise<ReportDoc> {
+  // The selected property; in "All properties" mode the report groups every accessible property together.
+  const building = await findBuilding(actor);
   const occ = occupancyOn(data, r.to);
   const unitRows = data.units.map((u) => {
     const live = occ.live.filter((a) => a.unitId === u.id);
@@ -467,7 +536,7 @@ async function grouping(data: ReportData, r: Range, base: Base): Promise<ReportD
   });
   const buildingCosts = sumCents(data.expenses.filter((e) => e.unit == null && (e.status === "APPROVED" || e.status === "PAID") && within(e.date, r)).map((e) => e.amount));
   const t = (k: "billed" | "received" | "outstanding" | "pastDue" | "costs") => sumCents(unitRows.map((x) => x[k]));
-  const name = building?.name ?? "Building";
+  const name = building?.name ?? (actor.propertyId === null ? "All properties" : "Building");
   return {
     ...base,
     period: range(r),
@@ -506,7 +575,7 @@ async function grouping(data: ReportData, r: Range, base: Base): Promise<ReportD
 /** Options for the filter selects (accounts and units), for roles that may run the reports. */
 export async function reportFilterOptions(actor: Actor) {
   if (!can(actor.role, "reports.financial")) return { parties: [], units: [] };
-  const [parties, units] = await Promise.all([db.party.findMany({ select: { id: true, displayName: true, archivedAt: true }, orderBy: { displayName: "asc" } }), db.unit.findMany({ select: { id: true, unitNumber: true } })]);
+  const [parties, units] = await Promise.all([db.party.findMany({ where: accountWhere(actor), select: { id: true, displayName: true, archivedAt: true }, orderBy: { displayName: "asc" } }), db.unit.findMany({ where: propertyWhere(actor), select: { id: true, unitNumber: true } })]);
   units.sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }));
   return { parties: parties.map((p) => ({ value: p.id, label: p.displayName + (p.archivedAt ? " (archived)" : "") })), units: units.map((u) => ({ value: u.id, label: u.unitNumber })) };
 }
@@ -649,5 +718,142 @@ async function occupancyDoc(actor: Actor, data: ReportData, on: ISODate, vacantO
       },
     ],
     notes: [],
+  };
+}
+
+
+// ---------------------------------------------------------------- Revenue streams (2026-11-26)
+// Figures from src/server/reports/revenue.ts (the same invoices, allocations and credits as every report).
+// The period selects invoices by billing month (the period for monthly invoices, the issue date for manual
+// ones); collected and still owed are as at today. Money is attributed to a stream only where certain.
+
+// The collection statuses of the revenue reports (BBR-001: payments and credit notes kept apart).
+export const COLLECTION_FILTERS = { PAID: "Paid", SETTLED: "Settled", CREDITED: "Credited", PART: "Part-paid", PART_CREDITED: "Partially credited", UNPAID: "Unpaid", NONE: "Not attributable" } as const satisfies Record<string, StreamLine["status"]>;
+const STATUS_OF: Record<string, StreamLine["status"]> = COLLECTION_FILTERS;
+const rate = (collected: number, billed: number) => (billed > 0 ? collected / billed : null);
+
+function revenueLines(data: ReportData, r: Range, p: ReportParams, today: ISODate) {
+  const { lines, unattributed } = streamLines(data, today);
+  const keep = (inv: ReportData["invoices"][number]) => within(inv.billingDate, r) && (!p.partyId || inv.party.id === p.partyId) && (!p.unitId || inv.unit.id === p.unitId);
+  return { lines: lines.filter((l) => keep(l.invoice)), unattributed: unattributed.filter((u) => keep(u.invoice)) };
+}
+
+function scopeFilters(data: ReportData, p: ReportParams): [string, string][] {
+  return [
+    ["Account", p.partyId ? (data.invoices.find((i) => i.party.id === p.partyId)?.party.displayName ?? "—") : "All"],
+    ["Unit", p.unitId ? (data.units.find((u) => u.id === p.unitId)?.unitNumber ?? "—") : "All"],
+  ];
+}
+
+/** One stream (management fees, water or garbage), invoice by invoice. */
+function streamReport(data: ReportData, stream: Stream, r: Range, p: ReportParams, base: Base, today: ISODate): ReportDoc {
+  const all = revenueLines(data, r, p, today).lines.filter((l) => l.stream === stream);
+  const status = p.collection && p.collection in STATUS_OF ? STATUS_OF[p.collection] : null;
+  const rows = all.filter((l) => !status || l.status === status).sort((a, b) => a.invoice.billingDate.localeCompare(b.invoice.billingDate) || a.invoice.number.localeCompare(b.invoice.number));
+  const t = streamTotals(rows);
+  const payRefs = (inv: ReportData["invoices"][number]) => {
+    const ids = new Set(inv.allocations.filter((a) => a.reversed == null || a.reversed > today).map((a) => a.paymentId));
+    const pays = data.payments.filter((x) => ids.has(x.id));
+    return { refs: pays.map((x) => x.receiptNumber || x.reference).join(", ") || "—", last: pays.map((x) => x.received).sort().at(-1) ?? null };
+  };
+  const name = STREAM_LABELS[stream];
+  const descriptions = [...new Set(rows.flatMap((l) => l.descriptions))].sort();
+  return {
+    ...base,
+    period: `${range(r)} (billing period) · collected and owed as at ${formatDate(today)}`,
+    filters: [...scopeFilters(data, p), ["Collection status", status ?? "All"]],
+    summary: [
+      { label: `${name} billed`, value: t.billed, type: "money", note: `${t.invoices} invoice(s)` },
+      { label: `${name} collected`, value: t.collected, type: "money", note: "Verified payments allocated, less reversals" },
+      { label: `${name} still owed`, value: t.outstanding, type: "money" },
+      ...(t.credited ? [{ label: "Credited (adjustments)", value: t.credited, type: "money" as const }] : []),
+      { label: "Collection rate", value: rate(t.collected, t.billed - t.notAttributableBilled), type: "percent", note: "Collected ÷ billed (attributable invoices)" },
+      { label: "Accounts billed", value: t.accounts, type: "number", note: `${t.units} unit(s)` },
+      ...(t.notAttributableBilled ? [{ label: "Billed on part-paid mixed invoices", value: t.notAttributableBilled, type: "money" as const, note: "Collected share not attributable (see note)" }] : []),
+    ],
+    sections: [
+      {
+        title: `${name}: invoice by invoice`,
+        columns: [
+          col("period", "Billing period", "date"), idCol("number", "Invoice"), col("party", "Account"), col("unit", "Unit"),
+          col("billed", `${name} (KES)`, "money"), col("collected", "Collected (KES)", "money"), col("outstanding", "Still owed (KES)", "money"),
+          col("status", "Status"), col("paidOn", "Last payment", "date"), { ...col("refs", "Payment reference"), nowrap: true },
+        ],
+        rows: rows.map((l) => {
+          const pr = payRefs(l.invoice);
+          return { period: l.invoice.billingDate, number: l.invoice.number, party: l.invoice.party.displayName, unit: l.invoice.unit.unitNumber, billed: l.billed, collected: l.collected, outstanding: l.outstanding, status: l.status, paidOn: pr.last, refs: pr.refs, _href: `/invoices/${l.invoice.id}` };
+        }),
+        // Text cells of the totals row are left blank (null), not shown as "—" (BBR-003).
+        totals: { period: null, number: "Total", party: null, unit: null, billed: t.billed, collected: t.collected, outstanding: t.outstanding, status: null, paidOn: null, refs: null },
+        empty: `No ${name.toLowerCase()} billed in the period.`,
+        note: "Collected and still owed come from the invoice's verified payment allocations and credit notes (the same records as statements and balances). An invoice that also bills other charges and is part-paid or credited is shown as Not attributable: payments are applied to whole invoices, and no rule splits them between charges.",
+      },
+    ],
+    notes: [
+      stream === "MANAGEMENT_FEE"
+        ? "Management fees are billed monthly to owners of managed units from their management agreement (category Management fee). The system records fees billed and collected; it does not keep a separate earned figure or deduct fees from rent."
+        : `${name} has no category of its own: it is recognised by the charge description (service, shared or other charges whose description names it). Descriptions found: ${descriptions.join(", ") || "none"}.`,
+    ],
+  };
+}
+
+/** Every stream together, and each property, for invoices of a billing period. */
+function revenueBreakdown(data: ReportData, r: Range, p: ReportParams, base: Base, today: ISODate, properties: { id: string; code: string | null; name: string }[]): ReportDoc {
+  const { lines, unattributed } = revenueLines(data, r, p, today);
+  const all = streamTotals(lines);
+  const unattributedPaid = sumCents(unattributed.map((u) => u.paid));
+  const unattributedCredited = sumCents(unattributed.map((u) => u.credited));
+  const unattributedOwed = sumCents(unattributed.map((u) => u.balance));
+  const byStream = STREAMS.map((s) => ({ s, t: streamTotals(lines.filter((l) => l.stream === s)) })).filter((x) => x.t.billed > 0);
+  const props = new Map(properties.map((b) => [b.id, b]));
+  const propertyIds = [...new Set(lines.map((l) => l.invoice.propertyId))];
+  const byProperty = propertyIds.map((id) => {
+    const own = lines.filter((l) => l.invoice.propertyId === id);
+    const invs = [...new Map(own.map((l) => [l.invoice.id, l.invoice])).values()];
+    const a = invs.map((i) => invoiceAsOf(i, today));
+    return { id, label: props.get(id) ? `${props.get(id)!.code ? `${props.get(id)!.code} · ` : ""}${props.get(id)!.name}` : "—", billed: sumCents(invs.map((i) => i.total)), collected: sumCents(a.map((x) => x.paid)), credited: sumCents(a.map((x) => x.credited)), owed: sumCents(a.map((x) => x.balance)) };
+  }).sort((x, y) => x.label.localeCompare(y.label));
+  const collectedTotal = all.collected + unattributedPaid;
+  return {
+    ...base,
+    period: `${range(r)} (billing period) · collected and owed as at ${formatDate(today)}`,
+    filters: scopeFilters(data, p),
+    summary: [
+      { label: "Total billed", value: all.billed, type: "money", note: `${all.invoices} invoice(s), ${all.accounts} account(s)` },
+      { label: "Total collected", value: collectedTotal, type: "money", note: "Verified payments allocated, less reversals" },
+      { label: "Total still owed", value: all.outstanding + unattributedOwed, type: "money" },
+      ...(all.credited + unattributedCredited ? [{ label: "Credited (adjustments)", value: all.credited + unattributedCredited, type: "money" as const }] : []),
+      { label: "Collection rate", value: rate(collectedTotal, all.billed), type: "percent", note: "Collected ÷ billed" },
+    ],
+    sections: [
+      {
+        title: "By revenue stream",
+        columns: [col("stream", "Revenue stream"), col("billed", "Billed (KES)", "money"), col("collected", "Collected (KES)", "money"), col("credited", "Credited (KES)", "money"), col("owed", "Still owed (KES)", "money"), col("rate", "Collection rate", "percent"), col("accounts", "Accounts", "number")],
+        rows: [
+          ...byStream.map(({ s, t }) => ({ stream: STREAM_LABELS[s], billed: t.billed, collected: t.collected, credited: t.credited, owed: t.outstanding, rate: rate(t.collected, t.billed - t.notAttributableBilled), accounts: t.accounts })),
+          ...(unattributed.length ? [{ stream: "Part-paid invoices with several streams (not attributable)", billed: null, collected: unattributedPaid, credited: unattributedCredited, owed: unattributedOwed, rate: null, accounts: new Set(unattributed.map((u) => u.invoice.party.id)).size }] : []),
+        ],
+        totals: { stream: "Total", billed: all.billed, collected: collectedTotal, credited: all.credited + unattributedCredited, owed: all.outstanding + unattributedOwed, rate: rate(collectedTotal, all.billed), accounts: null },
+        empty: "Nothing billed in the period.",
+        note: "Each stream's billed amount is exact (its invoice lines). Its collected and owed amounts include only invoices where the split is certain; the not-attributable row holds the rest, so the totals equal the invoices' payments, credits and balances.",
+      },
+      {
+        title: "By property",
+        columns: [col("property", "Property"), col("billed", "Billed (KES)", "money"), col("collected", "Collected (KES)", "money"), col("credited", "Credited (KES)", "money"), col("owed", "Still owed (KES)", "money"), col("rate", "Collection rate", "percent")],
+        rows: byProperty.map((x) => ({ property: x.label, billed: x.billed, collected: x.collected, credited: x.credited, owed: x.owed, rate: rate(x.collected, x.billed) })),
+        totals: { property: "Total", billed: sumCents(byProperty.map((x) => x.billed)), collected: sumCents(byProperty.map((x) => x.collected)), credited: sumCents(byProperty.map((x) => x.credited)), owed: sumCents(byProperty.map((x) => x.owed)), rate: null },
+        empty: "Nothing billed in the period.",
+      },
+      ...(unattributed.length
+        ? [{
+            title: "Not attributable: part-paid invoices with several streams",
+            columns: [idCol("number", "Invoice"), col("party", "Account"), col("unit", "Unit"), col("streams", "Streams on the invoice"), col("total", "Invoice (KES)", "money"), col("paid", "Paid (KES)", "money"), col("credited", "Credited (KES)", "money"), col("owed", "Still owed (KES)", "money")],
+            rows: unattributed.map((u) => ({ number: u.invoice.number, party: u.invoice.party.displayName, unit: u.invoice.unit.unitNumber, streams: u.streams.map((s) => STREAM_LABELS[s]).join(", "), total: u.invoice.total, paid: u.paid, credited: u.credited, owed: u.balance, _href: `/invoices/${u.invoice.id}` })),
+            empty: "",
+            note: "Payments are applied to whole invoices; no approved rule splits a part-payment between rent and other charges, so these amounts are shown here rather than estimated.",
+          } satisfies ReportSection]
+        : []),
+    ],
+    notes: ["Water and garbage are recognised by the charge description (the system has no separate category for them); see the Water and Garbage reports for the descriptions found."],
   };
 }

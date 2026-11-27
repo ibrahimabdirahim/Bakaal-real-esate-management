@@ -2,6 +2,7 @@ import { db, type DbOrTx } from "@/server/db";
 import { BusinessError, type Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/permissions";
 import { toCents } from "@/lib/money";
+import { currentProperty } from "@/server/properties/access";
 
 /** Next number in a named sequence, e.g. INV-2026-000123. Safe under concurrency. */
 export async function nextNumber(tx: DbOrTx, key: string, prefix: string, year: number): Promise<string> {
@@ -13,15 +14,28 @@ export async function nextNumber(tx: DbOrTx, key: string, prefix: string, year: 
   return `${prefix}-${year}-${String(rows[0].value).padStart(6, "0")}`;
 }
 
-/** Release 1 manages one building. */
-export async function getBuilding() {
-  const building = await db.building.findFirst({ orderBy: { createdAt: "asc" } });
+/**
+ * The property an operation works in (multi-property, 2026-11-25). With a signed-in actor: the property
+ * selected in the switcher (refused in "All properties" mode, and checked against the actor's access).
+ * Without an actor (scripts, tests): the original first building, as in release 1.
+ */
+export async function getBuilding(actor?: Actor) {
+  if (actor) return currentProperty(actor);
+  const building = await db.building.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   if (!building) throw new BusinessError("No building has been set up yet. An administrator must create it under Settings.");
   return building;
 }
 
-export async function findBuilding() {
-  return db.building.findFirst({ orderBy: { createdAt: "asc" } });
+/**
+ * Like getBuilding, without throwing: the selected property for an actor (null in "All properties" mode),
+ * or the first building when called without an actor (used to ask "is any building set up?").
+ */
+export async function findBuilding(actor?: Actor) {
+  if (actor && actor.propertyId !== undefined) {
+    if (!actor.propertyId) return null;
+    return db.building.findUnique({ where: { id: actor.propertyId } });
+  }
+  return db.building.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
 }
 
 /** Every registered building, oldest first (the first is the one the services report on). */

@@ -32,7 +32,7 @@ export async function createManualInvoiceAction(_: ActionState, form: FormData):
     // The billing month of a Rent line (checked on the server: required for Rent, and not already billed).
     const rentMonth = String(form.get("rentMonth") ?? "").trim() || null;
     id = (await createManualInvoice(actor, { ...head, lines, rentMonth }, { issue: form.get("issue") === "1" })).id;
-  });
+  }, form);
   if (state?.error) return state;
   finish(`/invoices/${id}`);
 }
@@ -42,7 +42,7 @@ export async function issueManualInvoiceAction(id: string, _: ActionState, form:
     const self = form.get("selfException") === "yes" ? { reason: String(form.get("reason") ?? ""), confirmed: form.get("confirmSelf") === "yes" } : undefined;
     await issueManualInvoice(actor, id, self);
     return "Invoice reviewed and issued.";
-  });
+  }, form);
 }
 
 export async function discardDraftAction(id: string, _: ActionState): Promise<ActionState> {
@@ -58,5 +58,5 @@ export async function creditNoteAction(invoiceId: string, _: ActionState, form: 
     const { amount, reason } = parseForm(z.object({ amount: money("Amount"), reason: requiredText("Reason", 500) }), form);
     const cn = await createCreditNote(actor, invoiceId, amount, reason);
     return `Credit note ${cn.number} recorded.`;
-  });
+  }, form);
 }

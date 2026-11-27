@@ -1,11 +1,14 @@
+import { STAFF_ACCOUNTS_ORG_ONLY } from "@/server/services/admin";
 import { requirePage } from "@/server/auth/session";
 import { listUsers } from "@/server/services/admin";
 import { ROLE_LABELS, ROLE_PERMISSIONS, ROLES, type Permission } from "@/server/auth/permissions";
 import { Check, Minus } from "lucide-react";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, PageHeader, Notice } from "@/components/ui";
 import { ActionForm, Select, SubmitButton, TextInput } from "@/components/forms";
 import { formatDateTime } from "@/lib/dates";
 import { createUserAction, resetPasswordAction, updateUserAction } from "../actions";
+import { setUserPropertyAccessAction } from "../../properties/actions";
+import { accessibleProperties, hasOrganizationAccess } from "@/server/properties/access";
 import { ShieldCheck } from "lucide-react";
 
 export const metadata = { title: "Staff accounts" };
@@ -22,7 +25,19 @@ const roleOptions = ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
 
 export default async function UsersPage() {
   const actor = await requirePage("users.manage");
+  if (!hasOrganizationAccess(actor)) {
+    // Staff accounts are organization-wide: an administrator limited to some properties cannot manage them.
+    return (
+      <>
+        <PageHeader icon={ShieldCheck} title="Staff accounts and roles" back={{ href: "/settings", label: "Settings" }} />
+        <Notice tone="amber">{STAFF_ACCOUNTS_ORG_ONLY} Ask an administrator who has access to every property.</Notice>
+      </>
+    );
+  }
   const users = await listUsers(actor);
+  // Multi-property: where each user may work (roles say what). Only organization-wide administrators change it.
+  const properties = await accessibleProperties(actor, { includeArchived: true });
+  const canGrant = hasOrganizationAccess(actor);
   const now = new Date();
 
   return (
@@ -48,6 +63,7 @@ export default async function UsersPage() {
                 <span className="font-medium">{u.name}</span>
                 <span className="text-slate-500">{u.email}</span>
                 <Badge tone="blue">{ROLE_LABELS[u.role]}</Badge>
+                {u.allProperties ? <Badge tone="green">All properties</Badge> : <Badge>{u.propertyAccess.length ? u.propertyAccess.map((a) => a.building.code ?? a.building.name).join(", ") : "No property"}</Badge>}
                 {!u.isActive && <Badge tone="red">Deactivated</Badge>}
                 {u.lockedUntil && u.lockedUntil > now && <Badge tone="amber">Locked</Badge>}
                 {u.id === actor.id && <Badge>You</Badge>}
@@ -65,6 +81,22 @@ export default async function UsersPage() {
                     <p className="text-sm text-slate-600">Generates a new temporary password and signs the user out everywhere.</p>
                     <SubmitButton variant="secondary" confirm={`Reset the password of ${u.email}?`}>Reset password</SubmitButton>
                   </ActionForm>
+                  {canGrant && (
+                    <ActionForm action={setUserPropertyAccessAction.bind(null, u.id)} className="mt-5 space-y-2 border-t border-slate-200 pt-4">
+                      <p className="text-sm font-medium">Property access</p>
+                      <p className="text-xs text-slate-500">Where this user may work. The role still decides what they may do there. Changes apply from their next page.</p>
+                      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="allProperties" defaultChecked={u.allProperties} /> Every property (organization-wide)</label>
+                      <fieldset className="grid grid-cols-1 gap-1 sm:grid-cols-2" data-property-access={u.email}>
+                        {properties.map((p) => (
+                          <label key={p.id} className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="propertyIds" value={p.id} defaultChecked={u.propertyAccess.some((a) => a.building.id === p.id)} />
+                            {p.code ?? "—"} · {p.name}{p.status !== "ACTIVE" ? ` (${p.status.toLowerCase()})` : ""}
+                          </label>
+                        ))}
+                      </fieldset>
+                      <SubmitButton variant="secondary">Save property access</SubmitButton>
+                    </ActionForm>
+                  )}
                 </div>
               </div>
             </details>

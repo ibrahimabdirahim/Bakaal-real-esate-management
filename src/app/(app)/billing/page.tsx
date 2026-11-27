@@ -1,3 +1,4 @@
+import { WorkingPropertyBanner } from "@/components/working-property-banner";
 import Link from "next/link";
 import { BillingActions, FinanceTabs } from "../finance/finance-tabs";
 import { requirePage } from "@/server/auth/session";
@@ -88,6 +89,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
         actions={<BillingActions actor={actor} month={period} />}
       />
       <FinanceTabs actor={actor} current="tools" />
+      {!history && <WorkingPropertyBanner actor={actor} />}
 
       {run && (
         <Card title="Billing run result" className="mb-6" description={`${formatMonth(fromDbDate(run.periodStart))} · ${typesLabel(run.chargeTypes)} · ${run.partyIds.length ? `${run.partyIds.length} chosen account(s)` : "all accounts"} · ${run.source === "REGISTRATION" ? "first invoice when the account was added" : "billing run"} · ${run.issuedBy}, ${formatDateTime(run.issuedAt)}`}>

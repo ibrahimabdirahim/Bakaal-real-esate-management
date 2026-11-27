@@ -1,6 +1,10 @@
 import { requireActor } from "@/server/auth/session";
 import { can, ROLE_LABELS, type Permission } from "@/server/auth/permissions";
-import { findBuilding } from "@/server/services/common";
+import { accessibleProperties } from "@/server/properties/access";
+import { PropertySwitcher } from "./property-switcher";
+import type { ChromeBrand } from "./nav-links";
+import { PropertyContextProvider } from "@/components/property-context";
+import { PropertyContextWatcher } from "@/components/property-context-watcher";
 import { logoutAction } from "@/app/login/actions";
 import { AppChrome, Breadcrumbs, type NavGroup } from "./nav-links";
 import { BrandLogo } from "@/components/brand";
@@ -50,6 +54,7 @@ const NAV: (Omit<NavGroup, "links"> & Perm & { links: NavItem[] })[] = [
     label: "Settings",
     icon: "settings",
     links: [
+      { href: "/properties", label: "Properties", also: ["/properties"], permission: "settings.view" },
       { href: "/settings", label: "System Settings", permission: "settings.view" },
       { href: "/settings/users", label: "User Management", permission: "users.manage" },
       { href: "/audit", label: "Audit Log", permission: "audit.view" },
@@ -59,23 +64,35 @@ const NAV: (Omit<NavGroup, "links"> & Perm & { links: NavItem[] })[] = [
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const actor = await requireActor();
-  const building = await findBuilding();
+  // Multi-property: the properties this user may reach (archived ones listed last, for history).
+  const properties = await accessibleProperties(actor, { includeArchived: true });
+  // Top-left identity (2026-11-26): the selected property's image and name, read on every request (so a switch or a
+  // new image shows at once; the image URL is versioned by its checksum), or the portfolio in "All properties".
+  const current = properties.find((p) => p.id === actor.propertyId);
+  const brand: ChromeBrand = current
+    ? { kind: "property", id: current.id, name: current.name, code: current.code, logoSha256: current.logoSha256 }
+    : properties.length > 0 && actor.propertyId === null
+      ? { kind: "portfolio", count: properties.filter((p) => p.status !== "ARCHIVED").length }
+      : null;
   const allowed = ({ permission }: Perm) => !permission || (Array.isArray(permission) ? permission : [permission]).some((p) => can(actor.role, p));
   const groups: NavGroup[] = NAV.filter(allowed)
     .map(({ permission: _p, ...g }) => ({ ...g, links: g.links.filter(allowed).map(({ permission: _q, ...l }) => l) }))
     .filter((g) => g.href || g.links.length > 0);
 
   return (
+    // The page's property context, sent with every form (stale-form guard, src/server/action.ts).
+    <PropertyContextProvider value={actor.propertyId ?? "ALL"}>
+    <PropertyContextWatcher />
     <div className="min-h-screen">
-      <AppChrome groups={groups} user={{ name: actor.name, role: ROLE_LABELS[actor.role] }} logout={logoutAction} />
+      <AppChrome groups={groups} user={{ name: actor.name, role: ROLE_LABELS[actor.role] }} logout={logoutAction} brand={brand} />
       <div className="app-main flex min-h-screen flex-col pt-14 transition-[padding] lg:pl-60">
         <div className="no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-white px-4 py-2.5 sm:px-8">
           <Breadcrumbs />
           <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
-            {building ? (
-              <span className="truncate">{building.name}</span>
+            {properties.length ? (
+              <PropertySwitcher properties={properties} selectedId={actor.propertyId ?? null} />
             ) : (
-              <span className="text-amber-800">No building set up yet</span>
+              <span className="text-amber-800">No property available to you yet</span>
             )}
           </div>
         </div>
@@ -91,5 +108,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </footer>
       </div>
     </div>
+    </PropertyContextProvider>
   );
 }

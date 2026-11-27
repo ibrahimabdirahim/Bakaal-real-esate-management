@@ -17,7 +17,7 @@ export async function saveBuildingAction(_: ActionState, form: FormData): Promis
     });
     await saveBuilding(actor, parseForm(schema, form));
     return "Building profile saved.";
-  });
+  }, form);
 }
 
 export async function proposePolicyAction(_: ActionState, form: FormData): Promise<ActionState> {
@@ -28,7 +28,7 @@ export async function proposePolicyAction(_: ActionState, form: FormData): Promi
     );
     await proposePolicy(actor, input);
     return "Policy proposed. It has no effect until it is approved.";
-  });
+  }, form);
 }
 
 export async function approvePolicyAction(id: string, _: ActionState): Promise<ActionState> {
@@ -45,7 +45,7 @@ export async function createUserAction(_: ActionState, form: FormData): Promise<
     const input = parseForm(z.object({ email: requiredText("E-mail", 200).email("E-mail address is not valid."), name: requiredText("Name", 150), role: roleEnum }), form);
     const { temporaryPassword } = await createUser(actor, input);
     return { success: `Staff account ${input.email} created.`, reveal: { label: "Temporary password", value: temporaryPassword } };
-  });
+  }, form);
 }
 
 export async function updateUserAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -53,7 +53,7 @@ export async function updateUserAction(id: string, _: ActionState, form: FormDat
     const input = parseForm(z.object({ name: requiredText("Name", 150), role: roleEnum }), form);
     await updateUser(actor, id, { ...input, isActive: form.get("isActive") === "on" });
     return "Staff account updated.";
-  });
+  }, form);
 }
 
 export async function resetPasswordAction(id: string, _: ActionState): Promise<ActionState> {
@@ -70,5 +70,5 @@ export async function changePasswordAction(_: ActionState, form: FormData): Prom
     if (next !== String(form.get("confirm") ?? "")) return { error: "The new passwords do not match." };
     await changeOwnPassword(actor, current, next);
     return "Password changed. Your other sessions were signed out.";
-  });
+  }, form);
 }

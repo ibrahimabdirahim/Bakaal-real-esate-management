@@ -30,7 +30,7 @@ await db.building.create({ data: { name: "Workflow Test Building" } });
 const PASSWORD = "workflow-test-password-1";
 const passwordHash = await hashPassword(PASSWORD);
 for (const role of ["ADMIN", "MANAGER", "FINANCE", "OPERATIONS"] as const) {
-  await db.user.create({ data: { email: `${role.toLowerCase()}@workflow.test`, name: `${role} tester`, role, passwordHash } });
+  await db.user.create({ data: { email: `${role.toLowerCase()}@workflow.test`, name: `${role} tester`, role, passwordHash, allProperties: true } }); // multi-property: test users reach every property, as before
 }
 
 // ---------------------------------------------------------------- server
@@ -460,9 +460,15 @@ try {
     toolPages.filter(([, h]) => !h.includes(">Billing Tools<") || h.includes('aria-label="Billing sections"')).map(([p]) => p).join(", "),
   );
   const billingCsv = await fetch(`${BASE}/api/billing-report?download=1`, { headers: { cookie: finance } });
-  const billingCsvText = (await billingCsv.text()).replace(/^\uFEFF/, "");
+  // Multi-property (2026-11-25): a CSV starts with whose data it holds (property, report, period), a blank line, then the table.
+  const billingCsvFull = (await billingCsv.text()).replace(/^\uFEFF/, "");
+  const billingCsvText = billingCsvFull.split(/\r?\n\r?\n/).slice(1).join("\n");
+  const wfProperty = await db.building.findFirstOrThrow();
   const anonCsv = await fetch(`${BASE}/api/billing-report`, { redirect: "manual" });
-  check("the billing report downloads as CSV for finance and is refused without a session", billingCsv.status === 200 && billingCsvText.startsWith("Invoice,Account,Account type") && anonCsv.status !== 200, `${billingCsv.status} ${JSON.stringify(billingCsvText.slice(0, 40))} anon ${anonCsv.status}`);
+  check(
+    "the billing report downloads as CSV for finance, names its property above the table and in the file name, and is refused without a session",
+    billingCsv.status === 200 && billingCsvText.startsWith("Invoice,Account,Account type") && billingCsvFull.startsWith(`Property,${wfProperty.name}`) && (!wfProperty.code || billingCsvFull.includes(`Property code,${wfProperty.code}`)) &&
+      (billingCsv.headers.get("content-disposition") ?? "").includes(`${wfProperty.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}_Billing-`) && anonCsv.status !== 200, `${billingCsv.status} ${JSON.stringify(billingCsvText.slice(0, 40))} anon ${anonCsv.status}`);
   const ledgerPage = await getPage("/finance/ledger?from=2000-01-01", finance);
   check("the combined ledger lists the issued invoice and the verified payment", ledgerPage.html.includes(invoice.number ?? "missing") && ledgerPage.html.includes("Verified payment") && ledgerPage.html.includes("Payments not counted"));
   const invTabs = (await getPage("/invoices?period=all", finance)).html;
@@ -763,7 +769,7 @@ try {
   const addPage = await getPage("/accounts/new", MG);
   check(
     "Add New Account shows Account Information and Agreement Information with the three types and one Create Account button",
-    ["Add New Account", "Account Information", "Agreement Information", "Rent-Paying Tenant", "Purchased Unit Owner", "Purchased Unit Managed by BAKAAL", "Additional Agreement Details (Optional)", "Monthly rent (KES)", "Signed rental agreement", ">Create Account<"].every((t) => addPage.html.includes(t)) &&
+    ["Add New Account", "Account Information", "Agreement Information", "Rent-Paying Tenant", "Purchased Unit Owner", `Purchased Unit Managed by ${(await db.building.findFirstOrThrow()).name}`, "Additional Agreement Details (Optional)", "Monthly rent (KES)", "Signed rental agreement", ">Create Account<"].every((t) => addPage.html.includes(t)) &&
       !addPage.html.includes('name="ownershipEvidence"') && !addPage.html.includes('name="managementFee"'),
   );
   const opsTry = await submit("/accounts/new", ops, 'name="displayName"', tenantForm("Ops Tenant", w2.id), addPage.html);
@@ -921,7 +927,7 @@ try {
     financials: ["/invoices", "/expenses"],
     reports: ["/reports", "/documents"],
     communication: ["/notices"],
-    settings: ["/settings", "/settings/users", "/audit"],
+    settings: ["/properties", "/settings", "/settings/users", "/audit"], // multi-property: Properties added (2026-11-25)
   };
   for (const [key, hrefs] of Object.entries(wantGroups)) check(`the ${key} group holds its existing pages`, JSON.stringify(groupOf(key)) === JSON.stringify(hrefs), groupOf(key).join(", "));
   // The sidebar's current page(s), whatever the attribute order.
@@ -934,7 +940,7 @@ try {
   const accountsList = (await getPage("/accounts", admin)).html;
   check(
     "Accounts is one list with the three categories as filters, with counts",
-    ["Rent-Paying Tenants", "Purchased Unit Owners", "Purchased Units Managed by BAKAAL"].every((t) => accountsList.includes(t)) && accountsList.includes('href="/accounts?type=MANAGED"') && accountsList.includes(">Status / agreement<"),
+    ["Rent-Paying Tenants", "Purchased Unit Owners", `Purchased Units Managed by ${(await db.building.findFirstOrThrow()).name}`].every((t) => accountsList.includes(t)) && accountsList.includes('href="/accounts?type=MANAGED"') && accountsList.includes(">Status / agreement<"),
   );
   check("the Accounts page has Add account and no separate All agreements button", accountsList.includes(">Add account<") && !accountsList.includes("All agreements</a>") && !accountsList.replace(sidebarOf(accountsList), "").includes('href="/agreements"'));
   const managedOwner = await db.party.findFirstOrThrow({ where: { displayName: "Managed Owner" }, include: { agreements: { include: { unit: true } } } });
@@ -1241,7 +1247,8 @@ try {
 
   // Exports carry the same figures as their reports (collections: receipts and reversals, each on its date).
   const csv = await (await fetch(`${BASE}/reports/export/collections?from=2000-01-01&to=${todayISO()}`, { headers: { cookie: admin } })).text();
-  const [csvHead, ...csvRows] = csv.trim().split(/\r?\n/).map((l) => l.split(","));
+  const csvTable = csv.replace(/^\uFEFF/, "").split(/\r?\n\r?\n/).slice(1).join("\n"); // after the property header
+  const [csvHead, ...csvRows] = csvTable.trim().split(/\r?\n/).map((l) => l.split(","));
   const amountCol = csvHead.indexOf("Amount");
   const csvTotal = csvRows.reduce((t, r) => t + Math.round(Number(r[amountCol].replace(/"/g, "")) * 100), 0);
   const received = await db.payment.findMany({ where: { status: { in: ["VERIFIED", "REVERSED"] } } });
@@ -1524,6 +1531,209 @@ try {
   );
   const previewNow = (await getPage(`/billing?month=${monthStart(todayISO())}`, fin)).html; // fin: the earlier finance session was signed out
   check("the Generate Bills preview counts agreements ending this month and those ended (not billed)", previewNow.includes(">Ending this month<") && previewNow.includes(">Agreement ended (not billed)<"));
+
+  // Multi-property integrity over HTTP (2026-11-25).
+  const pdfName = (await fetch(`${BASE}/reports/download?report=arrears&format=pdf`, { headers: { cookie: admin } })).headers.get("content-disposition") ?? "";
+  const propSlug = (await db.building.findFirstOrThrow()).name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  check("a report download is named after its property", pdfName.includes(`filename="${propSlug}_Arrears-Report_`), pdfName);
+
+  // Property profile image over HTTP (2026-11-26, revised): an existing property's image has its own form
+  // ("Save image"), checked by the server, shown at once in the top-left branding, served only to signed-in
+  // staff, embedded in the property's PDF, replaceable and removable; a missing file never shows broken.
+  const wfProp = await db.building.findFirstOrThrow();
+  const propPage = await getPage(`/properties/${wfProp.id}`, admin);
+  const imageFormHtml = (html: string) => (html.match(/<form[\s\S]*?<\/form>/g) ?? []).find((f) => f.includes(">Save image<")) ?? "";
+  check(
+    "the property page has the sectioned details form and a separate image form with its own Save image button",
+    ["Property identity", "Property details", "Contact details", "Management and configuration", ">Profile image<"].every((t) => propPage.html.includes(t)) &&
+      imageFormHtml(propPage.html).includes('name="logo"') && imageFormHtml(propPage.html).includes("data-logo-picker") &&
+      !((propPage.html.match(/<form[\s\S]*?<\/form>/g) ?? []).find((f) => f.includes(">Save property<")) ?? "").includes('name="logo"'),
+  );
+  const imageForm = (extra: Record<string, string | Blob>) => {
+    const fd = new FormData();
+    for (const [k, v] of findForm(propPage.html, ">Save image<")) fd.append(k, v);
+    for (const [k, v] of Object.entries(extra)) fd.set(k, v);
+    return fetch(`${BASE}/properties/${wfProp.id}`, { method: "POST", body: fd, headers: { cookie: admin }, redirect: "manual" }).then(async (r) => ({ status: r.status, html: r.status === 200 ? await r.text() : "" }));
+  };
+  const sharp = (await import("sharp")).default;
+  const goodPng = await sharp({ create: { width: 400, height: 400, channels: 4, background: "#0c60e7" } }).png().toBuffer();
+  const otherJpeg = await sharp({ create: { width: 600, height: 300, channels: 3, background: "#ff6600" } }).jpeg().toBuffer();
+  const fakeImage = new Blob([Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>")], { type: "image/png" });
+  const nothing = await imageForm({});
+  check("Save image without choosing a file says what to do, and changes nothing", nothing.html.includes("Choose an image first") && !(await db.building.findUniqueOrThrow({ where: { id: wfProp.id } })).logoKey);
+  const badUpload = await imageForm({ logo: new File([fakeImage], "logo.png", { type: "image/png" }) });
+  check("a file that is not really an image is refused by the server, and nothing changes", badUpload.html.includes("Use a JPEG, PNG or WebP image") && !(await db.building.findUniqueOrThrow({ where: { id: wfProp.id } })).logoKey);
+  const logoUpload = await imageForm({ logo: new File([new Uint8Array(goodPng)], "logo.png", { type: "image/png" }) });
+  const withLogo = await db.building.findUniqueOrThrow({ where: { id: wfProp.id } });
+  check(
+    "an image saved for an existing property is stored, audited and shown at once in the top-left branding of the same response",
+    logoUpload.html.includes("Image saved") && !!withLogo.logoKey && (await db.auditEvent.count({ where: { entityId: wfProp.id, action: "property.logo_set" } })) === 1 &&
+      logoUpload.html.includes(`/api/properties/${wfProp.id}/logo?v=${withLogo.logoSha256!.slice(0, 16)}`),
+    String(logoUpload.status),
+  );
+  const brandedUnitsPage = (await getPage("/units", admin)).html;
+  check("after navigating (and on refresh) the top-left shows the property's image and name", brandedUnitsPage.includes(`data-brand="${wfProp.code ?? wfProp.id}"`) && brandedUnitsPage.includes(`/api/properties/${wfProp.id}/logo?v=${withLogo.logoSha256!.slice(0, 16)}`) && brandedUnitsPage.includes(wfProp.name));
+  const logoRes = await fetch(`${BASE}/api/properties/${wfProp.id}/logo?v=1`, { headers: { cookie: admin } });
+  const anonLogo = await fetch(`${BASE}/api/properties/${wfProp.id}/logo`, { redirect: "manual" });
+  check("the image is served to signed-in staff as PNG (private cache) and refused without a session", logoRes.status === 200 && logoRes.headers.get("content-type") === "image/png" && (logoRes.headers.get("cache-control") ?? "").startsWith("private") && anonLogo.status !== 200 && anonLogo.headers.get("content-type") !== "image/png", `${logoRes.status} ${anonLogo.status}`); // anonymous: the sign-in proxy redirects
+  const brandedPdf = Buffer.from(await (await fetch(`${BASE}/reports/download?report=arrears&format=pdf`, { headers: { cookie: admin } })).arrayBuffer()).toString("latin1");
+  const brandedXlsx = Buffer.from(await (await fetch(`${BASE}/reports/download?report=arrears&format=xlsx`, { headers: { cookie: admin } })).arrayBuffer()).toString("latin1");
+  check("the downloaded PDF embeds the property's image; the Excel file carries it as a picture", brandedPdf.includes("/Subtype /Image") && brandedPdf.includes("/DCTDecode") && brandedXlsx.includes("xl/media/image1.png"));
+  const replace = await imageForm({ logo: new File([new Uint8Array(otherJpeg)], "new.jpg", { type: "image/jpeg" }) });
+  const replaced = await db.building.findUniqueOrThrow({ where: { id: wfProp.id } });
+  check("replacing the image stores a new one; the top bar's image URL changes with it (no stale cached image)", replace.html.includes("Image saved") && replaced.logoKey !== withLogo.logoKey && replace.html.includes(`logo?v=${replaced.logoSha256!.slice(0, 16)}`) && !replace.html.includes(`logo?v=${withLogo.logoSha256!.slice(0, 16)}`));
+  // A record pointing at a file that is gone (e.g. local storage after a redeploy): the initials, never a broken image.
+  await db.building.update({ where: { id: wfProp.id }, data: { logoKey: "2026/11/00000000-0000-0000-0000-000000000001.png" } });
+  const gone = await fetch(`${BASE}/api/properties/${wfProp.id}/logo?v=x`, { headers: { cookie: admin } });
+  check("a missing image file is answered with the property's initials mark (no broken image)", gone.status === 200 && gone.headers.get("content-type") === "image/svg+xml" && gone.headers.get("x-property-image") === "fallback");
+  await db.building.update({ where: { id: wfProp.id }, data: { logoKey: replaced.logoKey } });
+  const removal = await imageForm({ removeLogo: "1" });
+  const afterRemoval = (await getPage("/", admin)).html;
+  check("removing the image leaves the property with its initials mark in the top bar", removal.html.includes("Image removed") && !(await db.building.findUniqueOrThrow({ where: { id: wfProp.id } })).logoKey && !afterRemoval.includes(`/api/properties/${wfProp.id}/logo?v=`) && afterRemoval.includes('data-property-mark="default"'));
+  const expenseFields = (payee: string, extra: Record<string, string> = {}) => ({ category: "OTHER", payee, description: "Integrity check", amount: "10.00", servicePeriodStart: "", servicePeriodEnd: "", costCentre: "", evidenceNote: "", workOrderId: "", intent: "draft", ...extra });
+  const newExpense = await getPage("/expenses/new", admin);
+  check("every form carries the page's property context and a submission token", newExpense.html.includes('name="__propertyContext"') && newExpense.html.includes('name="__submission"'));
+  const stale = await submit("/expenses/new", admin, 'name="payee"', expenseFields("Stale Context Payee", { __propertyContext: "another-property" }), newExpense.html);
+  check(
+    "a form opened for another property (switched in another tab) is refused and nothing is saved",
+    stale.html.includes("The property was changed after this page was opened") && (await db.expense.count({ where: { payee: "Stale Context Payee" } })) === 0,
+  );
+  const onceToken = `wf-once-${randomUUID()}`;
+  const firstSave = await submit("/expenses/new", admin, 'name="payee"', expenseFields("Once Only Payee", { __submission: onceToken }), newExpense.html);
+  const secondSave = await submit("/expenses/new", admin, 'name="payee"', expenseFields("Once Only Payee", { __submission: onceToken }), newExpense.html);
+  check(
+    "the same submission sent twice (double click, resend) is saved once",
+    firstSave.status === 303 && secondSave.html.includes("already submitted and saved") && (await db.expense.count({ where: { payee: "Once Only Payee" } })) === 1,
+    `${firstSave.status} ${secondSave.status}`,
+  );
+
+  // End-to-end property context over HTTP (2026-11-26): a second, fictional property in the test database.
+  const ctxFirst = await db.building.findFirstOrThrow({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const ctxSecond = await db.building.create({ data: { name: "Second Workflow Property", code: "WF-02", status: "ACTIVE" } });
+  const ctxSecondUnit = await db.unit.create({ data: { buildingId: ctxSecond.id, unitNumber: "S-1" } });
+  const inFirst = `${admin}; bakaal_property=${ctxFirst.id}`;
+  const ctx = await (await fetch(`${BASE}/api/session/property`, { headers: { cookie: inFirst } })).json();
+  check("the server reports the validated property context (used by the stale-tab watcher)", ctx.propertyContext === ctxFirst.id && String(ctx.label).includes(ctxFirst.name), JSON.stringify(ctx));
+  const forged = await (await fetch(`${BASE}/api/session/property`, { headers: { cookie: `${admin}; bakaal_property=not-a-property` } })).json();
+  check("a forged property cookie is ignored (falls back safely, never another property)", forged.propertyContext !== "not-a-property", JSON.stringify(forged));
+  const ctxRegisterPage = await getPage("/units/new", inFirst);
+  check("Register Unit & Account says which property it records in, by name and code", ctxRegisterPage.html.includes(`data-working-property="${ctxFirst.code ?? ctxFirst.id}"`) && ctxRegisterPage.html.includes("data-register-property") && ctxRegisterPage.html.includes(ctxFirst.name));
+  const otherRecord = await getPage(`/units/${ctxSecondUnit.id}`, inFirst);
+  check("a record of another property opened by link shows which property it belongs to, with a switch button", otherRecord.html.includes('data-other-property="WF-02"') && otherRecord.html.includes("Switch to WF-02"));
+  const editOther = await submit(`/units/${ctxSecondUnit.id}`, inFirst, 'name="unitNumber"', { unitNumber: "S-1-CHANGED", floor: "", unitType: "", notes: "" }, otherRecord.html);
+  check(
+    "changing that record while another property is selected is refused, and nothing changes",
+    editOther.html.includes("belongs to WF-02 · Second Workflow Property, not to the property selected") && (await db.unit.findUniqueOrThrow({ where: { id: ctxSecondUnit.id } })).unitNumber === "S-1",
+  );
+  const switchStay = await submit(`/units/${ctxSecondUnit.id}`, inFirst, 'name="keep"', {}, otherRecord.html);
+  check("'Switch to WF-02' selects that property and stays on the record", switchStay.status === 303 && switchStay.location.endsWith(`/units/${ctxSecondUnit.id}`) && switchStay.setCookie.includes(`bakaal_property=${ctxSecond.id}`), `${switchStay.status} ${switchStay.location}`);
+  const inSecond = `${admin}; bakaal_property=${ctxSecond.id}`;
+  const otherNow = await getPage(`/units/${ctxSecondUnit.id}`, inSecond);
+  const editNow = await submit(`/units/${ctxSecondUnit.id}`, inSecond, 'name="unitNumber"', { unitNumber: "S-1A", floor: "", unitType: "", notes: "" }, otherNow.html);
+  check("after switching, the record can be changed", !otherNow.html.includes("data-other-property") && !editNow.html.includes("belongs to") && (await db.unit.findUniqueOrThrow({ where: { id: ctxSecondUnit.id } })).unitNumber === "S-1A");
+  const firstUnits = await getPage("/units", inFirst);
+  check("each property's register lists only its own units", !firstUnits.html.includes(">S-1A<") && (await getPage("/units", inSecond)).html.includes(">S-1A<"));
+  // Decision 1 (2026-11-26): "All properties" is read-only; viewing, reports and downloads still work.
+  const inAll = `${admin}; bakaal_property=ALL`;
+  const READ_ONLY_TEXT = "Select a specific property to perform this action. All Properties mode is for viewing and reporting.";
+  const allRegister = await getPage("/units/new", inAll);
+  check("in All properties, Register Unit shows the read-only message with a button per property", allRegister.html.includes(READ_ONLY_TEXT) && allRegister.html.includes("data-select-property") && allRegister.html.includes("WF-02") && !allRegister.html.includes('name="unitNumber"'));
+  const allUnitPage = await getPage(`/units/${ctxSecondUnit.id}`, inAll);
+  const allEdit = await submit(`/units/${ctxSecondUnit.id}`, inAll, 'name="unitNumber"', { unitNumber: "S-ALL", floor: "", unitType: "", notes: "" }, allUnitPage.html);
+  check("in All properties, a record page says it is read-only and editing is refused on the server", allUnitPage.html.includes('data-context-mismatch="ALL"') && allEdit.html.includes(READ_ONLY_TEXT) && (await db.unit.findUniqueOrThrow({ where: { id: ctxSecondUnit.id } })).unitNumber === "S-1A");
+  const allPdf = await fetch(`${BASE}/reports/download?report=occupancy&format=pdf`, { headers: { cookie: inAll } });
+  const allXlsx = await fetch(`${BASE}/reports/download?report=collections&format=xlsx`, { headers: { cookie: inAll } });
+  const allCsv = await fetch(`${BASE}/reports/export/occupancy`, { headers: { cookie: inAll } });
+  check("in All properties, reports still download (PDF, Excel, CSV) as portfolio files", allPdf.status === 200 && allXlsx.status === 200 && allCsv.status === 200 && (allPdf.headers.get("content-disposition") ?? "").includes("All-Properties_") && (await allCsv.text()).includes("BAKAAL Property Portfolio"));
+  check("in All properties, the units list still shows every property's units", (await getPage("/units", inAll)).html.includes(">S-1A<"));
+  // Full-system audit FSA-01: an administrator limited to one property cannot manage staff accounts
+  // (no list of every account, no password resets of others), over real HTTP with a real sign-in.
+  await db.user.create({ data: { email: "limited.admin@workflow.test", name: "Limited Admin", role: "ADMIN", passwordHash: await hashPassword(PASSWORD), propertyAccess: { create: { buildingId: ctxFirst.id } } } });
+  const limited = (await login("limited.admin@workflow.test")).cookie;
+  const limitedUsers = await getPage("/settings/users", limited);
+  const adminUser = await db.user.findUniqueOrThrow({ where: { email: "admin@workflow.test" } });
+  check(
+    "a property-limited administrator sees no staff list (organization-wide only) and no other account's details",
+    limitedUsers.status === 200 && limitedUsers.html.includes("Only administrators with access to every property can manage staff accounts") && !limitedUsers.html.includes("admin@workflow.test"),
+    String(limitedUsers.status),
+  );
+  const orgUsersPage = await getPage("/settings/users", admin);
+  const hashBefore = (await db.user.findUniqueOrThrow({ where: { id: adminUser.id } })).passwordHash;
+  // A forged reset of the organization-wide administrator's password, using the reset form from an org admin's page.
+  const resetMarker = (orgUsersPage.html.match(/<form[\s\S]*?<\/form>/g) ?? []).find((f) => f.includes("Reset password") && f.includes(adminUser.name)) ? "Reset password" : "";
+  if (resetMarker) {
+    await submit("/settings/users", `${limited}; bakaal_property=${ctxFirst.id}`, resetMarker, {}, orgUsersPage.html).catch(() => null);
+  }
+  check("a property-limited administrator cannot reset another administrator's password", (await db.user.findUniqueOrThrow({ where: { id: adminUser.id } })).passwordHash === hashBefore);
+
+  // Branding and registration labels follow the selected property (2026-11-26).
+  const brandFirst = (await getPage("/units/new", inFirst)).html;
+  const brandSecond = (await getPage("/units/new", inSecond)).html;
+  const brandAll = (await getPage("/", inAll)).html;
+  check(
+    "the top-left branding and the account type follow the selected property; All properties shows the portfolio",
+    brandFirst.includes(`data-brand="${ctxFirst.code ?? ctxFirst.id}"`) && brandFirst.includes(`Purchased Unit Managed by ${ctxFirst.name}`) && !brandFirst.includes("Managed by WF-02") && !brandFirst.includes("Purchased Unit Managed by Second Workflow Property") &&
+      brandSecond.includes('data-brand="WF-02"') && brandSecond.includes("Purchased Unit Managed by Second Workflow Property") && !brandSecond.includes(`Purchased Unit Managed by ${ctxFirst.name}`) &&
+      brandAll.includes('data-brand="portfolio"') && brandAll.includes(">All properties<") && !brandAll.includes(`data-brand="${ctxFirst.code ?? ctxFirst.id}"`),
+  );
+  // All Properties dashboard (2026-11-26 simplification): each figure once, in its section; read-only actions.
+  const pDash = brandAll;
+  const order = ["data-portfolio-summary", "Property comparison", "Outstanding balances (KES)", "Monthly collection (KES)", ">Occupancy<"].map((t) => pDash.indexOf(t));
+  check(
+    "the All Properties dashboard shows summary, comparison, balances, collection and occupancy in that order, each figure once",
+    order.every((i) => i >= 0) && order.every((i, k) => k === 0 || i > order[k - 1]) &&
+      ["Properties", "Units", "Occupied", "Vacant"].every((t) => pDash.includes(`data-portfolio-figure="${t}"`)) && pDash.includes("data-balance-headline") &&
+      !pDash.includes("data-building-units") && pDash.includes("data-portfolio-total") && pDash.includes("View balances") && pDash.includes("Reminders"),
+    order.join(","),
+  );
+  check(
+    "the All Properties dashboard offers no recording actions (read-only), only viewing ones",
+    !pDash.includes('href="/payments/new"') && !pDash.includes('href="/units/new"') && !pDash.includes('href="/accounts/new"') && !pDash.includes('href="/billing"') && pDash.includes('href="/reports"'),
+  );
+  // Reports page refinement (2026-11-26): context strip, wide workspace, and every report still opens and runs,
+  // in All properties and in one property (reports that need an account or unit ask for it instead).
+  const reportKeys = ["tenant", "property", "collections", "arrears", "reconciliation", "rentroll", "occupancy", "vacant", "grouping", "month", "year", "expenses", "revenue", "managementfees", "water", "garbage"];
+  const reportsAll = (await getPage("/reports", inAll)).html;
+  const reportsOne = (await getPage("/reports", inFirst)).html;
+  check(
+    "the Reports page shows whose data it reports on (portfolio or the property), uses the wide layout and keeps the overview and sidebar",
+    reportsAll.includes('data-report-context="portfolio"') && reportsAll.includes("Portfolio reporting") && reportsOne.includes(`data-report-context="${ctxFirst.code ?? ctxFirst.id}"`) &&
+      reportsAll.includes("data-wide-page") && reportsAll.includes("data-reports-overview") && reportsAll.includes("data-report-list") && reportsAll.includes("data-report-picker"),
+  );
+  const runAllReports = async (cookie: string) => {
+    const bad: string[] = [];
+    for (const key of reportKeys) {
+      const r = await getPage(`/reports?report=${key}&run=1`, cookie);
+      const ok = r.status === 200 && r.html.includes(`data-report-workspace="${key}"`) && (r.html.includes(`data-report-results="${key}"`) || ((key === "tenant" || key === "property") && r.html.includes("data-report-needs")));
+      if (!ok) bad.push(`${key}:${r.status}`);
+    }
+    return bad;
+  };
+  const badAll = await runAllReports(inAll);
+  const badOne = await runAllReports(inFirst);
+  check("the Revenue category lists Revenue Breakdown, Management Fee, Water and Garbage revenue", ["Revenue Breakdown", "Management Fee Revenue", "Water Revenue", "Garbage Revenue"].every((t) => reportsAll.includes(`>${t}<`)));
+  const revPdf = await fetch(`${BASE}/reports/download?report=water&format=pdf`, { headers: { cookie: inFirst } });
+  const revXlsx = await fetch(`${BASE}/reports/download?report=revenue&format=xlsx`, { headers: { cookie: inAll } });
+  check("revenue reports download as PDF and Excel, named after the property or the portfolio", revPdf.status === 200 && (revPdf.headers.get("content-disposition") ?? "").includes("_Water-Revenue_") && revXlsx.status === 200 && (revXlsx.headers.get("content-disposition") ?? "").includes("All-Properties_Revenue-Breakdown_"));
+  check("every report opens and generates in All properties and in one property (statements ask for their account or unit)", badAll.length === 0 && badOne.length === 0, `all=${badAll.join(",")} one=${badOne.join(",")}`);
+
+  check("Add Account shows the selected property in the account type too", (await getPage("/accounts/new", inSecond)).html.includes("Purchased Unit Managed by Second Workflow Property"));
+
+  // Decision 2: property administration follows the selected property.
+  const adminOther = await getPage(`/properties/${ctxSecond.id}`, inFirst);
+  check("another property's administration page warns, shows both properties and offers the switch; no edit or image form", adminOther.html.includes('data-other-property="WF-02"') && adminOther.html.includes("Switch to WF-02") && !adminOther.html.includes('name="logo"') && !adminOther.html.includes(">Save property<"));
+  const adminOwn = await getPage(`/properties/${ctxSecond.id}`, inSecond);
+  // The edit form of WF-02, posted while the FIRST property is selected (its context field set to match, so only
+  // the administration rule can stop it): refused, nothing changes.
+  const adminEdit = await submit(`/properties/${ctxSecond.id}`, inFirst, ">Save property<", { __propertyContext: ctxFirst.id, name: "Hijacked Name", code: "WF-02", type: "RESIDENTIAL", currency: "KES", timezone: "Africa/Nairobi", totalUnits: "99" }, adminOwn.html);
+  check(
+    "editing another property's administration page is refused on the server (the URL does not override the selected property)",
+    adminEdit.html.includes("belongs to WF-02 · Second Workflow Property") && (await db.building.findUniqueOrThrow({ where: { id: ctxSecond.id } })).name === "Second Workflow Property",
+  );
+  check("with the property selected, its administration page has the edit and image forms", adminOwn.html.includes(">Save property<") && adminOwn.html.includes(">Save image<") && !adminOwn.html.includes("data-other-property"));
+
+  await db.unit.delete({ where: { id: ctxSecondUnit.id } });
+  await db.building.delete({ where: { id: ctxSecond.id } });
 
   const audit = await db.auditEvent.count({ where: { action: { in: ["billing.issue", "payment.verify", "payment.allocate", "credit_note.create", "expense.approve", "user.create"] }, occurredAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } } });
   check("each financial action was audited", audit >= 6, String(audit));

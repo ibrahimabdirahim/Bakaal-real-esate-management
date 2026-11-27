@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { createContext, Fragment, useContext, useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronDown, FileSignature, Handshake, Info, KeyRound, Plus, Trash2, UserRound } from "lucide-react";
 import { ActionForm, Select, SubmitButton, TextArea, TextInput } from "@/components/forms";
@@ -12,17 +12,30 @@ type Option = { value: string; label: string };
 type AccountType = "TENANT" | "OWNER" | "MANAGED";
 
 const ACCOUNT_TYPE_VALUES: AccountType[] = ["TENANT", "OWNER", "MANAGED"];
-const TYPES: { value: AccountType; title: string; text: string; icon: typeof UserRound }[] = [
-  { value: "TENANT", title: "Rent-Paying Tenant", text: "Rental agreement and monthly rent.", icon: KeyRound },
-  { value: "OWNER", title: "Purchased Unit Owner", text: "Ownership record only. Never charged rent.", icon: Building2 },
-  { value: "MANAGED", title: "Purchased Unit Managed by BAKAAL", text: "Ownership plus a management agreement.", icon: Handshake },
+/**
+ * The property the account is registered in (2026-11-26): its name is shown where the account type said
+ * "Managed by BAKAAL", e.g. "Purchased Unit Managed by tayo plaza". It is display only: the server decides
+ * and checks the property (the selected one) whatever the page shows.
+ */
+export const ManagedByContext = createContext<string>("");
+const managedBy = (name: string) => name || "the property";
+
+export function accountTypeTitle(type: AccountType, propertyName: string): string {
+  return type === "TENANT" ? "Rent-Paying Tenant" : type === "OWNER" ? "Purchased Unit Owner" : `Purchased Unit Managed by ${managedBy(propertyName)}`;
+}
+
+const accountTypes = (propertyName: string): { value: AccountType; title: string; text: string; icon: typeof UserRound }[] => [
+  { value: "TENANT", title: accountTypeTitle("TENANT", propertyName), text: "Rental agreement and monthly rent.", icon: KeyRound },
+  { value: "OWNER", title: accountTypeTitle("OWNER", propertyName), text: "Ownership record only. Never charged rent.", icon: Building2 },
+  { value: "MANAGED", title: accountTypeTitle("MANAGED", propertyName), text: "Ownership plus a management agreement.", icon: Handshake },
 ];
 
-const AGREEMENT_SUMMARY: Record<AccountType, string> = {
-  TENANT: "Rental agreement: billed monthly from the start date, using only the terms entered here.",
-  OWNER: "Ownership record: no rent and no rental agreement. It records the ownership as stated; it is not a verified title deed.",
-  MANAGED: "Ownership record and management agreement: BAKAAL bills only the agreed management fee, never rent.",
-};
+const agreementSummary = (type: AccountType, propertyName: string): string =>
+  ({
+    TENANT: "Rental agreement: billed monthly from the start date, using only the terms entered here.",
+    OWNER: "Ownership record: no rent and no rental agreement. It records the ownership as stated; it is not a verified title deed.",
+    MANAGED: `Ownership record and management agreement with ${managedBy(propertyName)}: only the agreed management fee is billed, never rent.`,
+  })[type];
 
 /** Optional fields kept under "Additional Agreement Details", per account type (used to open it when one has an error or value). */
 const ADDITIONAL_FIELDS: Record<AccountType, string[]> = {
@@ -137,7 +150,10 @@ export function AccountCreateForm({
   canEditSensitive,
   maxBytes,
   billMonth = null,
+  propertyName,
 }: {
+  /** The selected property's name (display only; see ManagedByContext). */
+  propertyName: string;
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   units: Option[];
   /** The unit chosen in advance (opened from the Unit register); the user can still change it. */
@@ -148,6 +164,7 @@ export function AccountCreateForm({
   billMonth?: string | null;
 }) {
   return (
+    <ManagedByContext.Provider value={propertyName}>
     <ActionForm action={action} className="space-y-5">
       {(state) => {
         const v = state?.values;
@@ -174,6 +191,7 @@ export function AccountCreateForm({
         );
       }}
     </ActionForm>
+    </ManagedByContext.Provider>
   );
 }
 
@@ -193,7 +211,11 @@ export function BillNowOption({ billMonth, checked }: { billMonth: string; check
 }
 
 export type AccountTypeValue = AccountType;
-export const ACCOUNT_TYPE_TITLES: Record<AccountType, string> = Object.fromEntries(TYPES.map((t) => [t.value, t.title])) as Record<AccountType, string>;
+/** The account type's name as the selected property's forms show it. */
+export function useAccountTypeTitle() {
+  const propertyName = useContext(ManagedByContext);
+  return (type: AccountType) => accountTypeTitle(type, propertyName);
+}
 
 /**
  * The account and agreement sections of Add Account, used by Add New Account and by Register Unit &
@@ -219,6 +241,7 @@ export function AccountFields({
 }) {
   const [type, setType] = useState<AccountType>(() => (ACCOUNT_TYPE_VALUES.find((t) => t === state?.values?.accountType) ?? "TENANT"));
   const [switched, setSwitched] = useState(false);
+  const propertyName = useContext(ManagedByContext);
   const owner = type !== "TENANT";
   const v = state?.values;
   const val = (k: string) => v?.[k] ?? "";
@@ -239,7 +262,7 @@ export function AccountFields({
             Account type<span className="text-red-600"> *</span>
           </legend>
           <div className="mt-1.5 grid grid-cols-1 gap-2.5 md:grid-cols-3">
-            {TYPES.map((t) => (
+            {accountTypes(propertyName).map((t) => (
               <label
                 key={t.value}
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500 ${type === t.value ? "border-primary-500 bg-primary-50/60 ring-1 ring-primary-500" : "border-line hover:border-primary-500/50"}`}
@@ -300,7 +323,7 @@ export function AccountFields({
         <p className="flex items-start gap-2 rounded-lg bg-primary-50/70 px-3 py-2 text-xs text-slate-700">
           <Info className="mt-px size-3.5 shrink-0 text-primary-600" aria-hidden />
           <span>
-            {AGREEMENT_SUMMARY[type]}
+            {agreementSummary(type, propertyName)}
             {switched && ` Fields from the previous account type were cleared so they are not saved by mistake${units ? "; the unit was kept" : ""}.`}
           </span>
         </p>

@@ -20,7 +20,7 @@ const registerUnitSchema = z.object({
   unitType: optionalText(60),
   unitNotes: optionalText(),
 });
-const REGISTER_FIELDS = ["registrationType", "unitNumber", "floor", "unitType", "unitNotes"] as const;
+const REGISTER_FIELDS = ["registrationType", "unitNumber", "floor", "unitType", "unitNotes", "blockId"] as const;
 
 /**
  * Register Unit & Account. "Review & Continue" (step=review) carries out the whole registration and
@@ -39,7 +39,8 @@ export async function registerUnitAction(_: ActionState, form: FormData): Promis
     let unit: UnitInput | undefined;
     try {
       const u = parseForm(registerUnitSchema, form);
-      unit = { unitNumber: u.unitNumber, floor: u.floor, unitType: u.unitType, notes: u.unitNotes };
+      // A block of the selected property (checked on the server: same property, in use).
+      unit = { unitNumber: u.unitNumber, floor: u.floor, unitType: u.unitType, notes: u.unitNotes, blockId: String(form.get("blockId") ?? "") || null };
     } catch (e) {
       if (!(e instanceof z.ZodError)) throw e;
       issues.push(...e.issues);
@@ -56,22 +57,24 @@ export async function registerUnitAction(_: ActionState, form: FormData): Promis
       if (e instanceof DuplicateAccountError) return duplicateState(e);
       throw e;
     }
-  });
+  }, form);
   if (target) finish(target);
   return state ? { ...state, values: values() } : state;
 }
 
 /** The typed values, returned with a refused save so the form shows them again. */
 function submittedValues(form: FormData) {
-  return Object.fromEntries(["unitNumber", "floor", "unitType", "notes"].map((k) => [k, String(form.get(k) ?? "")]));
+  return Object.fromEntries(["unitNumber", "floor", "unitType", "notes", "blockId"].map((k) => [k, String(form.get(k) ?? "")]));
 }
 
 export async function updateUnitAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const state = await runAction(async (actor) => {
     const input = parseForm(unitSchema, form);
-    await updateUnit(actor, id, input);
+    // The block field is present only when the property has blocks: absent = unchanged.
+    const blockId = form.has("blockId") ? String(form.get("blockId") ?? "") || null : undefined;
+    await updateUnit(actor, id, { ...input, blockId });
     return "Unit updated.";
-  });
+  }, form);
   return state?.error ? { ...state, values: submittedValues(form) } : state;
 }
 
@@ -89,7 +92,7 @@ export async function retireUnitAction(id: string, _: ActionState, form: FormDat
   const text = (k: string) => String(form.get(k) ?? "").trim() || null;
   const state = await runAction(async (actor) => {
     await retireUnit(actor, id, { reason: String(form.get("reason") ?? ""), otherReason: text("otherReason"), notes: text("notes") });
-  });
+  }, form);
   if (state?.error) return { ...state, values: { reason: String(form.get("reason") ?? ""), otherReason: text("otherReason") ?? "", notes: text("notes") ?? "" } };
   finish(`/units/${id}?retired=1`);
 }
@@ -98,7 +101,7 @@ export async function retireUnitAction(id: string, _: ActionState, form: FormDat
 export async function returnUnitToUseAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const state = await runAction(async (actor) => {
     await returnUnitToUse(actor, id, String(form.get("reason") ?? "").trim() || null);
-  });
+  }, form);
   if (state?.error) return state;
   finish(`/units/${id}?returned=1`);
 }

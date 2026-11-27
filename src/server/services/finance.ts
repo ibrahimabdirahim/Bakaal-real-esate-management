@@ -9,6 +9,7 @@
 // credit or refund automatically (overpayment treatment is unresolved).
 
 import { db, type DbOrTx, type Tx } from "@/server/db";
+import { accountPropertyIds, canAccessProperty, propertyWhere, relationWhere, requireAccountAccess, requireRecordAccess, requireWorkingProperty, scopeIds } from "@/server/properties/access";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ChargeCategory } from "@/generated/prisma/enums";
 import { audit } from "@/server/audit";
@@ -52,6 +53,8 @@ export function summarizeInvoice(inv: InvoiceWithAmounts, today = todayISO()) {
     status: inv.status,
     party: inv.party,
     unit: inv.unit,
+    /** The invoice's property (multi-property). */
+    propertyId: inv.buildingId,
     agreementId: inv.agreementId,
     agreementType: inv.agreement?.type ?? null,
     periodStart: optionalFromDbDate(inv.periodStart),
@@ -99,6 +102,7 @@ export interface InvoiceListFilter {
 export async function listInvoices(actor: Actor, filter: InvoiceListFilter = {}) {
   requirePermission(actor, "invoices.view");
   const rows = await loadInvoices({
+    ...propertyWhere(actor),
     ...(filter.partyId ? { partyId: filter.partyId } : {}),
     ...(filter.status === "DRAFT" ? { status: "DRAFT" } : {}),
     ...(filter.unitId ? { unitId: filter.unitId } : {}),
@@ -150,12 +154,12 @@ export async function billingSummary(actor: Actor, period: { from: ISODate; to: 
   requirePermission(actor, "invoices.view");
   const today = todayISO();
   const [issued, inForce, payments] = await Promise.all([
-    loadInvoices({ status: "ISSUED" }),
+    loadInvoices({ status: "ISSUED", ...propertyWhere(actor) }),
     db.agreement.findMany({
-      where: { status: { not: "CANCELLED" }, startDate: { lte: toDbDate(today) }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(today) } }], party: { archivedAt: null } },
+      where: { status: { not: "CANCELLED" }, startDate: { lte: toDbDate(today) }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(today) } }], party: { archivedAt: null }, ...propertyWhere(actor) },
       select: { partyId: true, type: true },
     }),
-    can(actor.role, "payments.view") ? db.payment.findMany({ where: { status: "VERIFIED" }, select: { amount: true, allocations: { where: { reversedAt: null }, select: { amount: true } } } }) : Promise.resolve(null),
+    can(actor.role, "payments.view") ? db.payment.findMany({ where: { status: "VERIFIED", ...propertyWhere(actor) }, select: { amount: true, allocations: { where: { reversedAt: null }, select: { amount: true } } } }) : Promise.resolve(null),
   ]);
   const all = issued.map((i) => summarizeInvoice(i, today));
   const inPeriod = period ? all.filter((i) => {
@@ -197,7 +201,7 @@ export async function getInvoice(actor: Actor, id: string) {
       building: true,
     },
   });
-  if (!inv) return null;
+  if (!inv || !canAccessProperty(actor, inv.buildingId)) return null;
   const summary = summarizeInvoice({
     ...inv,
     allocations: inv.allocations.filter((a) => !a.reversedAt).map((a) => ({ amount: a.amount })),
@@ -214,8 +218,9 @@ export async function userNames(ids: (string | null | undefined)[]) {
 }
 
 /** Issued invoices of a party that still have a balance (for allocation), oldest billing period first. */
-export async function openInvoicesForParty(partyId: string) {
-  const rows = await loadInvoices({ partyId, status: "ISSUED" });
+/** Open issued invoices of an account, optionally in one property only (a payment settles invoices of its own property). */
+export async function openInvoicesForParty(partyId: string, propertyId?: string | null) {
+  const rows = await loadInvoices({ partyId, status: "ISSUED", ...(propertyId ? { buildingId: propertyId } : {}) });
   return rows.map((r) => summarizeInvoice(r)).filter((i) => i.balance > 0).sort(compareByBillingPeriod);
 }
 
@@ -251,7 +256,12 @@ export async function createManualInvoice(actor: Actor, input: ManualInvoiceInpu
   await checkLineCategories(db, input.lines, input.agreementId);
   // A Rent line names its billing month, and is refused if that month's rent is already billed.
   const rentMonth = await checkManualRent(db, input.lines, input.agreementId, input.rentMonth ?? null);
-  const building = await getBuilding();
+  // A manual invoice belongs to its unit's property (multi-property), which the actor must be able to reach.
+  const unitRow = await db.unit.findUnique({ where: { id: input.unitId }, select: { building: true } });
+  if (!unitRow) throw new BusinessError("Choose a unit.");
+  await requireWorkingProperty(actor, unitRow.building.id);
+  const building = unitRow.building;
+  if (building.status === "ARCHIVED") throw new BusinessError(`${building.code ?? building.name} is archived: no new invoices.`);
   const total = sumCents(input.lines.map((l) => l.amount));
   return manualRentGuard(input.agreementId, rentMonth, () => db.$transaction(async (tx) => {
     await lockActiveParty(tx, input.partyId);
@@ -393,6 +403,7 @@ async function checkLineCategories(tx: DbOrTx, lines: { category: string }[], ag
  */
 export async function issueManualInvoice(actor: Actor, id: string, self?: SelfException) {
   requirePermission(actor, "invoices.issue_manual");
+  await requireRecordAccess(actor, "invoice", id);
   const issueDate = todayISO();
   const draft = await db.invoice.findUnique({ where: { id }, select: { agreementId: true, periodStart: true } });
   return manualRentGuard(draft?.agreementId ?? null, draft?.periodStart ? fromDbDate(draft.periodStart) : null, () => db.$transaction(async (tx) => {
@@ -428,6 +439,7 @@ export async function issueManualInvoice(actor: Actor, id: string, self?: SelfEx
 
 export async function discardDraftInvoice(actor: Actor, id: string, reason: string | null = null) {
   requirePermission(actor, "invoices.create_manual");
+  await requireRecordAccess(actor, "invoice", id);
   return db.$transaction(async (tx) => {
     const inv = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { lines: true } });
     if (inv.status !== "DRAFT") throw new BusinessError("Only drafts can be discarded. Issued invoices are corrected with a credit note.");
@@ -466,6 +478,7 @@ async function lockInvoiceAmounts(tx: Tx, invoiceId: string) {
 /** Reduces an issued invoice's balance with a traceable credit note (never by editing it). */
 export async function createCreditNote(actor: Actor, invoiceId: string, amount: Cents, reason: string) {
   requirePermission(actor, "credits.create");
+  await requireRecordAccess(actor, "invoice", invoiceId);
   if (!reason.trim()) throw new BusinessError("A reason is required for a credit note.");
   return db.$transaction(async (tx) => {
     const { inv, balance } = await lockInvoiceAmounts(tx, invoiceId);
@@ -497,6 +510,7 @@ export interface PaymentInput {
 export async function listCreditNotes(actor: Actor, filter: { q?: string; from?: ISODate; to?: ISODate } = {}) {
   requirePermission(actor, "invoices.view");
   const notes = await db.creditNote.findMany({
+    where: relationWhere(actor, "invoice"),
     include: { invoice: { select: { id: true, number: true, party: { select: { id: true, displayName: true } }, unit: { select: { unitNumber: true } } } } },
     orderBy: { createdAt: "desc" },
   });
@@ -532,11 +546,21 @@ export async function recordPayment(
   if (wanted.length) requirePermission(actor, "payments.allocate");
   if (new Set(wanted.map((a) => a.invoiceId)).size !== wanted.length) throw new BusinessError("Each invoice can appear only once.");
   if (input.receivedDate > todayISO()) throw new BusinessError("The received date cannot be in the future.");
-  const building = await getBuilding();
+  // A payment is recorded in the selected property; the account must have records there (decision D6:
+  // money for two properties is two payments). Scripts and tests without a session use the first building.
+  const building = await getBuilding(actor);
+  if (building.status === "ARCHIVED") throw new BusinessError(`${building.code ?? building.name} is archived: no new payments.`);
+  // An account the actor cannot see is "not found" (nothing about it is revealed).
+  if (actor.propertyId !== undefined) await requireAccountAccess(actor, input.partyId);
   const reference = input.reference.trim().toUpperCase();
   try {
     return await db.$transaction(async (tx) => {
-      await lockActiveParty(tx, input.partyId);
+      await lockActiveParty(tx, input.partyId); // refuses an archived account, as before
+      const props = actor.propertyId !== undefined ? await accountPropertyIds(input.partyId, tx) : null;
+      // An account with no property yet (only possible outside the application) may receive its first payment here.
+      if (props && props.length > 0 && !props.includes(building.id)) {
+        throw new BusinessError(`This account has no agreement, invoice or payment in ${building.code ?? building.name}. Record the payment in the account's property.`);
+      }
       const p = await tx.payment.create({
         data: {
           buildingId: building.id,
@@ -578,13 +602,14 @@ export async function listPayments(actor: Actor, filter: { status?: string; part
   requirePermission(actor, "payments.view");
   const rows = await db.payment.findMany({
     where: {
+      ...propertyWhere(actor),
       ...(filter.status ? { status: filter.status as "PENDING" } : {}),
       ...(filter.partyId ? { partyId: filter.partyId } : {}),
       ...(filter.q ? { OR: [{ reference: { contains: filter.q, mode: "insensitive" } }, { receiptNumber: { contains: filter.q, mode: "insensitive" } }, { party: { displayName: { contains: filter.q, mode: "insensitive" } } }] } : {}),
       ...(filter.from || filter.to ? { receivedDate: { ...(filter.from ? { gte: toDbDate(filter.from) } : {}), ...(filter.to ? { lte: toDbDate(filter.to) } : {}) } } : {}),
     },
     include: {
-      party: { select: { id: true, displayName: true, agreements: { where: { status: "ACTIVE" }, select: { unit: { select: { id: true, unitNumber: true } } } } } },
+      party: { select: { id: true, displayName: true, agreements: { where: { status: "ACTIVE" }, select: { buildingId: true, unit: { select: { id: true, unitNumber: true } } } } } },
       allocations: { where: { reversedAt: null }, select: { amount: true, invoice: { select: { id: true, number: true, unit: { select: { id: true, unitNumber: true } } } } } },
     },
     orderBy: [{ receivedDate: "desc" }, { recordedAt: "desc" }],
@@ -594,7 +619,7 @@ export async function listPayments(actor: Actor, filter: { status?: string; part
     const allocated = sumCents(p.allocations.map((a) => cents(a.amount)!));
     // A payment has no unit of its own: the units of the invoices it paid, otherwise the account's units in force.
     const paidUnits = p.allocations.map((a) => a.invoice.unit);
-    const units = [...new Map((paidUnits.length ? paidUnits : agreements.map((a) => a.unit)).map((u) => [u.id, u])).values()];
+    const units = [...new Map((paidUnits.length ? paidUnits : agreements.filter((a) => a.buildingId === p.buildingId).map((a) => a.unit)).map((u) => [u.id, u])).values()];
     const invoices = [...new Map(p.allocations.map((a) => [a.invoice.id, { id: a.invoice.id, number: a.invoice.number }])).values()];
     return { ...p, party, units, invoices, amountCents: amount, allocated, unallocated: p.status === "VERIFIED" ? amount - allocated : 0 };
   });
@@ -606,7 +631,7 @@ export async function getPayment(actor: Actor, id: string) {
     where: { id },
     include: { party: true, building: true, allocations: { include: { invoice: { include: { unit: true } } }, orderBy: { createdAt: "asc" } } },
   });
-  if (!p) return null;
+  if (!p || !canAccessProperty(actor, p.buildingId)) return null;
   const amount = cents(p.amount)!;
   const allocated = sumCents(p.allocations.filter((a) => !a.reversedAt).map((a) => cents(a.amount)!));
   const users = await userNames([p.recordedById, p.verifiedById, p.rejectedById, p.reversedById, ...p.allocations.map((a) => a.createdById)]);
@@ -616,6 +641,7 @@ export async function getPayment(actor: Actor, id: string) {
 /** Verifies a pending payment and issues its receipt. Uploaded proof alone is not confirmation. */
 export async function verifyPayment(actor: Actor, id: string) {
   requirePermission(actor, "payments.verify");
+  await requireRecordAccess(actor, "payment", id);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${id} FOR UPDATE`;
     const p = await tx.payment.findUniqueOrThrow({ where: { id } });
@@ -637,11 +663,11 @@ export const SELF_VERIFY_MIN_REASON = SELF_EXCEPTION_MIN_REASON;
  * pending payment they recorded. Other verifiers being available does not block it, but they are
  * counted, shown and audited, because independent verification is still preferred.
  */
-export async function selfVerificationEligibility(actor: Actor, payment: { status: string; recordedById: string }) {
+export async function selfVerificationEligibility(actor: Actor, payment: { status: string; recordedById: string; buildingId?: string }) {
   if (!can(actor.role, "approvals.self_exception") || !can(actor.role, "payments.verify")) return { eligible: false as const, others: 0, why: "Only a System Administrator can use the self-verification exception." };
   if (payment.status !== "PENDING") return { eligible: false as const, others: 0, why: "Only a pending payment can be verified." };
   if (payment.recordedById !== actor.id) return { eligible: false as const, others: 0, why: "You did not record this payment; verify it normally." };
-  const others = await otherHolders(db, actor.id, "payments.verify");
+  const others = await otherHolders(db, actor.id, "payments.verify", payment.buildingId);
   return {
     eligible: true as const,
     others,
@@ -658,6 +684,7 @@ export async function selfVerificationEligibility(actor: Actor, payment: { statu
  */
 export async function verifyPaymentSelf(actor: Actor, id: string, input: SelfException) {
   requirePermission(actor, "payments.verify");
+  await requireRecordAccess(actor, "payment", id);
   const reason = checkSelfException(actor, input);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${id} FOR UPDATE`;
@@ -679,7 +706,7 @@ export async function verifyPaymentSelf(actor: Actor, id: string, input: SelfExc
         recordedAt: p.recordedAt,
         verifiedById: actor.id,
         verifiedAt,
-        otherActiveVerifiers: await otherHolders(tx, actor.id, "payments.verify"),
+        otherActiveVerifiers: await otherHolders(tx, actor.id, "payments.verify", p.buildingId),
         partyId: p.partyId,
         method: p.method,
         reference: p.reference,
@@ -700,6 +727,7 @@ export async function selfVerificationRecord(actor: Actor, paymentId: string) {
 
 export async function rejectPayment(actor: Actor, id: string, reason: string) {
   requirePermission(actor, "payments.verify");
+  await requireRecordAccess(actor, "payment", id);
   if (!reason.trim()) throw new BusinessError("A reason is required to reject a payment.");
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${id} FOR UPDATE`;
@@ -718,6 +746,7 @@ export async function rejectPayment(actor: Actor, id: string, reason: string) {
  */
 export async function allocatePayment(actor: Actor, paymentId: string, allocations: { invoiceId: string; amount: Cents }[]) {
   requirePermission(actor, "payments.allocate");
+  await requireRecordAccess(actor, "payment", paymentId);
   const wanted = allocations.filter((a) => a.amount > 0);
   if (wanted.length === 0) throw new BusinessError("Enter an amount to allocate to at least one invoice.");
   if (new Set(wanted.map((a) => a.invoiceId)).size !== wanted.length) throw new BusinessError("Each invoice can appear only once.");
@@ -736,6 +765,7 @@ async function applyAllocations(tx: Tx, actor: Actor, paymentId: string, wanted:
     const { inv, balance } = await lockInvoiceAmounts(tx, a.invoiceId);
     if (inv.status !== "ISSUED") throw new BusinessError("Payments can only be allocated to issued invoices.");
     if (inv.partyId !== p.partyId) throw new BusinessError(`Invoice ${inv.number} belongs to a different account.`);
+    if (inv.buildingId !== p.buildingId) throw new BusinessError(`Invoice ${inv.number} belongs to another property: a payment settles invoices of its own property only.`);
     if (a.amount > balance) throw new BusinessError(`${formatMoney(a.amount)} is more than the ${formatMoney(balance)} outstanding on ${inv.number}.`);
     await tx.paymentAllocation.create({ data: { paymentId, invoiceId: a.invoiceId, amount: centsToDecimalString(a.amount), createdById: actor.id } });
   }
@@ -751,6 +781,7 @@ async function applyAllocations(tx: Tx, actor: Actor, paymentId: string, wanted:
 /** Reverses a verified payment (e.g. a bounced transfer). Its allocations are reversed too. */
 export async function reversePayment(actor: Actor, id: string, reason: string) {
   requirePermission(actor, "payments.reverse");
+  await requireRecordAccess(actor, "payment", id);
   if (!reason.trim()) throw new BusinessError("A reason is required to reverse a payment.");
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${id} FOR UPDATE`;
@@ -764,10 +795,12 @@ export async function reversePayment(actor: Actor, id: string, reason: string) {
   });
 }
 
-export async function partyFinancialSummary(partyId: string) {
+/** An account's issued invoices and payments, optionally limited to some properties (null = all). */
+export async function partyFinancialSummary(partyId: string, propertyIds: string[] | null = null) {
+  const inProps = propertyIds ? { buildingId: { in: propertyIds } } : {};
   const [invoices, payments] = await Promise.all([
-    loadInvoices({ partyId, status: "ISSUED" }),
-    db.payment.findMany({ where: { partyId }, include: { allocations: { where: { reversedAt: null } } }, orderBy: { receivedDate: "desc" } }),
+    loadInvoices({ partyId, status: "ISSUED", ...inProps }),
+    db.payment.findMany({ where: { partyId, ...inProps }, include: { allocations: { where: { reversedAt: null } } }, orderBy: { receivedDate: "desc" } }),
   ]);
   const inv = invoices.map((i) => summarizeInvoice(i));
   const invoiceBalances = sumCents(inv.map((i) => i.balance));
@@ -788,7 +821,9 @@ export async function partyFinancialSummary(partyId: string) {
  */
 export async function accountBalance(actor: Actor, partyId: string) {
   requirePermission(actor, "invoices.view");
-  const s = await partyFinancialSummary(partyId);
+  await requireAccountAccess(actor, partyId);
+  // The balance within the actor's property scope (an account is global; balances are per property).
+  const s = await partyFinancialSummary(partyId, scopeIds(actor));
   return {
     outstanding: s.invoiceBalances,
     unallocated: s.unallocated,

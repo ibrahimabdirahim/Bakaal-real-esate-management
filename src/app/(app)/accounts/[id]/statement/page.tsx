@@ -1,3 +1,5 @@
+import { DocumentHeader } from "@/components/document-header";
+import { propertyIdentity } from "@/server/properties/identity";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/server/auth/session";
 import { getParty } from "@/server/services/property";
@@ -20,6 +22,8 @@ export default async function StatementPage({ params, searchParams }: PageProps<
   const from = typeof sp.from === "string" && isISODate(sp.from) ? sp.from : addMonths(monthStart(today), -5);
   const to = typeof sp.to === "string" && isISODate(sp.to) ? sp.to : today;
   const s = await accountStatement(actor, id, from, to);
+  // Whose figures: an account is global, its statement covers the selected property (or the portfolio).
+  const who = await propertyIdentity(actor);
 
   return (
     <>
@@ -31,6 +35,13 @@ export default async function StatementPage({ params, searchParams }: PageProps<
             <FilterInput label="To" name="to" type="date" defaultValue={to} />
             <FilterSubmit />
           </FilterBar>
+        </div>
+        <div data-statement-property={who.code ?? who.scope}>
+          <DocumentHeader property={who}>
+            <p className="text-lg font-semibold tracking-wide text-primary-700">ACCOUNT STATEMENT</p>
+            <p className="font-medium">{data.party.displayName}</p>
+            {who.scope === "PORTFOLIO" && <p className="text-xs text-slate-500">Every property you can access</p>}
+          </DocumentHeader>
         </div>
         <p className="mb-3 text-sm text-slate-600">{formatDate(from)} to {formatDate(to)}</p>
         <Table head={["Entry date", "Billing period", "Type", "Reference", "Description", "Charges", "Payments / credits", "Balance"]}>

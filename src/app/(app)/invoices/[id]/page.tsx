@@ -1,10 +1,12 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
+import { DocumentHeader } from "@/components/document-header";
+import { identityOf } from "@/server/properties/identity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
 import { findDiscardedInvoice, getInvoice } from "@/server/services/finance";
 import { cents } from "@/server/services/common";
-import { BrandLogo } from "@/components/brand";
 import { Badge, Card, DescriptionList, Money, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { ActionForm, DeleteButton, SubmitButton, TextInput } from "@/components/forms";
 import { SelfApprovalForm } from "@/components/self-approval-form";
@@ -41,6 +43,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={inv.buildingId} path={`/invoices/${id}`} />
       <PageHeader icon={FileText}
         title={isDraft ? "Draft invoice (not issued)" : `Invoice ${inv.number}`}
         back={{ href: "/invoices", label: "Invoices" }}
@@ -64,18 +67,14 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
 
       <Card>
-        <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row">
-          <div>
-            <BrandLogo width={110} />
-            <p className="text-sm text-slate-600">{inv.building.name}</p>
-            {inv.building.address && <p className="text-sm text-slate-600">{inv.building.address}</p>}
-          </div>
-          <div className="text-sm sm:text-right">
-            <p className="font-semibold">Billed to</p>
-            <p><Link href={`/accounts/${inv.partyId}`} className="text-primary-600 hover:underline">{inv.party.displayName}</Link></p>
-            <p>Unit {inv.unit.unitNumber}</p>
-          </div>
-        </div>
+        {/* The invoice's own property (not the one selected in the top bar). */}
+        <DocumentHeader property={identityOf(inv.building)}>
+          <p className="text-lg font-semibold tracking-wide text-primary-700">INVOICE</p>
+          {inv.number && <p>No. {inv.number}</p>}
+          <p className="mt-2 font-semibold">Billed to</p>
+          <p><Link href={`/accounts/${inv.partyId}`} className="text-primary-600 hover:underline">{inv.party.displayName}</Link></p>
+          <p>Unit {inv.unit.unitNumber}</p>
+        </DocumentHeader>
         <DescriptionList
           items={[
             ["Invoice number", inv.number ?? "Assigned when issued"],

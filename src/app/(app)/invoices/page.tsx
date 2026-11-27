@@ -6,6 +6,7 @@ import { RowActions } from "@/components/row-actions";
 import { invoiceActions } from "../finance/record-actions";
 import { Suspense } from "react";
 import { requirePage } from "@/server/auth/session";
+import { propertyLabels } from "@/components/property-tag";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { can } from "@/server/auth/permissions";
 import type { Actor } from "@/server/auth/actor";
@@ -57,6 +58,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 async function Invoices({ actor, sp }: { actor: Actor; sp: Record<string, string | string[] | undefined> }) {
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
   const today = todayISO();
+  const labels = await propertyLabels(actor);
   const current = monthStart(today);
   const months = Array.from({ length: 24 }, (_, i) => addMonths(current, -i));
   // Billing period: the chosen month, or "all". Opened with no filters it is the current month; a link with
@@ -229,7 +231,7 @@ async function Invoices({ actor, sp }: { actor: Actor; sp: Record<string, string
               <Td className={cell}><Link href={`/invoices/${i.id}`} className="font-medium whitespace-nowrap text-primary-600 hover:underline">{i.number ?? "Draft"}</Link></Td>
               <Td className={`${cell} sm:min-w-32 sm:whitespace-normal!`}>
                 <Link href={`/invoices?partyId=${i.party.id}&period=all`} className="font-medium text-ink hover:underline">{i.party.displayName}</Link>
-                <span className="block text-xs text-muted">{canUnits ? <Link href={`/units/${i.unit.id}`} className="hover:underline">{`Unit ${i.unit.unitNumber}`}</Link> : `Unit ${i.unit.unitNumber}`}</span>
+                <span className="block text-xs text-muted">{canUnits ? <Link href={`/units/${i.unit.id}`} className="hover:underline">{`Unit ${i.unit.unitNumber}`}</Link> : `Unit ${i.unit.unitNumber}`}{labels ? ` · ${labels.get(i.propertyId) ?? ""}` : ""}</span>
               </Td>
               <Td className={cell}>{i.periodStart ? shortMonth(i.periodStart) : "Manual"}</Td>
               <Td className={cell}>{formatDate(i.dueDate)}</Td>

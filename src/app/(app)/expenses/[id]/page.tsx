@@ -1,3 +1,5 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
+import { formatMoney } from "@/lib/money";
 import Link from "next/link";
 import { DocumentsCard } from "../../documents/documents-card";
 import { notFound, redirect } from "next/navigation";
@@ -38,6 +40,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={e.buildingId} path={`/expenses/${id}`} />
       <PageHeader icon={Receipt} title={`Expense ${e.number}`} back={{ href: "/expenses", label: "Expenses" }} description={<StatusBadge kind="expense" status={e.status} />} />
       <ApprovedNotice kind="expense" show={sp.approved === "1" && e.status === "APPROVED"} />
       {selfDecided && (
@@ -48,6 +51,10 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
       <Card title="Details">
         <DescriptionList
           items={[
+            ["Property", e.building ? `${e.building.code ? `${e.building.code} · ` : ""}${e.building.name}` : "Organization (head office)"],
+            ...(e.allocations.length
+              ? ([["Shared across", <span key="s" data-expense-allocations>{e.allocations.map((x) => `${x.building.code ?? x.building.name}: ${formatMoney(cents(x.amount)!)}`).join(" · ")}</span>]] as [string, React.ReactNode][])
+              : []),
             ["Category", EXPENSE_CATEGORY_LABELS[e.category]],
             ["Payee", e.payee],
             ["Amount", <Money key="a" cents={cents(e.amount)} />],
@@ -102,7 +109,8 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           <ExpenseForm
             action={updateExpenseAction.bind(null, e.id)}
             allowSalaries={can(actor.role, "salary.view")}
-            {...await expenseFormOptions()}
+            {...await expenseFormOptions(actor)}
+            organization={false}
             defaults={{
               category: e.category,
               payee: e.payee,

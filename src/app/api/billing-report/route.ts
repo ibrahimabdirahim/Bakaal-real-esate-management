@@ -1,11 +1,14 @@
 import { getActor } from "@/server/auth/session";
-import { PermissionError } from "@/server/auth/actor";
+import { PermissionError, PropertyAccessError } from "@/server/auth/actor";
 import { listInvoices } from "@/server/services/finance";
 import { audit } from "@/server/audit";
 import { db } from "@/server/db";
 import { centsToDecimalString } from "@/lib/money";
 import { isISODate, todayISO } from "@/lib/dates";
-import { toCsv } from "@/lib/csv";
+import { toCsvWithContext } from "@/lib/csv";
+import { propertyIdentity } from "@/server/properties/identity";
+import { propertyLabels } from "@/components/property-tag";
+import { csvIdentityLines, propertyTitle, reportFileName } from "@/lib/report-doc";
 
 // Billing report (F65): every invoice of the billing period (or all), one row each, from the same
 // list and figures as Billing & Payments. Opens in Excel. Needs invoices.view; the export is audited.
@@ -23,9 +26,15 @@ export async function GET(request: Request) {
   try {
     const rows = await listInvoices(actor, { from, to, sort: "oldest" });
     const m = centsToDecimalString;
-    const csv = toCsv(
-      ["Invoice", "Account", "Account type", "Unit", "Charges", "Billing period", "Invoice date", "Due date", "Amount", "Paid (allocated)", "Credited", "Outstanding", "Status", "Past due"],
+    // Whose invoices (from the database); in "All properties" each row also names its property.
+    const who = await propertyIdentity(actor);
+    const labels = await propertyLabels(actor);
+    const period = from && to ? `${from} to ${to}` : "All periods";
+    const csv = toCsvWithContext(
+      csvIdentityLines(who, "Billing report", period, todayISO()),
+      [...(labels ? ["Property"] : []), "Invoice", "Account", "Account type", "Unit", "Charges", "Billing period", "Invoice date", "Due date", "Amount", "Paid (allocated)", "Credited", "Outstanding", "Status", "Past due"],
       rows.map((i) => [
+        ...(labels ? [labels.get(i.propertyId) ?? ""] : []),
         i.number ?? "Draft",
         i.party.displayName,
         i.agreementType ? ACCOUNT_TYPE[i.agreementType] : "No agreement",
@@ -42,16 +51,18 @@ export async function GET(request: Request) {
         i.dueState === "OVERDUE" || i.dueState === "PAST_DUE_GRACE_UNKNOWN" || i.dueState === "WITHIN_GRACE" ? "Yes" : "No",
       ]),
     );
-    await audit(db, actor, { action: "report.export", entityType: "Report", entityId: "billing", summary: `Exported the billing report (${from && to ? `${from} to ${to}` : "all periods"}, ${rows.length} invoices)` });
+    await audit(db, actor, { action: "report.export", entityType: "Report", entityId: "billing", summary: `Exported the billing report (${from && to ? `${from} to ${to}` : "all periods"}, ${rows.length} invoices), ${propertyTitle(who)}` });
     return new Response(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="bakaal-billing-${from ? from.slice(0, 7) : "all"}-${todayISO()}.csv"`,
+        "Content-Disposition": `attachment; filename="${reportFileName(who, `Billing ${from ? from.slice(0, 7) : "all"}`, todayISO(), "csv")}"`,
         "Cache-Control": "no-store",
       },
     });
   } catch (e) {
     if (e instanceof PermissionError) return new Response("Not permitted", { status: 403 });
+    // A record of a property the reader cannot reach: "not found", never a server error (audit FSA-04).
+    if (e instanceof PropertyAccessError) return new Response("Not found", { status: 404 });
     throw e;
   }
 }

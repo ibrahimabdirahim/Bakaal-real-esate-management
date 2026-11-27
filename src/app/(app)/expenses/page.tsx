@@ -6,7 +6,6 @@ import { canDecideExpense, listExpenses } from "@/server/services/operations";
 import { cents } from "@/server/services/common";
 import { ButtonLink, CollapsibleCard, FilterBar, FilterPills, FilterInput, FilterSelect, FilterSubmit, Money, Notice, PageHeader, Pagination, Table, Td } from "@/components/ui";
 import { RowActions, type RowAction } from "@/components/row-actions";
-import { findBuilding } from "@/server/services/common";
 import { sumCents } from "@/lib/money";
 import type { Actor } from "@/server/auth/actor";
 import { StatusBadge } from "@/components/status";
@@ -42,7 +41,6 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   // Summary (F35 rules): costs are approved or paid expenses; drafts, pending and rejected ones are not costs.
   const amountOf = (st: string[]) => sumCents(everyStatus.filter((e) => st.includes(e.status)).map((e) => cents(e.amount)!));
   const summary = { total: amountOf(["APPROVED", "PAID"]), paid: amountOf(["PAID"]), unpaid: amountOf(["APPROVED"]), awaiting: amountOf(["SUBMITTED"]) };
-  const building = await findBuilding();
   const countOf = (st: string) => everyStatus.filter((e) => (st === "COSTS" ? e.status === "APPROVED" || e.status === "PAID" : e.status === st)).length;
   const withStatus = (st: string) => {
     const qs = new URLSearchParams(Object.entries({ status: st, category, from: from ?? "", to: to ?? "", basis: from || to ? basis : "" }).filter(([, v]) => v) as [string, string][]);
@@ -99,7 +97,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                 {formatDate(expenseServiceDate(e))}
                 <span className="block text-xs text-muted">{e.number}{e.status === "PAID" ? ` · paid ${formatDate(expensePaidDate(e))}` : ""}</span>
               </Td>
-              <Td>{e.workOrder?.unit ? <Link href={`/units/${e.workOrder.unit.id}`} className="hover:underline">{e.workOrder.unit.unitNumber}</Link> : (building?.name ?? "Building")}</Td>
+              <Td>{e.workOrder?.unit ? <Link href={`/units/${e.workOrder.unit.id}`} className="hover:underline">{e.workOrder.unit.unitNumber}</Link> : (e.building ? `${e.building.code ?? ""} ${e.building.name}`.trim() : `Organization${e._count.allocations ? " (shared)" : ""}`)}</Td>
               <Td wrap className="max-w-64">
                 {EXPENSE_CATEGORY_LABELS[e.category]}
                 <span className="block truncate text-xs text-muted" title={`${e.payee} — ${e.description}`}>{`${e.payee} · ${e.description}`}</span>

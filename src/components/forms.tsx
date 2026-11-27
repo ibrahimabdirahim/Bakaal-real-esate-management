@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
+import { usePropertyContext } from "@/components/property-context";
+import { CONTEXT_FIELD, SUBMISSION_FIELD } from "@/lib/form-guard";
 import { DELETE_LABEL, DELETE_TITLE, deleteMessage } from "@/lib/delete-confirm";
 import { useFormStatus } from "react-dom";
 import { AlertCircle, CheckCircle2, KeyRound, Loader2, TriangleAlert } from "lucide-react";
@@ -24,12 +26,28 @@ export function ActionForm({
   className?: string;
 }) {
   const [state, formAction] = useActionState(action, undefined);
+  const property = usePropertyContext();
+  // Duplicate-submission token (checked by the server, src/server/action.ts). It lives in the hidden input
+  // itself: renewed after mount (a server-rendered random value would not match the browser's), after every
+  // answer, and shortly after each submit (a save may redirect back to this same page). A repeated click or a
+  // resent request inside that window carries the same token and is refused by the server.
+  const tokenRef = useRef<HTMLInputElement>(null);
+  const renew = () => {
+    if (tokenRef.current) tokenRef.current.value = newToken();
+  };
+  useEffect(renew, [state]);
   return (
-    <form action={formAction} className={className}>
+    <form action={formAction} onSubmit={() => setTimeout(renew, 2000)} className={className}>
+      {property !== undefined && <input type="hidden" name={CONTEXT_FIELD} value={property} />}
+      <input ref={tokenRef} type="hidden" name={SUBMISSION_FIELD} defaultValue="" />
       <FormMessage state={state} />
       <FieldErrors.Provider value={state?.fieldErrors}>{typeof children === "function" ? children(state) : children}</FieldErrors.Provider>
     </form>
   );
+}
+
+function newToken(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export function FormMessage({ state }: { state: ActionState }) {

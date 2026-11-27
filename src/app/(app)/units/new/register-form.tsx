@@ -8,7 +8,7 @@ import { UnitTypePicker } from "@/components/unit-type-picker";
 import type { ActionState } from "@/server/action";
 import { formatDate, isISODate } from "@/lib/dates";
 import { formatMoney, tryCents } from "@/lib/money";
-import { AccountFields, ACCOUNT_TYPE_TITLES, BillNowOption, Section, type AccountTypeValue } from "../../accounts/new/account-create-form";
+import { AccountFields, BillNowOption, ManagedByContext, Section, useAccountTypeTitle, type AccountTypeValue } from "../../accounts/new/account-create-form";
 import { DuplicateError } from "../../accounts/party-form";
 import { registerUnitAction } from "../actions";
 
@@ -26,13 +26,20 @@ const MODES: { value: Mode; title: string; text: string; icon: typeof Home }[] =
  * will be registered, and "Confirm Registration" saves it. The fields stay on the page (hidden) while
  * reviewing, so going back keeps everything and confirming sends exactly what was checked.
  */
-export function RegisterForm(props: { buildingName: string; capacity: Capacity | null; canAccount: boolean; canEditSensitive: boolean; maxBytes: number; billMonth: string | null; unitTypes: string[]; canAddType: boolean }) {
-  return <ActionForm action={registerUnitAction} className="space-y-4">{(state) => <RegisterBody state={state} {...props} />}</ActionForm>;
+export function RegisterForm(props: { propertyName: string; buildingName: string; blocks: { id: string; name: string }[]; capacity: Capacity | null; canAccount: boolean; canEditSensitive: boolean; maxBytes: number; billMonth: string | null; unitTypes: string[]; canAddType: boolean }) {
+  // The selected property's name in the account types ("Purchased Unit Managed by <property>"); display only.
+  const { propertyName, ...rest } = props;
+  return (
+    <ManagedByContext.Provider value={propertyName}>
+      <ActionForm action={registerUnitAction} className="space-y-4">{(state) => <RegisterBody state={state} {...rest} />}</ActionForm>
+    </ManagedByContext.Provider>
+  );
 }
 
 function RegisterBody({
   state,
-  buildingName,
+  buildingName: propertyLabel,
+  blocks,
   capacity,
   canAccount,
   canEditSensitive,
@@ -45,6 +52,8 @@ function RegisterBody({
   unitTypes: string[];
   canAddType: boolean;
   buildingName: string;
+  /** The selected property's blocks in use (multi-property); the block field shows only when there are some. */
+  blocks: { id: string; name: string }[];
   capacity: Capacity | null;
   canAccount: boolean;
   canEditSensitive: boolean;
@@ -55,6 +64,9 @@ function RegisterBody({
   const [mode, setMode] = useState<Mode>(canAccount && v?.registrationType !== "UNIT_ONLY" ? "UNIT_AND_ACCOUNT" : "UNIT_ONLY");
   // The live summary: what the fields hold now (read from the form; nothing is calculated).
   const [snap, setSnap] = useState<Record<string, string>>(v ?? {});
+  // The property (and block) the unit is registered in, as the summary and review show it.
+  const blockName = blocks.find((b) => b.id === snap.blockId)?.name;
+  const buildingName = blockName ? `${propertyLabel} · ${blockName}` : propertyLabel;
   const box = useRef<HTMLDivElement>(null);
   const readNow = () => {
     const form = box.current?.closest("form");
@@ -130,9 +142,19 @@ function RegisterBody({
                 <UnitTypePicker id="unitType" name="unitType" options={unitTypes} defaultValue={v?.unitType ?? ""} canAdd={canAddType} placeholder="Select unit type (optional)" invalid={!!state?.fieldErrors?.unitType} />
               </Field>
               <div>
-                <p className="text-sm font-medium text-slate-700">Building</p>
-                <p className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{buildingName}</p>
+                <p className="text-sm font-medium text-slate-700">Property</p>
+                <p className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" data-register-property>{propertyLabel}</p>
               </div>
+              {blocks.length > 0 && (
+                <Field label="Block" name="blockId">
+                  <select id="blockId" name="blockId" defaultValue={v?.blockId ?? ""} className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500 focus:outline-none">
+                    <option value="">No block</option>
+                    {blocks.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <div className="sm:col-span-2">
                 <TextArea label="Unit notes" name="unitNotes" rows={2} maxLength={2000} defaultValue={v?.unitNotes ?? ""} placeholder="Optional" />
               </div>
@@ -231,9 +253,10 @@ function Rows({ rows }: { rows: [string, string][] }) {
 const subhead = "mt-3 mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase";
 
 function Summary({ snap: s, mode, buildingName }: { snap: Record<string, string>; mode: Mode; buildingName: string }) {
+  const typeTitle = useAccountTypeTitle();
   const type = (s.accountType || "TENANT") as AccountTypeValue;
-  const unit = [["Unit", s.unitNumber], ["Floor", s.floor], ["Type", s.unitType], ["Building", buildingName]].filter(([, x]) => x) as [string, string][];
-  const account = [["Type", ACCOUNT_TYPE_TITLES[type]], ["Name", s.displayName], ["Phone", s.phone]].filter(([, x]) => x) as [string, string][];
+  const unit = [["Unit", s.unitNumber], ["Floor", s.floor], ["Type", s.unitType], ["Property", buildingName]].filter(([, x]) => x) as [string, string][];
+  const account = [["Type", typeTitle(type)], ["Name", s.displayName], ["Phone", s.phone]].filter(([, x]) => x) as [string, string][];
   const agreement = agreementRows(s, type, false);
   return (
     <div data-registration-summary>
@@ -259,6 +282,7 @@ function Summary({ snap: s, mode, buildingName }: { snap: Record<string, string>
 
 /** The review step: everything that will be registered, after the server checked it all. */
 function Review({ snap: s, mode, buildingName, notes }: { snap: Record<string, string>; mode: Mode; buildingName: string; notes: string[] }) {
+  const typeTitle = useAccountTypeTitle();
   const type = (s.accountType || "TENANT") as AccountTypeValue;
   const charges = Object.keys(s)
     .map((k) => k.match(/^charge(\d+)Description$/)?.[1])
@@ -280,13 +304,13 @@ function Review({ snap: s, mode, buildingName, notes }: { snap: Record<string, s
       <div className="grid grid-cols-1 gap-x-8 gap-y-2 p-5 md:grid-cols-2">
         <div>
           <p className={subhead}>Unit</p>
-          <Rows rows={[["Unit", s.unitNumber], ["Floor", s.floor], ["Type", s.unitType], ["Building", buildingName], ["Notes", s.unitNotes]].filter(([, x]) => x) as [string, string][]} />
+          <Rows rows={[["Unit", s.unitNumber], ["Floor", s.floor], ["Type", s.unitType], ["Property", buildingName], ["Notes", s.unitNotes]].filter(([, x]) => x) as [string, string][]} />
         </div>
         {mode === "UNIT_AND_ACCOUNT" && (
           <>
             <div>
               <p className={subhead}>Account</p>
-              <Rows rows={[["Type", ACCOUNT_TYPE_TITLES[type]], ["Name", s.displayName], ["Phone", s.phone], ["E-mail", s.email], ["ID / registration", s.idNumber]].filter(([, x]) => x) as [string, string][]} />
+              <Rows rows={[["Type", typeTitle(type)], ["Name", s.displayName], ["Phone", s.phone], ["E-mail", s.email], ["ID / registration", s.idNumber]].filter(([, x]) => x) as [string, string][]} />
             </div>
             <div>
               <p className={subhead}>{type === "TENANT" ? "Rental agreement" : type === "OWNER" ? "Ownership record" : "Ownership and management agreement"}</p>

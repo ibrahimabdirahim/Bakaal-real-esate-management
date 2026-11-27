@@ -34,7 +34,7 @@ export function ReportFilters({ report, fields, applied, downloadQuery, canDownl
       <input type="hidden" name="report" value={report} />
       <input type="hidden" name="run" value="1" />
       {fields.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {fields.map((f) => (
             <div key={f.name}>
               <label htmlFor={`f-${f.name}`} className="block text-sm font-medium text-slate-700">
@@ -55,8 +55,11 @@ export function ReportFilters({ report, fields, applied, downloadQuery, canDownl
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
         <Submit />
+        {/* Exports: the results shown, from the same calculation (available once a report is generated). */}
+        <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
+        <span className="text-xs font-semibold tracking-wide text-muted uppercase">Export</span>
         {canDownload && !changed ? (
           <>
             <a href={`/reports/download?${downloadQuery}&format=pdf`} className={dl} data-download="pdf"><Download className="size-4" aria-hidden /> Export PDF</a>

@@ -1,3 +1,4 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
 import Link from "next/link";
 import { DocumentsCard } from "../../documents/documents-card";
 import { notFound } from "next/navigation";
@@ -33,6 +34,7 @@ export default async function WorkOrderPage({ params, searchParams }: PageProps<
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={w.buildingId} path={`/maintenance/${id}`} />
       <PageHeader icon={Wrench}
         title={`${w.number}: ${w.title}`}
         back={{ href: "/maintenance", label: "Maintenance" }}

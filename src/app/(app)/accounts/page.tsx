@@ -1,3 +1,4 @@
+import { findBuilding } from "@/server/services/common";
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { Plus, Users } from "lucide-react";
@@ -27,11 +28,13 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
     const qs = new URLSearchParams(Object.entries({ type: t, q, archived: showArchived ? "1" : "" }).filter(([, v]) => v));
     return `/accounts${qs.size ? `?${qs}` : ""}`;
   };
+  // The selected property's name ("Managed by tayo plaza"); in "All properties", managed units of every property.
+  const selected = await findBuilding(actor);
   const categories: { type: AccountType | "NONE" | ""; label: string }[] = [
     { type: "", label: "All accounts" },
     { type: "TENANT", label: "Rent-Paying Tenants" },
     { type: "OWNER", label: "Purchased Unit Owners" },
-    { type: "MANAGED", label: "Purchased Units Managed by BAKAAL" },
+    { type: "MANAGED", label: selected ? `Purchased Units Managed by ${selected.name}` : "Purchased Units Under Management (all properties)" },
     { type: "NONE", label: "No agreement in force" },
   ];
   const showBalance = can(actor.role, "invoices.view");

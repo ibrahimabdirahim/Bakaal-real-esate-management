@@ -1,9 +1,10 @@
 // Reports and dashboard figures, always computed from source records.
 
 import { db } from "@/server/db";
+import { accountWhere, propertyWhere, requireAccountAccess, scopeIds } from "@/server/properties/access";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
 import { can, type Permission } from "@/server/auth/permissions";
-import { cents, getBuilding, linkableRecords, RECORD_LINKS } from "@/server/services/common";
+import { cents, linkableRecords, RECORD_LINKS } from "@/server/services/common";
 import { expensePaidDate, expenseServiceDate, inRange, isReceipt, reversalDate } from "@/server/money-dates";
 import { listUnits } from "@/server/services/property";
 import { listPayments, summarizeInvoice } from "@/server/services/finance";
@@ -15,9 +16,10 @@ import { addDays, daysBetween, fromDbDate, isISODate, monthEnd, monthStart, opti
 import { chartMonths, periodRange, type DashboardPeriod } from "@/lib/dashboard-period";
 import type { Range } from "@/lib/report-dates";
 
-async function issuedInvoiceSummaries() {
+/** Issued invoices with their balances, within a property scope (`{}` = every property). */
+async function issuedInvoiceSummaries(scope: object = {}) {
   const rows = await db.invoice.findMany({
-    where: { status: "ISSUED" },
+    where: { status: "ISSUED", ...scope },
     include: {
       party: { select: { id: true, displayName: true } },
       unit: { select: { id: true, unitNumber: true } },
@@ -62,13 +64,17 @@ export async function dashboard(actor: Actor, period: DashboardPeriod | "custom"
     { VACANT: 0, RENTED: 0, OWNER_HELD: 0, OWNER_MANAGED: 0, RENTED_OWNER_UNIT: 0 },
   );
 
+  // Every figure is limited to the actor's property scope: the selected property, or every accessible
+  // property in "All properties" mode (multi-property). Organization expenses only count organization-wide.
+  const pw = propertyWhere(actor);
   const showMoney = can(actor.role, "reports.financial") || can(actor.role, "invoices.view");
   let money = null;
   if (showMoney) {
     const [summaries, billedInvoices, payments, expenses] = await Promise.all([
-      issuedInvoiceSummaries(),
+      issuedInvoiceSummaries(pw),
       db.invoice.findMany({
         where: {
+          ...pw,
           status: "ISSUED",
           OR: [
             { periodStart: { gte: toDbDate(chartStart), lte: toDbDate(to) } },
@@ -79,12 +85,12 @@ export async function dashboard(actor: Actor, period: DashboardPeriod | "custom"
       }),
       // Receipts by the day received (including ones reversed later), and reversals by the day reversed.
       db.payment.findMany({
-        where: { status: { in: ["VERIFIED", "REVERSED"] }, OR: [{ receivedDate: { gte: toDbDate(chartStart), lte: toDbDate(to) } }, { reversedAt: { gte: toDbDate(addDays(chartStart, -1)) } }] },
+        where: { ...pw, status: { in: ["VERIFIED", "REVERSED"] }, OR: [{ receivedDate: { gte: toDbDate(chartStart), lte: toDbDate(to) } }, { reversedAt: { gte: toDbDate(addDays(chartStart, -1)) } }] },
         select: { amount: true, receivedDate: true, status: true, reversedAt: true },
       }),
       can(actor.role, "expenses.view")
         ? db.expense.findMany({
-            where: { status: { in: ["SUBMITTED", "APPROVED", "REJECTED", "PAID"] }, ...(can(actor.role, "salary.view") ? {} : { category: { not: "SALARIES" as const } }) },
+            where: { ...pw, status: { in: ["SUBMITTED", "APPROVED", "REJECTED", "PAID"] }, ...(can(actor.role, "salary.view") ? {} : { category: { not: "SALARIES" as const } }) },
             select: { amount: true, status: true, createdAt: true, servicePeriodStart: true, category: true, paidDate: true, paidAt: true },
           })
         : Promise.resolve([]),
@@ -172,24 +178,25 @@ export async function dashboard(actor: Actor, period: DashboardPeriod | "custom"
   const openStatuses = ["OPEN", "ASSIGNED", "IN_PROGRESS"] as const;
   const list = <T,>(allowed: boolean, q: () => Promise<T[]>) => (allowed ? q() : Promise.resolve(null));
   const [pendingPayments, submittedExpenses, openWorkOrders, overdueTasks, draftInvoices, unallocated, expiringAgreements] = await Promise.all([
-    list(can(actor.role, "payments.view"), () => db.payment.findMany({ where: { status: "PENDING" }, select: { amount: true, party: { select: { displayName: true } } }, orderBy: { recordedAt: "asc" } })),
-    list(can(actor.role, "expenses.view"), () => db.expense.findMany({ where: { status: "SUBMITTED", ...salaryFilter }, select: { payee: true }, orderBy: { submittedAt: "asc" } })),
-    list(can(actor.role, "workorders.view"), () => db.workOrder.findMany({ where: { status: { in: [...openStatuses] } }, select: { priority: true, location: true, unit: { select: { unitNumber: true } } }, orderBy: { createdAt: "asc" } })),
-    list(can(actor.role, "staff.view"), () => db.staffTask.findMany({ where: { status: "OPEN", dueDate: { lt: toDbDate(today) } }, select: { title: true } })),
-    list(can(actor.role, "invoices.view"), () => db.invoice.findMany({ where: { status: "DRAFT" }, select: { party: { select: { displayName: true } } } })),
+    list(can(actor.role, "payments.view"), () => db.payment.findMany({ where: { status: "PENDING", ...pw }, select: { amount: true, party: { select: { displayName: true } } }, orderBy: { recordedAt: "asc" } })),
+    list(can(actor.role, "expenses.view"), () => db.expense.findMany({ where: { status: "SUBMITTED", ...salaryFilter, ...pw }, select: { payee: true }, orderBy: { submittedAt: "asc" } })),
+    list(can(actor.role, "workorders.view"), () => db.workOrder.findMany({ where: { status: { in: [...openStatuses] }, ...pw }, select: { priority: true, location: true, unit: { select: { unitNumber: true } } }, orderBy: { createdAt: "asc" } })),
+    list(can(actor.role, "staff.view"), () => db.staffTask.findMany({ where: { status: "OPEN", dueDate: { lt: toDbDate(today) }, ...pw }, select: { title: true } })),
+    list(can(actor.role, "invoices.view"), () => db.invoice.findMany({ where: { status: "DRAFT", ...pw }, select: { party: { select: { displayName: true } } } })),
     list(can(actor.role, "payments.view"), async () => (await listPayments(actor, { status: "VERIFIED" })).filter((p) => p.unallocated > 0)),
     list(can(actor.role, "agreements.view"), () =>
       db.agreement.findMany({
         // Any agreement not cancelled whose end date is in the next 30 days (2026-11-24: also one ended through
         // a move-out with a later date, which is still in force until then) — the same rule as Agreements → Ending.
-        where: { status: { not: "CANCELLED" }, endDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, EXPIRING_SOON_DAYS)) } },
+        where: { ...pw, status: { not: "CANCELLED" }, endDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, EXPIRING_SOON_DAYS)) } },
         select: { id: true, endDate: true, status: true, unit: { select: { unitNumber: true } }, party: { select: { displayName: true } } },
         orderBy: { endDate: "asc" },
       }),
     ),
   ]);
   let billingHeld: { unitNumber: string }[] | null = null;
-  if (can(actor.role, "billing.preview")) {
+  // Billing previews are per property: shown when one property is selected (not in "All properties").
+  if (can(actor.role, "billing.preview") && actor.propertyId !== null) {
     const preview = await previewBilling(actor, monthStart(today));
     billingHeld = preview.exceptions.filter((e) => e.code !== "ALREADY_INVOICED");
   }
@@ -290,12 +297,24 @@ export interface ActivityItem {
  * expenses are hidden from roles without salary access; actors are shown only to roles
  * that may read the audit log. Amounts and units come from the related records.
  */
+/**
+ * Audit events visible to the actor: the events of their properties. Events without a property (everything
+ * recorded before multi-property, which the append-only log keeps unchanged, and organization-level actions)
+ * stay visible to whoever can reach the original property, so no existing user loses the history they had.
+ */
+export async function auditScope(actor: Actor) {
+  const ids = scopeIds(actor);
+  if (ids === null) return {};
+  const original = await db.building.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
+  return original && ids.includes(original.id) ? { OR: [{ buildingId: { in: ids } }, { buildingId: null }] } : { buildingId: { in: ids } };
+}
+
 export async function recentActivity(actor: Actor, limit = 6): Promise<ActivityItem[]> {
   requirePermission(actor, "dashboard.view");
   const allowedTypes = Object.entries(ACTIVITY_PERMISSIONS).filter(([, p]) => can(actor.role, p)).map(([t]) => t);
   if (allowedTypes.length === 0) return [];
   const events = await db.auditEvent.findMany({
-    where: { entityType: { in: allowedTypes }, action: { notIn: ["report.export"] }, NOT: { action: { startsWith: "auth." } } },
+    where: { entityType: { in: allowedTypes }, action: { notIn: ["report.export"] }, NOT: { action: { startsWith: "auth." } }, ...(await auditScope(actor)) },
     orderBy: { id: "desc" },
     take: limit * 4,
   });
@@ -373,9 +392,8 @@ export async function recentActivity(actor: Actor, limit = 6): Promise<ActivityI
 
 export async function occupancyReport(actor: Actor, on: ISODate) {
   requirePermission(actor, "reports.operational");
-  const building = await getBuilding();
   const units = await db.unit.findMany({
-    where: { buildingId: building.id },
+    where: propertyWhere(actor),
     include: { agreements: { include: { party: true } } },
   });
   const rows = units
@@ -402,7 +420,7 @@ export async function occupancyReport(actor: Actor, on: ISODate) {
 export async function rentRoll(actor: Actor, on: ISODate) {
   requirePermission(actor, "reports.financial");
   const agreements = await db.agreement.findMany({
-    where: { status: { not: "CANCELLED" }, startDate: { lte: toDbDate(on) }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(on) } }] },
+    where: { ...propertyWhere(actor), status: { not: "CANCELLED" }, startDate: { lte: toDbDate(on) }, OR: [{ endDate: null }, { endDate: { gte: toDbDate(on) } }] },
     include: { unit: true, party: true, charges: true },
   });
   return agreements
@@ -412,6 +430,8 @@ export async function rentRoll(actor: Actor, on: ISODate) {
       const fee = cents(a.managementFeeAmount) ?? 0;
       const other = sumCents(charges.map((c) => cents(c.amount)!));
       return {
+        /** The unit's id (multi-property: portfolio exports name each row's property). */
+        unitId: a.unitId,
         unitNumber: a.unit.unitNumber,
         party: a.party.displayName,
         type: a.type,
@@ -446,10 +466,10 @@ export interface UpcomingBillingRow {
 export async function upcomingBilling(actor: Actor, limit = 8): Promise<UpcomingBillingRow[]> {
   requirePermission(actor, "invoices.view");
   const today = todayISO();
-  const due: UpcomingBillingRow[] = (await issuedInvoiceSummaries())
+  const due: UpcomingBillingRow[] = (await issuedInvoiceSummaries(propertyWhere(actor)))
     .filter((i) => i.balance > 0 && i.dueDate != null && i.dueDate >= today)
     .map((i) => ({ key: i.id, dueDate: i.dueDate, party: { id: i.party.id, name: i.party.displayName }, unit: i.unit, amount: i.balance, status: i.allocated + i.credited > 0 ? "Part-paid" : "Due", href: `/invoices/${i.id}` }));
-  const notYet: UpcomingBillingRow[] = can(actor.role, "billing.preview")
+  const notYet: UpcomingBillingRow[] = can(actor.role, "billing.preview") && actor.propertyId !== null
     ? (await previewBilling(actor, monthStart(today))).invoices.map((i) => ({
         key: `preview-${i.agreementId}`,
         dueDate: i.dueDate,
@@ -466,7 +486,7 @@ export async function upcomingBilling(actor: Actor, limit = 8): Promise<Upcoming
 export async function arrearsReport(actor: Actor) {
   requirePermission(actor, "reports.financial");
   const today = todayISO();
-  const invoices = (await issuedInvoiceSummaries()).filter((i) => i.balance > 0);
+  const invoices = (await issuedInvoiceSummaries(propertyWhere(actor))).filter((i) => i.balance > 0);
   const byParty = new Map<string, { partyId: string; party: string; units: Set<string>; buckets: Record<AgeingBucket, Cents>; total: Cents; oldestDue: ISODate | null }>();
   for (const inv of invoices) {
     const row = byParty.get(inv.party.id) ?? {
@@ -512,7 +532,7 @@ export async function arrearsReport(actor: Actor) {
 export async function collectionsReport(actor: Actor, from: ISODate, to: ISODate) {
   requirePermission(actor, "reports.financial");
   const payments = await db.payment.findMany({
-    where: { status: { in: ["VERIFIED", "REVERSED"] }, OR: [{ receivedDate: { gte: toDbDate(from), lte: toDbDate(to) } }, { reversedAt: { gte: toDbDate(addDays(from, -1)) } }] },
+    where: { ...propertyWhere(actor), status: { in: ["VERIFIED", "REVERSED"] }, OR: [{ receivedDate: { gte: toDbDate(from), lte: toDbDate(to) } }, { reversedAt: { gte: toDbDate(addDays(from, -1)) } }] },
     include: { party: true, allocations: { where: { reversedAt: null }, select: { amount: true } } },
     orderBy: { receivedDate: "asc" },
   });
@@ -555,7 +575,7 @@ export async function expenseReport(actor: Actor, from: ISODate, to: ISODate) {
   requirePermission(actor, "reports.financial");
   const showSalary = can(actor.role, "salary.view");
   const expenses = await db.expense.findMany({
-    where: { status: { in: ["APPROVED", "PAID"] }, ...(showSalary ? {} : { category: { not: "SALARIES" } }) },
+    where: { ...propertyWhere(actor), status: { in: ["APPROVED", "PAID"] }, ...(showSalary ? {} : { category: { not: "SALARIES" } }) },
     orderBy: [{ servicePeriodStart: "asc" }, { createdAt: "asc" }],
   });
   const toRow = (e: (typeof expenses)[number]) => ({
@@ -595,8 +615,9 @@ export async function expenseReport(actor: Actor, from: ISODate, to: ISODate) {
  * Ledger entries from issued invoices, credit notes, verified payments and reversals: the one
  * source for account statements and the building-wide ledger, so the two always agree.
  */
-async function statementEntries(partyId?: string): Promise<StatementEntry[]> {
-  const where = partyId ? { partyId } : {};
+async function statementEntries(partyId?: string, scope: object = {}): Promise<StatementEntry[]> {
+  // An account is global; its statement is limited to the actor's property scope (multi-property).
+  const where = { ...(partyId ? { partyId } : {}), ...scope };
   const [invoices, payments] = await Promise.all([
     db.invoice.findMany({ where: { ...where, status: "ISSUED" }, include: { creditNotes: true, unit: true, party: { select: { id: true, displayName: true } } } }),
     db.payment.findMany({ where: { ...where, status: { in: ["VERIFIED", "REVERSED"] } }, include: { party: { select: { id: true, displayName: true } } } }),
@@ -631,7 +652,8 @@ async function statementEntries(partyId?: string): Promise<StatementEntry[]> {
 
 export async function accountStatement(actor: Actor, partyId: string, from: ISODate, to: ISODate) {
   requirePermission(actor, "invoices.view");
-  return buildStatement(await statementEntries(partyId), from, to);
+  await requireAccountAccess(actor, partyId);
+  return buildStatement(await statementEntries(partyId, propertyWhere(actor)), from, to);
 }
 
 /**
@@ -643,9 +665,9 @@ export async function financeLedger(actor: Actor, from: ISODate, to: ISODate) {
   requirePermission(actor, "invoices.view");
   requirePermission(actor, "payments.view");
   const [statement, notCounted] = await Promise.all([
-    statementEntries().then((e) => buildStatement(e, from, to)),
+    statementEntries(undefined, propertyWhere(actor)).then((e) => buildStatement(e, from, to)),
     db.payment.findMany({
-      where: { status: { in: ["PENDING", "REJECTED"] }, receivedDate: { gte: toDbDate(from), lte: toDbDate(to) } },
+      where: { ...propertyWhere(actor), status: { in: ["PENDING", "REJECTED"] }, receivedDate: { gte: toDbDate(from), lte: toDbDate(to) } },
       include: { party: { select: { id: true, displayName: true } } },
       orderBy: [{ receivedDate: "asc" }, { recordedAt: "asc" }],
     }),
@@ -662,9 +684,9 @@ export async function financeLedger(actor: Actor, from: ISODate, to: ISODate) {
  */
 export async function reconciliationCheck(actor: Actor) {
   requirePermission(actor, "reports.financial");
-  const parties = await db.party.findMany({ select: { id: true, displayName: true } });
-  const invoices = await issuedInvoiceSummaries();
-  const payments = await db.payment.findMany({ where: { status: "VERIFIED" }, include: { allocations: { where: { reversedAt: null } } } });
+  const parties = await db.party.findMany({ where: accountWhere(actor), select: { id: true, displayName: true } });
+  const invoices = await issuedInvoiceSummaries(propertyWhere(actor));
+  const payments = await db.payment.findMany({ where: { status: "VERIFIED", ...propertyWhere(actor) }, include: { allocations: { where: { reversedAt: null } } } });
   const today = todayISO();
   const results = [];
   for (const p of parties) {

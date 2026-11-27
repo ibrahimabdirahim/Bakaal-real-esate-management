@@ -36,11 +36,41 @@ export function compareByBillingPeriod(
 
 export type InvoicePaymentStatus = "PAID" | "PART_PAID" | "UNPAID";
 
-export function invoicePaymentStatus(i: InvoiceAmounts): InvoicePaymentStatus {
-  const balance = invoiceBalance(i);
-  if (balance <= 0) return "PAID";
-  if (i.allocated + i.credited > 0) return "PART_PAID";
+/**
+ * How an invoice stands, telling money received apart from credit notes (BBR-001, 2026-11-27). `paid` is the
+ * verified payment allocations in force (reversed ones excluded), `credited` the credit notes, `balance`
+ * what is still owed. A credit note is an adjustment, not a payment, so it never makes an invoice "part-paid".
+ * - PAID: settled, by payments only;  SETTLED: settled by payments and credit notes together;
+ * - CREDITED: settled by credit notes only, nothing paid;
+ * - PART_PAID: money received, something still owed (credit notes may also apply);
+ * - PART_CREDITED: a credit note, no money received, something still owed;
+ * - UNPAID: nothing received or credited.
+ */
+export type InvoiceSettlement = "PAID" | "SETTLED" | "CREDITED" | "PART_PAID" | "PART_CREDITED" | "UNPAID";
+
+export const SETTLEMENT_LABELS: Record<InvoiceSettlement, string> = {
+  PAID: "Paid",
+  SETTLED: "Settled",
+  CREDITED: "Credited",
+  PART_PAID: "Part-paid",
+  PART_CREDITED: "Partially credited",
+  UNPAID: "Unpaid",
+};
+
+export function invoiceSettlement(i: { paid: Cents; credited: Cents; balance: Cents }): InvoiceSettlement {
+  if (i.balance <= 0) return i.credited > 0 ? (i.paid > 0 ? "SETTLED" : "CREDITED") : "PAID";
+  if (i.paid > 0) return "PART_PAID";
+  if (i.credited > 0) return "PART_CREDITED";
   return "UNPAID";
+}
+
+/**
+ * The three-way status of invoice lists, filters and badges, derived from invoiceSettlement so there is one
+ * rule: settled in any way is PAID; anything received or credited but still owed is PART_PAID (unchanged).
+ */
+export function invoicePaymentStatus(i: InvoiceAmounts): InvoicePaymentStatus {
+  const s = invoiceSettlement({ paid: i.allocated, credited: i.credited, balance: invoiceBalance(i) });
+  return s === "UNPAID" ? "UNPAID" : s === "PART_PAID" || s === "PART_CREDITED" ? "PART_PAID" : "PAID";
 }
 
 /**

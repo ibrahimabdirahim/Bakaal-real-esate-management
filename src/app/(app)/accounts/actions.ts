@@ -16,7 +16,7 @@ async function saveParty(form: FormData, save: (actor: Actor) => Promise<unknown
       return { ...duplicateState(e), values: submittedValues(form) };
     }
     return success;
-  });
+  }, form);
   return state?.error ? { ...state, values: submittedValues(form) } : state;
 }
 
@@ -59,7 +59,7 @@ export async function deletePartyAction(id: string, _: ActionState): Promise<Act
 export async function archivePartyAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const state = await runAction(async (actor) => {
     await archiveParty(actor, id, String(form.get("archiveReason") ?? ""));
-  });
+  }, form);
   if (state?.error) return state;
   finish(`/accounts/${id}?archived=1`);
 }

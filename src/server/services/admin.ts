@@ -3,29 +3,46 @@
 import { db } from "@/server/db";
 import { audit } from "@/server/audit";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
+
+/**
+ * Staff accounts are organization-wide (an account can reach several properties), so they are managed only by
+ * administrators with access to every property (2026-11-26 audit, defect FSA-01). Before, an administrator
+ * limited to one property could list every account and reset another administrator's password, which would
+ * have let them escape that limit. Property access itself already had this rule (setUserPropertyAccess).
+ */
+export const STAFF_ACCOUNTS_ORG_ONLY = "Only administrators with access to every property can manage staff accounts.";
+function requireStaffAdministration(actor: Actor) {
+  requirePermission(actor, "users.manage");
+  if (!hasOrganizationAccess(actor)) throw new BusinessError(STAFF_ACCOUNTS_ORG_ONLY);
+}
 import { can, type RoleName } from "@/server/auth/permissions";
 import { generateTemporaryPassword, hashPassword, passwordProblem, verifyPassword } from "@/server/auth/password";
 import { revokeAllSessions } from "@/server/auth/session";
 import { findBuilding, linkableRecords } from "@/server/services/common";
+import { ALL_PROPERTIES_READ_ONLY, accountVisible, hasOrganizationAccess, propertyWhere, requirePropertyAccess } from "@/server/properties/access";
+import { auditScope } from "@/server/services/reports";
 import { capacityProblem } from "@/lib/capacity";
 
 export async function listUsers(actor: Actor) {
-  requirePermission(actor, "users.manage");
+  requireStaffAdministration(actor);
   return db.user.findMany({
-    select: { id: true, email: true, name: true, role: true, isActive: true, lastLoginAt: true, lockedUntil: true, createdAt: true },
+    select: { id: true, email: true, name: true, role: true, isActive: true, lastLoginAt: true, lockedUntil: true, createdAt: true, allProperties: true, propertyAccess: { select: { building: { select: { id: true, code: true, name: true } } } } },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
   });
 }
 
 /** Creates a staff account with a one-time temporary password, returned once to the admin. */
 export async function createUser(actor: Actor, input: { email: string; name: string; role: RoleName }) {
-  requirePermission(actor, "users.manage");
+  requireStaffAdministration(actor);
   const email = input.email.trim().toLowerCase();
   if (await db.user.findUnique({ where: { email } })) throw new BusinessError("A staff account with this e-mail already exists.");
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
   const user = await db.$transaction(async (tx) => {
     const u = await tx.user.create({ data: { email, name: input.name, role: input.role, passwordHash } });
+    // Multi-property (decision D7): a new user is never given every property automatically. They start with
+    // the property the administrator is working in (if one is selected); access is changed under Users.
+    if (actor.propertyId) await tx.userPropertyAccess.create({ data: { userId: u.id, buildingId: actor.propertyId, grantedById: actor.id } });
     await audit(tx, actor, { action: "user.create", entityType: "User", entityId: u.id, summary: `Created staff account ${email} (${input.role})`, after: { email, name: input.name, role: input.role } });
     return u;
   });
@@ -33,7 +50,7 @@ export async function createUser(actor: Actor, input: { email: string; name: str
 }
 
 export async function updateUser(actor: Actor, id: string, input: { name: string; role: RoleName; isActive: boolean }) {
-  requirePermission(actor, "users.manage");
+  requireStaffAdministration(actor);
   if (id === actor.id && (!input.isActive || input.role !== "ADMIN")) {
     throw new BusinessError("You cannot deactivate your own account or remove your own administrator role.");
   }
@@ -52,7 +69,7 @@ export async function updateUser(actor: Actor, id: string, input: { name: string
 }
 
 export async function resetUserPassword(actor: Actor, id: string) {
-  requirePermission(actor, "users.manage");
+  requireStaffAdministration(actor);
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
   await db.$transaction(async (tx) => {
@@ -80,7 +97,8 @@ export async function changeOwnPassword(actor: Actor, current: string, next: str
 
 export async function getBuildingSettings(actor: Actor) {
   requirePermission(actor, "settings.view");
-  return findBuilding();
+  // The selected property's settings (multi-property); null in "All properties" mode.
+  return findBuilding(actor);
 }
 
 /** `totalUnits` is the building's physical capacity; null clears it, undefined leaves it unchanged. */
@@ -88,7 +106,11 @@ export async function saveBuilding(actor: Actor, input: { name: string; address:
   requirePermission(actor, "settings.manage");
   const problem = input.totalUnits === undefined ? null : capacityProblem(input.totalUnits);
   if (problem) throw new BusinessError(problem);
-  const existing = await findBuilding();
+  // The selected property (multi-property). Creating a building here only happens on first set-up, when none
+  // exists yet; further properties are registered under Properties.
+  const existing = await findBuilding(actor);
+  if (!existing && (await db.building.count()) > 0) throw new BusinessError(ALL_PROPERTIES_READ_ONLY);
+  if (existing) requirePropertyAccess(actor, existing.id);
   return db.$transaction(async (tx) => {
     if (existing) {
       const after = await tx.building.update({ where: { id: existing.id }, data: input });
@@ -126,6 +148,8 @@ export async function listAuditEvents(actor: Actor, filter: { entityType?: strin
   const take = 50;
   const page = Math.max(1, filter.page ?? 1);
   const where = {
+    // Multi-property: only the events of the reader's properties (decision D15; history stays visible, see auditScope).
+    ...(await auditScope(actor)),
     ...(filter.entityType ? { entityType: filter.entityType } : {}),
     ...(filter.entityId ? { entityId: filter.entityId } : {}),
     ...(filter.q
@@ -146,17 +170,19 @@ export async function listAuditEvents(actor: Actor, filter: { entityType?: strin
 /** Audit history of an account and the records linked to it (agreements, invoices, payments). */
 export async function accountActivity(actor: Actor, partyId: string, take = 50) {
   requirePermission(actor, "audit.view");
+  if (!(await accountVisible(actor, partyId))) return { events: [], linkable: await linkableRecords(actor, []) };
   const [agreements, invoices, payments] = await Promise.all([
-    db.agreement.findMany({ where: { partyId }, select: { id: true } }),
-    db.invoice.findMany({ where: { partyId }, select: { id: true } }),
-    db.payment.findMany({ where: { partyId }, select: { id: true } }),
+    // An account is global: only its records in the actor's property scope (multi-property).
+    db.agreement.findMany({ where: { partyId, ...propertyWhere(actor) }, select: { id: true } }),
+    db.invoice.findMany({ where: { partyId, ...propertyWhere(actor) }, select: { id: true } }),
+    db.payment.findMany({ where: { partyId, ...propertyWhere(actor) }, select: { id: true } }),
   ]);
   const ids = [partyId, ...agreements.map((x) => x.id), ...invoices.map((x) => x.id), ...payments.map((x) => x.id)];
-  const events = await db.auditEvent.findMany({ where: { entityId: { in: ids } }, orderBy: { id: "desc" }, take });
+  const events = await db.auditEvent.findMany({ where: { entityId: { in: ids }, ...(await auditScope(actor)) }, orderBy: { id: "desc" }, take });
   return { events, linkable: await linkableRecords(actor, events) };
 }
 
 export async function auditTrailFor(actor: Actor, entityType: string, entityId: string) {
   requirePermission(actor, "audit.view");
-  return redactSalaryEvents(actor, await db.auditEvent.findMany({ where: { entityType, entityId }, orderBy: { id: "asc" } }));
+  return redactSalaryEvents(actor, await db.auditEvent.findMany({ where: { entityType, entityId, ...(await auditScope(actor)) }, orderBy: { id: "asc" } }));
 }

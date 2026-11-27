@@ -19,7 +19,7 @@ export async function createStaffAction(_: ActionState, form: FormData): Promise
   let id = "";
   const state = await runAction(async (actor) => {
     id = (await saveStaff(actor, null, parseForm(staffSchema, form))).id;
-  });
+  }, form);
   if (state?.error) return state;
   // Back to the staff list, which confirms the new record.
   finish(`/staff?created=${id}`);
@@ -29,7 +29,7 @@ export async function updateStaffAction(id: string, _: ActionState, form: FormDa
   return runAction(async (actor) => {
     await saveStaff(actor, id, parseForm(staffSchema, form));
     return "Staff record updated.";
-  });
+  }, form);
 }
 
 const taskSchema = z.object({
@@ -43,7 +43,7 @@ export async function createTaskAction(_: ActionState, form: FormData): Promise<
   return runAction(async (actor) => {
     await createTask(actor, parseForm(taskSchema, form));
     return "Task created.";
-  });
+  }, form);
 }
 
 export async function closeTaskAction(id: string, status: "DONE" | "CANCELLED", _: ActionState): Promise<ActionState> {
@@ -58,5 +58,5 @@ export async function setSalaryAction(id: string, _: ActionState, form: FormData
     const { salaryAmount } = parseForm(z.object({ salaryAmount: optionalMoney("Monthly salary") }), form);
     await setStaffSalary(actor, id, salaryAmount);
     return "Salary updated.";
-  });
+  }, form);
 }

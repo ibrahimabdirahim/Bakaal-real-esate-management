@@ -1,3 +1,4 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/server/auth/session";
@@ -29,6 +30,7 @@ export default async function AgreementPage({ params }: PageProps<"/agreements/[
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={a.buildingId} path={`/agreements/${id}`} />
       <PageHeader icon={FileSignature}
         title={`${AGREEMENT_TYPE_LABELS[a.type]} — unit ${a.unit.unitNumber}`}
         back={{ href: `/accounts/${a.partyId}?tab=agreement`, label: a.party.displayName }}

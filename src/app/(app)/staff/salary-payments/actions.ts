@@ -57,7 +57,7 @@ export async function recordSalaryAction(_: ActionState, form: FormData): Promis
   const state = await runAction(async (actor) => {
     const submit = form.get("intent") === "submit";
     id = (await recordSalaryPayment(actor, parse(form), submit, { documentIds: form.getAll("documentIds").map(String) })).id;
-  });
+  }, form);
   if (state?.error) return { ...state, values: values(form) };
   // Back to Staff Payments, which shows its status and confirms it.
   finish(`/staff/salary-payments?recorded=${id}`);
@@ -68,7 +68,7 @@ export async function updateSalaryAction(id: string, _: ActionState, form: FormD
     const submit = form.get("intent") === "submit";
     await updateSalaryPayment(actor, id, parse(form), submit);
     return submit ? "Salary payment submitted for approval." : "Draft saved.";
-  });
+  }, form);
   return state?.error ? { ...state, values: values(form) } : state;
 }
 
@@ -76,7 +76,7 @@ export async function updateSalaryAction(id: string, _: ActionState, form: FormD
 export async function approveSalaryAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const state = await runAction(async (actor) => {
     await decideExpense(actor, id, "APPROVED", null);
-  });
+  }, form);
   if (state?.error) return state;
   finish(approvedReturn(form.get("returnTo"), "/staff/salary-payments"));
 }
@@ -86,7 +86,7 @@ export async function rejectSalaryAction(id: string, _: ActionState, form: FormD
   return runAction(async (actor) => {
     await decideExpense(actor, id, "REJECTED", String(form.get("reason") ?? "").trim() || null);
     return "Salary payment rejected. The month is free to record again.";
-  });
+  }, form);
 }
 
 /** Deletes a draft salary payment (drafts only; enforced by the service and the database). */
@@ -111,7 +111,7 @@ export async function paySalaryAction(id: string, _: ActionState, form: FormData
   const state = await runAction(async (actor) => {
     const { paidDate, method, reference } = parseForm(paySchema, form);
     await markExpensePaid(actor, id, method, reference, { paidDate, documentIds: form.getAll("documentIds").map(String) });
-  });
+  }, form);
   if (state?.error) return state;
   finish(`/staff/salary-payments/${id}?paid=1`);
 }

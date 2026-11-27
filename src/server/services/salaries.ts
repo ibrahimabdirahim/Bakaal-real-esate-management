@@ -9,10 +9,11 @@
 // F61). No statutory deductions or tax rules are applied.
 
 import { db, type Tx } from "@/server/db";
+import { canAccessProperty, propertyWhere, requireRecordAccess, requireWorkingProperty } from "@/server/properties/access";
 import { audit } from "@/server/audit";
 import { attachStaged } from "@/server/services/documents";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
-import { cents, describeDbError, getBuilding, nextNumber } from "@/server/services/common";
+import { cents, describeDbError, nextNumber } from "@/server/services/common";
 import { userNames } from "@/server/services/finance";
 import { centsToDecimalString, formatMoney, sumCents, type Cents } from "@/lib/money";
 import { formatMonth, fromDbDate, monthStart, optionalFromDbDate, toDbDate, todayISO, type ISODate } from "@/lib/dates";
@@ -101,13 +102,14 @@ function rethrow(e: unknown): never {
 /** Records a salary payment as a draft, or submits it for approval. Never approves it. */
 export async function recordSalaryPayment(actor: Actor, input: SalaryInput, submit: boolean, { documentIds = [] }: { documentIds?: string[] } = {}) {
   requireRecording(actor);
-  const building = await getBuilding();
   try {
     return await db.$transaction(async (tx) => {
       const { staff, period, net, data } = await salaryFields(tx, input, null);
+      // A salary belongs to the staff member's (home) property (multi-property, decision D8).
+      await requireWorkingProperty(actor, staff.buildingId, tx);
       const number = await nextNumber(tx, "EXP", "EXP", Number(todayISO().slice(0, 4)));
       const e = await tx.expense.create({
-        data: { number, buildingId: building.id, ...data, createdById: actor.id, status: submit ? "SUBMITTED" : "DRAFT", submittedById: submit ? actor.id : null, submittedAt: submit ? new Date() : null },
+        data: { number, buildingId: staff.buildingId, ...data, createdById: actor.id, status: submit ? "SUBMITTED" : "DRAFT", submittedById: submit ? actor.id : null, submittedAt: submit ? new Date() : null },
       });
       await audit(tx, actor, {
         action: submit ? "salary.submit" : "salary.draft",
@@ -127,6 +129,7 @@ export async function recordSalaryPayment(actor: Actor, input: SalaryInput, subm
 /** Edits a draft salary payment (and optionally submits it). A rejected one is corrected by recording a copy. */
 export async function updateSalaryPayment(actor: Actor, id: string, input: SalaryInput, submit: boolean) {
   requireRecording(actor);
+  await requireRecordAccess(actor, "expense", id);
   try {
     return await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${id} FOR UPDATE`;
@@ -154,6 +157,7 @@ export async function updateSalaryPayment(actor: Actor, id: string, input: Salar
  */
 export async function deleteSalaryDraft(actor: Actor, id: string) {
   requireRecording(actor);
+  await requireRecordAccess(actor, "expense", id);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${id} FOR UPDATE`;
     const e = await tx.expense.findUniqueOrThrow({ where: { id } });
@@ -190,8 +194,8 @@ function toRow(e: Awaited<ReturnType<typeof loadSalaries>>[number]) {
   };
 }
 
-function loadSalaries(where: object) {
-  return db.expense.findMany({ where: { category: "SALARIES", ...where }, include: { staffMember: true }, orderBy: [{ servicePeriodStart: "desc" }, { createdAt: "desc" }] });
+function loadSalaries(where: object, scope: object = {}) {
+  return db.expense.findMany({ where: { category: "SALARIES", ...where, ...scope }, include: { staffMember: true }, orderBy: [{ servicePeriodStart: "desc" }, { createdAt: "desc" }] });
 }
 
 export type SalaryRow = ReturnType<typeof toRow>;
@@ -204,7 +208,7 @@ export async function listSalaryPayments(actor: Actor, filter: { staffMemberId?:
       ...(filter.staffMemberId ? { staffMemberId: filter.staffMemberId } : {}),
       ...(filter.month ? { servicePeriodStart: toDbDate(salaryPeriod(filter.month).start) } : {}),
       ...(filter.status ? { status: filter.status } : {}),
-    })
+    }, propertyWhere(actor))
   ).map(toRow);
   const total = (statuses: SalaryStatus[]) => sumCents(rows.filter((r) => statuses.includes(r.status)).map((r) => r.net));
   return { rows, totals: { draft: total(["DRAFT"]), pending: total(["SUBMITTED"]), approvedUnpaid: total(["APPROVED"]), paid: total(["PAID"]), rejected: total(["REJECTED"]) } };
@@ -213,7 +217,7 @@ export async function listSalaryPayments(actor: Actor, filter: { staffMemberId?:
 export async function getSalaryPayment(actor: Actor, id: string) {
   requirePermission(actor, "salary.view");
   const e = await db.expense.findUnique({ where: { id }, include: { staffMember: true } });
-  if (!e || e.category !== "SALARIES") return null;
+  if (!e || e.category !== "SALARIES" || !canAccessProperty(actor, e.buildingId)) return null;
   const [users, history] = await Promise.all([
     userNames([e.createdById, e.submittedById, e.decidedById, e.paidById]),
     // This record's own audit trail, for everyone allowed to see the salary (the full log needs audit access).
@@ -230,9 +234,9 @@ export async function salaryOverview(actor: Actor, month: ISODate) {
   requirePermission(actor, "salary.view");
   const period = salaryPeriod(month);
   const [staff, records, paid] = await Promise.all([
-    db.staffMember.findMany({ orderBy: { fullName: "asc" } }),
-    db.expense.findMany({ where: { category: "SALARIES", servicePeriodStart: toDbDate(period.start), status: { not: "REJECTED" } } }),
-    db.expense.groupBy({ by: ["staffMemberId"], where: { category: "SALARIES", status: "PAID" }, _max: { servicePeriodStart: true } }),
+    db.staffMember.findMany({ where: propertyWhere(actor), orderBy: { fullName: "asc" } }),
+    db.expense.findMany({ where: { category: "SALARIES", servicePeriodStart: toDbDate(period.start), status: { not: "REJECTED" }, ...propertyWhere(actor) } }),
+    db.expense.groupBy({ by: ["staffMemberId"], where: { category: "SALARIES", status: "PAID", ...propertyWhere(actor) }, _max: { servicePeriodStart: true } }),
   ]);
   const lastPaid = new Map(paid.map((p) => [p.staffMemberId, p._max.servicePeriodStart]));
   const rows = staff

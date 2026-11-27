@@ -136,6 +136,11 @@ export default async function UnitsPage({ searchParams }: PageProps<"/units">) {
               <tr key={u.id} className={u.isActive ? "" : "opacity-60"}>
                 <Td className={cell}>
                   <Link href={`/units/${u.id}`} className="font-medium whitespace-nowrap text-primary-600 hover:underline">{u.unitNumber}</Link>
+                  {(actor.propertyId === null || u.block) && (
+                    <span className="block text-xs text-muted" data-unit-property={u.property.code ?? ""}>
+                      {[actor.propertyId === null ? (u.property.code ?? u.property.name) : null, u.block?.name].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
                 </Td>
                 <Td className={cell}>{u.floor ?? "—"}</Td>
                 <Td className={cell}>{u.unitType ?? "—"}</Td>

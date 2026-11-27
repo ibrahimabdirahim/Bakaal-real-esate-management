@@ -9,7 +9,7 @@ export async function addDocumentsAction(ownerType: DocumentOwner, ownerId: stri
     const ids = form.getAll("documentIds").map(String);
     const added = await addDocuments(actor, ownerType, ownerId, ids);
     return `${added.length} document${added.length === 1 ? "" : "s"} attached.`;
-  });
+  }, form);
   // A fresh value lets the upload area reset after a successful save.
   return state?.success ? { ...state, values: { saved: String(Date.now()) } } : state;
 }
@@ -18,5 +18,5 @@ export async function removeDocumentAction(id: string, _: ActionState, form: For
   return runAction(async (actor) => {
     await removeDocument(actor, id, String(form.get("removeReason") ?? "") || null);
     return "Document removed. It is kept in the record's history.";
-  });
+  }, form);
 }

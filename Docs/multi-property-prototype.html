@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAKAAL Multi-Property Prototype</title>
+<meta name="description" content="Interactive, frontend-only design prototype of the proposed BAKAAL multi-property system. Fictional sample data; not the real application.">
+<style>
+:root {
+  --navy: #0d2a4c; --navy-2: #12355f; --navy-3: #0a2240;
+  --blue: #1463e6; --blue-2: #0f52c2; --blue-soft: #e8f0fe;
+  --ink: #0f172a; --muted: #5b6b82; --line: #e3e9f2; --bg: #f2f5fa; --card: #ffffff;
+  --green: #047857; --green-soft: #ecfdf5; --amber: #b45309; --amber-soft: #fffbeb;
+  --red: #b91c1c; --red-soft: #fef2f2; --purple: #6d28d9; --purple-soft: #f5f3ff; --slate-soft: #f1f5f9;
+  --shadow: 0 1px 2px rgba(15,23,42,.05), 0 6px 18px rgba(15,23,42,.06);
+  --r: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e6edf7; --muted:#9fb0c8; --line:#22324a; --bg:#0b1728; --card:#11223b; --blue-soft:#15305a; --slate-soft:#1a2b45; --green-soft:#0d3326; --amber-soft:#3a2a0c; --red-soft:#3b1515; --purple-soft:#2a1d4d; }
+}
+:root[data-theme="dark"] { --ink:#e6edf7; --muted:#9fb0c8; --line:#22324a; --bg:#0b1728; --card:#11223b; --blue-soft:#15305a; --slate-soft:#1a2b45; --green-soft:#0d3326; --amber-soft:#3a2a0c; --red-soft:#3b1515; --purple-soft:#2a1d4d; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14.5px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---------- prototype ribbon ---------- */
+.ribbon { background: repeating-linear-gradient(135deg, #fde68a 0 14px, #fcd34d 14px 28px); color: #422006; font-size: 12.5px; font-weight: 600; text-align: center; padding: 5px 12px; }
+.ribbon button { background: rgba(255,255,255,.6); border: 0; border-radius: 6px; padding: 1px 8px; margin-left: 8px; cursor: pointer; font-weight: 600; }
+
+/* ---------- shell ---------- */
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100vh - 28px); }
+.side { background: var(--navy); color: #cfdcf2; display: flex; flex-direction: column; position: sticky; top: 0; height: calc(100vh - 28px); overflow-y: auto; }
+.side .brand { display: flex; align-items: center; gap: 10px; padding: 16px 18px; color: #fff; font-weight: 800; letter-spacing: .1em; }
+.side .brand .logo { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(160deg,#8fa9a6,#5f7d7a); display: grid; place-items: center; font-family: Georgia, serif; font-size: 13px; color: #fff; letter-spacing: 0; }
+.side .brand small { display: block; font-weight: 500; font-size: 10px; letter-spacing: .18em; color: #9fb4d6; }
+.side nav { padding: 6px 10px 14px; flex: 1; }
+.side .grp { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #7f97bd; margin: 14px 10px 6px; }
+.side a.item { display: flex; align-items: center; gap: 10px; color: #cfdcf2; padding: 8px 10px; border-radius: 9px; margin: 1px 0; text-decoration: none; }
+.side a.item:hover { background: rgba(255,255,255,.07); color: #fff; }
+.side a.item.on { background: var(--blue); color: #fff; }
+.side a.item svg { width: 18px; height: 18px; flex: none; }
+.side .foot { padding: 12px 18px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; color: #9fb4d6; }
+.main { min-width: 0; display: flex; flex-direction: column; }
+.top { position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 10px 22px; }
+.top .burger { display: none; border: 0; background: none; cursor: pointer; padding: 6px; }
+.crumbs { font-size: 13px; color: var(--muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs b { color: var(--ink); font-weight: 600; }
+.user { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.user .av { width: 32px; height: 32px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+.user small { display: block; color: var(--muted); font-size: 11.5px; }
+.content { padding: 22px; max-width: 1360px; width: 100%; margin: 0 auto; }
+
+/* ---------- switcher ---------- */
+.sw { position: relative; }
+.sw-btn { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 7px 12px; cursor: pointer; max-width: 340px; box-shadow: var(--shadow); }
+.sw-btn .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+.sw-pop { position: absolute; top: calc(100% + 6px); left: 0; width: 340px; max-width: calc(100vw - 24px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(15,23,42,.18); z-index: 40; overflow: hidden; }
+.sw-pop input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; outline: none; background: transparent; }
+.sw-opt { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; }
+.sw-opt:hover, .sw-opt.on { background: var(--blue-soft); }
+.sw-opt .meta { font-size: 12px; color: var(--muted); }
+.sw-opt .r { margin-left: auto; font-size: 12px; color: var(--muted); }
+.sw-foot { display: flex; justify-content: space-between; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+
+/* ---------- context bar ---------- */
+.ctx { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; margin-bottom: 18px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); }
+.ctx.prop { border-left: 5px solid var(--c, var(--blue)); }
+.ctx.all { border-left: 5px solid #64748b; background: linear-gradient(90deg, var(--slate-soft), var(--card)); }
+.ctx .lbl { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ctx .nm { font-weight: 700; }
+.ctx .sp { flex: 1; }
+.pchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--slate-soft); border: 1px solid var(--line); white-space: nowrap; }
+
+/* ---------- page header ---------- */
+.ph { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.ph > div:first-child { min-width: 0; }
+.ph p { overflow-wrap: anywhere; }
+select { max-width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 7px 10px; cursor: pointer; }
+.grid > * { min-width: 0; }
+.ctx > * { min-width: 0; }
+.repgrid { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); }
+.ph h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+.ph p { margin: 3px 0 0; color: var(--muted); }
+.ph .act { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.scope { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; margin-bottom: 6px; }
+.scope.p { background: var(--blue-soft); color: var(--blue); }
+.scope.pf { background: #e2e8f0; color: #334155; }
+.scope.g { background: var(--purple-soft); color: var(--purple); }
+.scope.d { background: var(--amber-soft); color: var(--amber); }
+
+/* ---------- components ---------- */
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 8px 14px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { border-color: #b6c6de; }
+.btn.pri { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.pri:hover { background: var(--blue-2); }
+.btn.dng { color: var(--red); }
+.btn.sm { padding: 5px 10px; font-size: 13px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.card > .hd h3 { margin: 0; font-size: 15.5px; }
+.card > .hd .sub { color: var(--muted); font-size: 12.5px; }
+.card > .hd .r { margin-left: auto; display: flex; gap: 8px; align-items: center; min-width: 0; max-width: 100%; }
+.card > .bd { padding: 16px; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.g6 { grid-template-columns: repeat(6, minmax(0,1fr)); }
+.span2 { grid-column: span 2; }
+.kpi { padding: 14px 16px; }
+.kpi .l { font-size: 12.5px; color: var(--muted); }
+.kpi .v { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; }
+.kpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.kpi.accent { border-top: 3px solid var(--c, var(--blue)); }
+.mt { margin-top: 16px; }
+.mb { margin-bottom: 16px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--slate-soft); font-weight: 600; }
+tbody tr:hover { background: rgba(20,99,230,.04); }
+tr.click { cursor: pointer; }
+td.num, th.num { text-align: right; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.b-green { color: var(--green); background: var(--green-soft); }
+.b-blue { color: var(--blue); background: var(--blue-soft); }
+.b-amber { color: var(--amber); background: var(--amber-soft); }
+.b-red { color: var(--red); background: var(--red-soft); }
+.b-purple { color: var(--purple); background: var(--purple-soft); }
+.b-slate { color: #475569; background: var(--slate-soft); }
+.tag-prov { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--amber); background: var(--amber-soft); border: 1px dashed #f0b45a; padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
+.tag-new { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); background: var(--blue-soft); padding: 1px 6px; border-radius: 5px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.filters input[type=search], .filters select, .fld input, .fld select { border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 7px 10px; min-width: 0; }
+.filters input[type=search] { width: 240px; max-width: 100%; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; }
+.pill.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.pill .n { opacity: .7; margin-left: 4px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+.tab { border: 0; background: none; padding: 10px 14px; cursor: pointer; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap; }
+.tab.on { color: var(--blue); border-bottom-color: var(--blue); }
+.note { padding: 11px 14px; border-radius: 10px; font-size: 13.5px; border: 1px solid; }
+.note.info { background: var(--blue-soft); border-color: #bcd0f7; }
+.note.warn { background: var(--amber-soft); border-color: #f3d28f; }
+.note.err { background: var(--red-soft); border-color: #f5b5b5; color: var(--red); }
+.note.ok { background: var(--green-soft); border-color: #a7e3c9; }
+.dl { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 24px; }
+.dl div span { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.fld label { font-size: 13px; font-weight: 600; }
+.fld .h { font-size: 12px; color: var(--muted); }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+
+/* ---------- charts ---------- */
+.hbar { display: grid; grid-template-columns: 120px 1fr 90px; gap: 10px; align-items: center; margin: 7px 0; font-size: 13px; }
+.hbar .tr { background: var(--slate-soft); border-radius: 6px; height: 12px; overflow: hidden; }
+.hbar .fl { height: 100%; border-radius: 6px; }
+.stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--slate-soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.donut { display: flex; align-items: center; gap: 18px; }
+
+/* ---------- diagrams ---------- */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; }
+.flow .st { flex: 1 1 120px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px; font-size: 13px; }
+.flow .st b { display: block; }
+.flow .st span { color: var(--muted); font-size: 12px; }
+.flow .ar { flex: 0 0 22px; display: grid; place-items: center; color: var(--blue); font-weight: 700; }
+.tree { font-size: 13.5px; }
+.node { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: var(--card); display: inline-block; }
+.node.org { background: var(--navy); color: #fff; border-color: var(--navy); }
+.node.prop { border-left: 4px solid var(--c); }
+.ladder { display: flex; flex-direction: column; gap: 8px; }
+.rung { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.rung .k { width: 26px; height: 26px; border-radius: 50%; background: var(--slate-soft); display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+.rung.win { border-color: var(--green); background: var(--green-soft); }
+.rung.win .k { background: var(--green); color: #fff; }
+.rung.skip { opacity: .55; }
+.rung .v { margin-left: auto; font-weight: 700; }
+.phase { display: grid; grid-template-columns: 70px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.phase .no { font-weight: 800; color: var(--blue); }
+
+/* ---------- modal & toast ---------- */
+.mask { position: fixed; inset: 0; background: rgba(10,22,40,.5); z-index: 60; display: grid; place-items: center; padding: 16px; }
+.modal { background: var(--card); border-radius: 14px; width: 560px; max-width: 100%; max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+.modal .hd { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.modal .hd h3 { margin: 0; font-size: 17px; }
+.modal .hd .x { margin-left: auto; border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+.modal .bd { padding: 18px; }
+.modal .ft { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13.5px; z-index: 80; box-shadow: 0 10px 30px rgba(0,0,0,.3); max-width: calc(100vw - 32px); }
+.overlay { display: none; }
+
+@media (max-width: 1100px) { .g6 { grid-template-columns: repeat(3, minmax(0,1fr)); } .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: fixed; left: 0; top: 0; height: 100vh; width: 270px; z-index: 50; transform: translateX(-100%); transition: transform .2s; }
+  .side.open { transform: none; }
+  .overlay.open { display: block; position: fixed; inset: 0; background: rgba(10,22,40,.45); z-index: 45; }
+  .top { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+  .top .burger { display: block; }
+  .crumbs { order: 3; flex-basis: 100%; }
+  .user .who { display: none; }
+  .sw-btn { max-width: 210px; }
+  .content { padding: 14px 12px; }
+  .g2, .g3, .g4, .dl { grid-template-columns: 1fr; }
+  .g6 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .span2 { grid-column: auto; }
+  .repgrid { grid-template-columns: 1fr; }
+  .ctx .btn.sm { padding: 3px 6px; }
+  .hbar { grid-template-columns: 78px 1fr 72px; }
+  .ph h1 { font-size: 22px; }
+  .flow .ar { flex-basis: 100%; height: 18px; transform: rotate(90deg); }
+  .flow .st { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="ribbon">Design prototype: fictional sample data, nothing is saved, no real security. Not the BAKAAL application. <button type="button" data-act="about">About this prototype</button></div>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Main navigation"></aside>
+  <div class="overlay" id="overlay" data-act="closeNav"></div>
+  <div class="main">
+    <header class="top">
+      <button type="button" class="burger" data-act="openNav" aria-label="Open menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div class="sw" id="sw"></div>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="user" id="user"></div>
+    </header>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+"use strict";
+/* =====================================================================================
+   BAKAAL multi-property PROTOTYPE. All data below is fictional and generated in the page.
+   No network, no database, no storage of business data. Design source:
+   Docs/MULTI_PROPERTY_ARCHITECTURE_AND_IMPLEMENTATION_PLAN.md
+   ===================================================================================== */
+
+// ---------------------------------------------------------------- deterministic sample data
+function rng(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const R = rng(20261125);
+const pick = (a) => a[Math.floor(R() * a.length)];
+
+const PROPS = [
+  { id: "BKL-01", name: "Bakaal Residences", type: "Residential", city: "Nairobi", country: "KE", currency: "KES", tz: "Africa/Nairobi", status: "Active", manager: "Peter Kariuki", color: "#1463e6", address: "Sample Road 1, Nairobi", ownership: "BKL Development Ltd (sample)", phone: "0700 100 001", email: "bkl01@sample.test", blocks: [], dueDay: 5, graceDefault: null, provisional: "Today's building as Property 1 — code and type are assumptions (D1)" },
+  { id: "EST-02", name: "Riverside Estate", type: "Residential", city: "Nairobi", country: "KE", currency: "KES", tz: "Africa/Nairobi", status: "Active", manager: "Joy Mwangi", color: "#0e9f8a", address: "Riverside Drive, Nairobi", ownership: "BKL Development Ltd (sample)", phone: "0700 100 002", email: "est02@sample.test", blocks: ["Block A", "Block B", "Block C"], dueDay: 1, graceDefault: 3 },
+  { id: "PLZ-03", name: "Kilimani Plaza", type: "Mixed use", city: "Nairobi", country: "KE", currency: "KES", tz: "Africa/Nairobi", status: "Active", manager: "Peter Kariuki", color: "#7c3aed", address: "Argwings Kodhek Rd, Nairobi", ownership: "Plaza Partners (sample client)", phone: "0700 100 003", email: "plz03@sample.test", blocks: ["Shops", "Offices", "Apartments"], dueDay: 5, graceDefault: 5 },
+  { id: "NBO-04", name: "Westlands Offices", type: "Commercial", city: "Nairobi", country: "KE", currency: "USD", tz: "Africa/Nairobi", status: "Inactive", manager: "Joy Mwangi", color: "#c27803", address: "Waiyaki Way, Nairobi", ownership: "Westlands Holdings (sample client)", phone: "0700 100 004", email: "nbo04@sample.test", blocks: [], dueDay: null, graceDefault: null, provisional: "USD property illustrates the currency rule (D4 undecided)" },
+];
+const P = Object.fromEntries(PROPS.map((p) => [p.id, p]));
+const ORG = { name: "BKL Development Ltd (sample organization)", currency: "KES", tz: "Africa/Nairobi", dueDay: null, numbering: "Global: INV-2026-000123 (D2 recommendation)" };
+
+const FIRST = ["Amina", "Daniel", "Fatuma", "Grace", "Hassan", "Mercy", "Abdullahi", "Khadija", "Joseph", "Halima", "Peter", "Wanjiru", "Omar", "Achieng", "Brian", "Zainab", "Kevin", "Faith", "Ibrahim", "Lucy", "Samuel", "Naima", "Dennis", "Esther", "Yusuf", "Rose", "Collins", "Saida", "Victor", "Joy", "Mohamed", "Agnes", "Felix", "Hodan", "Ruth", "Ali"];
+const LAST = ["Yusuf", "Otieno", "Abdi", "Wanjiru", "Ali", "Achieng", "Omar", "Noor", "Kamau", "Said", "Njoroge", "Mwangi", "Hussein", "Odhiambo", "Kiptoo", "Farah", "Mutua", "Chebet", "Warsame", "Njeri", "Kariuki", "Aden"];
+const BIZ = ["Sahal Traders", "Mwangaza Pharmacy", "Upendo Salon", "Baraka Hardware", "Jamii Clinic", "Nuru Bookshop", "Tamu Bakery", "Safari Consultants", "Kilele Law LLP", "Pwani Logistics", "Zuri Boutique", "Imani Insurance Agency", "Afya Dental", "Bidii Accountants"];
+const usedNames = new Set();
+function personName() { for (;;) { const n = `${pick(FIRST)} ${pick(LAST)}`; if (!usedNames.has(n)) { usedNames.add(n); return n; } } }
+let bizI = 0;
+const bizName = () => `${BIZ[bizI++ % BIZ.length]} (sample)`;
+
+const UNITS = [];
+function addUnit(prop, block, number, floor, type) { UNITS.push({ id: `${prop}:${number}`, prop, block, number, floor, type, readiness: null }); }
+["Ground", "1st", "2nd"].forEach((f, fi) => [1, 2, 3, 4].forEach((n) => addUnit("BKL-01", null, `${"ABC"[fi]}-${fi + 1}0${n}`, f, pick(["1 Bedroom", "2 Bedroom", "3 Bedroom", "2 Bedroom"]))));
+["Block A", "Block B", "Block C"].forEach((b) => ["Ground", "1st", "2nd", "3rd"].forEach((f, fi) => [1, 2].forEach((n) => addUnit("EST-02", b, `${b.slice(-1)}-${fi + 1}0${n}`, f, pick(["2 Bedroom", "3 Bedroom", "3 Bedroom", "4 Bedroom"])))));
+for (let i = 1; i <= 10; i++) addUnit("PLZ-03", "Shops", `S-${String(i).padStart(2, "0")}`, "Ground", "Shop");
+for (let i = 1; i <= 6; i++) addUnit("PLZ-03", "Offices", `O-1${String(i).padStart(2, "0")}`, "1st", "Office");
+for (let i = 1; i <= 6; i++) addUnit("PLZ-03", "Apartments", `P-2${String(i).padStart(2, "0")}`, "2nd", pick(["1 Bedroom", "2 Bedroom"]));
+for (let i = 1; i <= 8; i++) addUnit("NBO-04", null, `W-${i <= 4 ? 1 : 2}0${((i - 1) % 4) + 1}`, i <= 4 ? "1st" : "2nd", "Office");
+const U = Object.fromEntries(UNITS.map((u) => [u.id, u]));
+
+const RENT = { "1 Bedroom": 32000, "2 Bedroom": 45000, "3 Bedroom": 60000, "4 Bedroom": 78000, Shop: 75000, Office: 95000 };
+const ACCOUNTS = [];
+const AGREEMENTS = [];
+let agN = 0;
+function account(name, kind) { const a = { id: `ACC-${String(ACCOUNTS.length + 1).padStart(3, "0")}`, name, kind, phone: `07${Math.floor(10000000 + R() * 89999999)}`, origin: null }; ACCOUNTS.push(a); return a; }
+function agreement(unit, acc, type, start, end, status) {
+  const p = P[unit.prop];
+  let amount = type === "RENTAL" ? RENT[unit.type] : type === "MANAGEMENT" ? 8000 : 0;
+  if (p.currency === "USD" && type === "RENTAL") amount = 1450;
+  const a = { id: `AG-${String(++agN).padStart(4, "0")}`, unit: unit.id, prop: unit.prop, acc: acc.id, type, amount, charge: type === "OWNERSHIP" ? 2000 : p.currency === "USD" ? 60 : 1500, start, end, status };
+  AGREEMENTS.push(a);
+  if (!acc.origin) acc.origin = unit.prop;
+  return a;
+}
+// Cross-property accounts (the global-account concept).
+const owner2 = account("Abdullahi Omar", "Owner");
+const mover = account("Daniel Otieno", "Tenant");
+const trader = account("Sahal Traders (sample)", "Tenant");
+const managed = account("Khadija Noor", "Owner (managed)");
+const READY = ["READY", "CLEANING_REQUIRED", "MAINTENANCE_REQUIRED", "INSPECTION_PENDING", "READY", null];
+for (const u of UNITS) {
+  const p = P[u.prop];
+  const occ = R() < (u.prop === "NBO-04" ? 0.75 : u.prop === "BKL-01" ? 0.75 : 0.88);
+  if (u.id === "BKL-01:B-202") { agreement(u, owner2, "OWNERSHIP", "2025-12-01", null, "ACTIVE"); continue; }
+  if (u.id === "EST-02:A-101") { agreement(u, owner2, "OWNERSHIP", "2026-02-01", null, "ACTIVE"); continue; }
+  if (u.id === "BKL-01:A-102") { agreement(u, mover, "RENTAL", "2026-01-01", "2026-08-31", "ENDED"); u.readiness = "READY"; continue; }
+  if (u.id === "EST-02:B-201") { agreement(u, mover, "RENTAL", "2026-09-01", null, "ACTIVE"); continue; }
+  if (u.id === "PLZ-03:S-01" || u.id === "BKL-01:C-301") { agreement(u, trader, "RENTAL", "2026-03-01", null, "ACTIVE"); continue; }
+  if (u.id === "EST-02:C-301") { agreement(u, managed, "OWNERSHIP", "2025-11-01", null, "ACTIVE"); agreement(u, managed, "MANAGEMENT", "2025-11-01", null, "ACTIVE"); continue; }
+  if (!occ) { u.readiness = pick(READY); continue; }
+  const isBiz = u.type === "Shop" || u.type === "Office";
+  const acc = account(isBiz ? bizName() : personName(), "Tenant");
+  const m = 1 + Math.floor(R() * 10);
+  const end = R() < 0.12 ? `2026-12-${String(5 + Math.floor(R() * 20)).padStart(2, "0")}` : null;
+  agreement(u, acc, "RENTAL", `2026-${String(m).padStart(2, "0")}-01`, end, "ACTIVE");
+}
+const A = Object.fromEntries(ACCOUNTS.map((a) => [a.id, a]));
+const activeAg = (u) => AGREEMENTS.filter((a) => a.unit === u.id && a.status === "ACTIVE");
+const occupied = (u) => activeAg(u).length > 0;
+// Outstanding per agreement (illustrative only; no calculation of real balances).
+const OUT = {};
+for (const a of AGREEMENTS) OUT[a.id] = a.status === "ACTIVE" && a.type === "RENTAL" ? (R() < 0.28 ? (a.amount + a.charge) * (R() < 0.35 ? 2 : 1) : 0) : a.type === "OWNERSHIP" && R() < 0.3 ? a.charge : 0;
+
+const MONTHS = ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+const COLL = { "BKL-01": 0.84, "EST-02": 0.94, "PLZ-03": 0.89, "NBO-04": 0.92 };
+const FIN = {};
+for (const p of PROPS) {
+  const base = AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ACTIVE").reduce((s, a) => s + a.amount + a.charge, 0);
+  FIN[p.id] = MONTHS.map((m, i) => {
+    const billed = Math.round(base * (0.93 + i * 0.012));
+    const collected = Math.round(billed * (COLL[p.id] - 0.03 + R() * 0.05));
+    const expenses = Math.round(billed * (0.2 + R() * 0.08));
+    return { m, billed, collected, expenses, paid: Math.round(expenses * 0.94) };
+  });
+}
+
+// Payments, expenses, work orders, move-outs, staff, users
+const PAYMENTS = [];
+let payN = 412;
+for (const a of AGREEMENTS.filter((x) => x.status === "ACTIVE" && x.amount > 0)) {
+  const n = 1 + Math.floor(R() * 2);
+  for (let i = 0; i < n; i++) {
+    const r = R();
+    PAYMENTS.push({ id: `PAY-2026-${String(++payN).padStart(6, "0")}`, prop: a.prop, acc: a.acc, ag: a.id, amount: a.amount + a.charge, method: pick(["M-Pesa", "M-Pesa", "Bank", "Cash"]), ref: `${pick(["SK", "QL", "RF", "TB"])}${Math.floor(1e7 + R() * 9e7)}`, date: `2026-${i ? "10" : "11"}-${String(1 + Math.floor(R() * 24)).padStart(2, "0")}`, status: r < 0.12 ? "Pending verification" : r < 0.15 ? "Rejected" : "Verified", unallocated: r > 0.95 });
+  }
+}
+PAYMENTS.sort((a, b) => b.date.localeCompare(a.date));
+
+const EXP_CAT = ["Water", "Electricity", "Security", "Cleaning", "Garbage", "Repairs", "Maintenance", "Administration"];
+const EXPENSES = [];
+let expN = 140;
+for (const p of PROPS) {
+  for (let i = 0; i < 7; i++) {
+    const r = R();
+    EXPENSES.push({ id: `EXP-2026-${String(++expN).padStart(6, "0")}`, prop: p.id, cat: EXP_CAT[i], payee: `${pick(["Sample", "Demo", "Model"])} ${EXP_CAT[i]} ${pick(["Ltd", "Co.", "Services"])}`, amount: p.currency === "USD" ? Math.round(80 + R() * 600) : Math.round(6000 + R() * 60000), status: r < 0.2 ? "Awaiting approval" : r < 0.3 ? "Approved" : r < 0.33 ? "Rejected" : "Paid", month: pick(["Oct 2026", "Nov 2026"]) });
+  }
+}
+const HQ_EXP = [
+  { id: "EXP-2026-000201", prop: null, cat: "Administration", payee: "Sample Accounting Software", amount: 18500, status: "Paid", month: "Nov 2026" },
+  { id: "EXP-2026-000202", prop: null, cat: "Administration", payee: "Head office rent (sample)", amount: 120000, status: "Approved", month: "Nov 2026" },
+  { id: "EXP-2026-000203", prop: null, cat: "Other", payee: "Portfolio audit fees (sample)", amount: 95000, status: "Awaiting approval", month: "Nov 2026" },
+  { id: "EXP-2026-000204", prop: null, cat: "Administration", payee: "Head office internet (sample)", amount: 7500, status: "Paid", month: "Oct 2026" },
+];
+
+const WO_TITLES = ["Leaking kitchen tap", "Replace stairwell lights", "Door lock repair", "Water pump noise", "Repaint walls", "Blocked drain", "Broken window latch", "Gate motor fault", "Roof leak", "Electrical socket sparking", "Lift inspection", "Fire extinguisher service"];
+const WORKORDERS = [];
+let woN = 400;
+for (const p of PROPS) {
+  const n = p.id === "EST-02" ? 9 : p.id === "PLZ-03" ? 7 : p.id === "BKL-01" ? 5 : 3;
+  const units = UNITS.filter((u) => u.prop === p.id);
+  for (let i = 0; i < n; i++) {
+    const common = R() < 0.3;
+    const u = pick(units);
+    const st = pick(["Open", "Open", "Assigned", "In progress", "In progress", "Completed", "Cancelled"]);
+    const pr = pick(["Low", "Medium", "Medium", "High", "Urgent"]);
+    const days = Math.floor(R() * 12);
+    WORKORDERS.push({ id: `WO-2026-${String(++woN).padStart(6, "0")}`, prop: p.id, block: common ? (p.blocks.length ? pick(p.blocks) : null) : u.block, unit: common ? null : u.id, location: common ? pick(["Stairwell", "Car park", "Rooftop tank", "Main gate", "Corridor"]) : null, title: pick(WO_TITLES), status: st, priority: pr, assignee: pick(["Building caretaker", "Sample Plumbing", "Sample Electricals", "Joseph Kamau", "Contractor (sample)"]), days, cost: st === "Completed" ? Math.round(2000 + R() * 25000) : null });
+  }
+}
+const TARGET = { Urgent: 1, High: 3, Medium: 7, Low: 14 };
+const overdue = (w) => ["Open", "Assigned", "In progress"].includes(w.status) && w.days > TARGET[w.priority];
+
+const MOVEOUTS = [
+  { id: "MO-1", prop: "BKL-01", ag: AGREEMENTS.find((a) => a.unit === "BKL-01:A-102").id, status: "Completed", notice: "2026-07-30", expected: "2026-08-31", actual: "2026-08-31", reason: "Tenant relocating", readiness: "Ready", steps: [1, 1, 1, 1, 1, 1] },
+];
+for (const p of ["BKL-01", "EST-02", "PLZ-03", "EST-02"]) {
+  const a = AGREEMENTS.find((x) => x.prop === p && x.type === "RENTAL" && x.status === "ACTIVE" && !MOVEOUTS.some((m) => m.ag === x.id) && x.acc !== mover.id && x.acc !== trader.id);
+  const done = MOVEOUTS.length % 2 === 1;
+  MOVEOUTS.push({ id: `MO-${MOVEOUTS.length + 1}`, prop: p, ag: a.id, status: "In progress", notice: "2026-11-05", expected: "2026-12-05", actual: null, reason: pick(["Lease expiration", "Tenant requested termination", "Non-renewal"]), readiness: null, steps: done ? [1, 1, 1, 0, 0, 0] : [1, 0, 1, 0, 0, 0] });
+}
+
+const USERS = [
+  { id: "u1", name: "Sample Administrator", role: "System administrator", all: true, props: [] },
+  { id: "u2", name: "Joy Mwangi", role: "Building manager", all: false, props: ["EST-02", "NBO-04"] },
+  { id: "u3", name: "Peter Kariuki", role: "Building manager", all: false, props: ["BKL-01", "PLZ-03"] },
+  { id: "u4", name: "Faith Chebet", role: "Finance officer", all: true, props: [] },
+  { id: "u5", name: "Brian Mutua", role: "Operations staff", all: false, props: ["EST-02"] },
+  { id: "u6", name: "Ruth Njeri", role: "Read-only auditor", all: true, props: [] },
+];
+const SERVICE_STAFF = [];
+for (const p of PROPS) ["Caretaker", "Cleaner", "Night guard"].slice(0, p.id === "NBO-04" ? 1 : 3).forEach((pos) => SERVICE_STAFF.push({ name: personName(), pos, prop: p.id, current: true }));
+SERVICE_STAFF.push({ name: "Joseph Kamau", pos: "Roving electrician", prop: "EST-02", current: true, shared: true });
+
+// ---------------------------------------------------------------- state
+const S = { prop: "ALL", viewAs: "u1", period: "month", f: {}, open: null, showArchived: false };
+try { const s = JSON.parse(localStorage.getItem("bakaal-proto") || "{}"); if (s.prop) S.prop = s.prop; if (s.viewAs) S.viewAs = s.viewAs; } catch (e) { /* storage unavailable */ }
+const save = () => { try { localStorage.setItem("bakaal-proto", JSON.stringify({ prop: S.prop, viewAs: S.viewAs })); } catch (e) { /* ignore */ } };
+const me = () => USERS.find((u) => u.id === S.viewAs);
+const accessible = () => (me().all ? PROPS : PROPS.filter((p) => me().props.includes(p.id)));
+function fixContext() { const ids = accessible().map((p) => p.id); if (S.prop !== "ALL" && !ids.includes(S.prop)) S.prop = ids.length === 1 ? ids[0] : "ALL"; if (S.prop === "ALL" && ids.length === 1) S.prop = ids[0]; }
+const inScope = (propId) => (S.prop === "ALL" ? accessible().some((p) => p.id === propId) : propId === S.prop);
+const scopeProps = () => (S.prop === "ALL" ? accessible() : [P[S.prop]]);
+const isAll = () => S.prop === "ALL";
+
+// ---------------------------------------------------------------- helpers
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
+const money = (cur, n) => `${cur} ${fmt(n)}`;
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+const pchip = (id) => (id ? `<span class="pchip"><span class="dot" style="background:${P[id].color}"></span>${esc(id)}</span>` : `<span class="pchip"><span class="dot" style="background:#64748b"></span>Head office</span>`);
+const READY_L = { READY: ["Ready", "b-green"], CLEANING_REQUIRED: ["Cleaning required", "b-blue"], MAINTENANCE_REQUIRED: ["Maintenance required", "b-red"], INSPECTION_PENDING: ["Inspection pending", "b-amber"] };
+const badge = (t, c) => `<span class="badge ${c}">${esc(t)}</span>`;
+const stBadge = (s) => badge(s, { Verified: "b-green", Paid: "b-green", Completed: "b-green", Active: "b-green", ACTIVE: "b-green", "Pending verification": "b-amber", "Awaiting approval": "b-amber", Open: "b-amber", "In progress": "b-purple", Assigned: "b-blue", Approved: "b-blue", Rejected: "b-red", Cancelled: "b-slate", ENDED: "b-slate", Inactive: "b-amber", Archived: "b-slate", Urgent: "b-red", High: "b-amber", Medium: "b-blue", Low: "b-slate" }[s] || "b-slate");
+const unitLabel = (u) => `${u.block ? esc(u.block) + " · " : ""}${esc(u.number)}`;
+const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  dash: icon('<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'),
+  props: icon('<path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M9 13h1M14 9h1M14 13h1"/>'),
+  cmp: icon('<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-9"/>'),
+  units: icon('<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>'),
+  acc: icon('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
+  ag: icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>'),
+  bill: icon('<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 7h8M8 11h8M8 15h5"/>'),
+  pay: icon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'),
+  exp: icon('<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'),
+  wo: icon('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
+  mo: icon('<path d="M13 4h3a2 2 0 0 1 2 2v14M2 20h3M13 20h9M10 12v.01"/><path d="M13 4.56v16.88a.5.5 0 0 1-.6.49L5 20.4V5.1a1 1 0 0 1 .8-1l6.6-1.32a.5.5 0 0 1 .6.49z"/>'),
+  staff: icon('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1M19 8v6M22 11h-6"/>'),
+  rep: icon('<path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/>'),
+  set: icon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+  arch: icon('<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>'),
+  info: icon('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+};
+
+// ---------------------------------------------------------------- charts
+function hbars(rows, fmtv, max) {
+  const m = max || Math.max(1, ...rows.map((r) => r.v));
+  return rows.map((r) => `<div class="hbar"><span title="${esc(String(r.l).replace(/<[^>]*>/g, ""))}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.l}</span><div class="tr"><div class="fl" style="width:${Math.max(2, (r.v / m) * 100)}%;background:${r.c || "var(--blue)"}"></div></div><span class="num" style="text-align:right">${fmtv(r.v)}</span></div>`).join("");
+}
+function donut(p, color, label) {
+  const r = 34, c = 2 * Math.PI * r, d = (Math.min(100, p) / 100) * c;
+  return `<div class="donut"><svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label="${label} ${p}%"><circle cx="46" cy="46" r="${r}" fill="none" stroke="var(--slate-soft)" stroke-width="11"/><circle cx="46" cy="46" r="${r}" fill="none" stroke="${color}" stroke-width="11" stroke-dasharray="${d} ${c}" transform="rotate(-90 46 46)" stroke-linecap="round"/><text x="46" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">${p}%</text></svg><div class="small muted">${label}</div></div>`;
+}
+function columns(series, keys, colors, cur) {
+  const W = 560, H = 190, pad = 26, n = series.length, gw = (W - pad * 2) / n, bw = Math.min(16, (gw - 10) / keys.length);
+  const max = Math.max(1, ...series.flatMap((s) => keys.map((k) => s[k])));
+  let out = `<svg viewBox="0 0 ${W} ${H + 24}" width="100%" role="img" aria-label="Monthly chart">`;
+  for (let g = 0; g <= 4; g++) { const y = pad + ((H - pad) * g) / 4; out += `<line x1="${pad}" x2="${W - pad}" y1="${y}" y2="${y}" stroke="var(--line)"/>`; }
+  series.forEach((s, i) => {
+    keys.forEach((k, j) => { const h = ((H - pad) * s[k]) / max; const x = pad + i * gw + (gw - bw * keys.length) / 2 + j * bw; out += `<rect x="${x}" y="${H - h}" width="${bw - 2}" height="${h}" rx="3" fill="${colors[j]}"><title>${s.m} · ${k}: ${cur} ${fmt(s[k])}</title></rect>`; });
+    out += `<text x="${pad + i * gw + gw / 2}" y="${H + 16}" text-anchor="middle" font-size="11" fill="var(--muted)">${s.m}</text>`;
+  });
+  return out + "</svg>";
+}
+function readinessStack(units) {
+  const vac = units.filter((u) => !occupied(u));
+  const cnt = (k) => vac.filter((u) => u.readiness === k).length;
+  const parts = [["READY", "#059669"], ["CLEANING_REQUIRED", "#2563eb"], ["MAINTENANCE_REQUIRED", "#dc2626"], ["INSPECTION_PENDING", "#d97706"]];
+  const none = vac.filter((u) => !u.readiness).length;
+  const tot = Math.max(1, vac.length);
+  return `<div class="stack">${parts.map(([k, c]) => `<div style="width:${(cnt(k) / tot) * 100}%;background:${c}" title="${READY_L[k][0]}: ${cnt(k)}"></div>`).join("")}<div style="width:${(none / tot) * 100}%;background:#cbd5e1" title="Not recorded: ${none}"></div></div>
+  <div class="legend">${parts.map(([k, c]) => `<span><i style="background:${c}"></i>${READY_L[k][0]} ${cnt(k)}</span>`).join("")}<span><i style="background:#cbd5e1"></i>Not recorded ${none}</span></div>`;
+}
+
+// ---------------------------------------------------------------- period (illustrative)
+const PERIODS = { month: ["This month", 1], q: ["Last 3 months", 3], ytd: ["Since June (6 months)", 6] };
+const periodFin = (pid) => FIN[pid].slice(-PERIODS[S.period][1]);
+const finTot = (pid, k) => sum(periodFin(pid), (x) => x[k]);
+
+// ---------------------------------------------------------------- shell rendering
+const NAV = [
+  ["", [["dashboard", "Dashboard", I.dash]]],
+  ["Portfolio", [["properties", "Properties", I.props], ["comparison", "Comparison", I.cmp]]],
+  ["Operations", [["units", "Units & blocks", I.units], ["accounts", "Accounts", I.acc], ["agreements", "Agreements", I.ag], ["moveouts", "Move-outs", I.mo], ["maintenance", "Maintenance", I.wo]]],
+  ["Financials", [["billing", "Billing", I.bill], ["payments", "Payments", I.pay], ["expenses", "Expenses", I.exp]]],
+  ["People & insight", [["staff", "Staff & access", I.staff], ["reports", "Reports", I.rep]]],
+  ["Settings", [["settings", "Settings", I.set], ["architecture", "Architecture & plan", I.arch]]],
+];
+function renderSide(route) {
+  const multi = accessible().length > 1;
+  document.getElementById("side").innerHTML = `
+    <div class="brand"><div class="logo">BKL</div><div>BAKAAL<small>MULTI-PROPERTY · PROTOTYPE</small></div></div>
+    <nav>${NAV.filter(([g]) => g !== "Portfolio" || multi).map(([g, items]) => `${g ? `<div class="grp">${g}</div>` : ""}${items.map(([r, l, ic]) => `<a href="#/${r}" class="item ${route === r || (route === "property" && r === "properties") || (route === "account" && r === "accounts") || (route === "agreement" && r === "agreements") || (route === "moveout" && r === "moveouts") ? "on" : ""}">${ic}<span>${l}</span></a>`).join("")}`).join("")}</nav>
+    <div class="foot">Viewing as <b style="color:#fff">${esc(me().name)}</b><br>${esc(me().role)} · ${me().all ? "All properties" : me().props.join(", ")}<br><a href="#/staff" style="color:#9fc0ff">Change (demo)</a></div>`;
+}
+function renderSwitcher() {
+  const acc = accessible();
+  const cur = isAll() ? null : P[S.prop];
+  const label = cur ? `<span class="dot" style="background:${cur.color}"></span><span class="t">${cur.id} · ${esc(cur.name)}</span>` : `<span class="dot" style="background:#64748b"></span><span class="t">All properties (${acc.length})</span>`;
+  const single = acc.length === 1;
+  document.getElementById("sw").innerHTML = `<button type="button" class="sw-btn" data-act="sw" aria-haspopup="listbox" aria-expanded="${S.open === "sw"}" ${single ? 'title="You have access to one property"' : ""}>${label}${single ? "" : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>'}</button>
+  ${S.open === "sw" && !single ? `<div class="sw-pop" role="listbox"><input id="swq" type="search" placeholder="Search code, name or city…" aria-label="Search properties"><div id="swl">${swList("")}</div><div class="sw-foot"><label><input type="checkbox" data-act="arch" ${S.showArchived ? "checked" : ""}> Show archived (0)</label><a href="#/properties" data-act="swClose">Manage properties →</a></div></div>` : ""}`;
+  const q = document.getElementById("swq");
+  if (q) { q.focus(); q.addEventListener("input", () => { document.getElementById("swl").innerHTML = swList(q.value); }); }
+}
+function swList(q) {
+  q = q.toLowerCase();
+  const rows = accessible().filter((p) => !q || `${p.id} ${p.name} ${p.city}`.toLowerCase().includes(q));
+  const all = !q || "all properties portfolio".includes(q) ? `<div class="sw-opt ${isAll() ? "on" : ""}" data-act="pick" data-id="ALL" role="option"><span class="dot" style="background:#64748b"></span><div><b>All properties</b><div class="meta">Portfolio mode — read-only lens</div></div><span class="r">${accessible().length}</span></div>` : "";
+  return all + rows.map((p) => `<div class="sw-opt ${S.prop === p.id ? "on" : ""}" data-act="pick" data-id="${p.id}" role="option"><span class="dot" style="background:${p.color}"></span><div><b>${p.id}</b> ${esc(p.name)}<div class="meta">${esc(p.type)} · ${esc(p.city)} · ${p.currency}</div></div><span class="r">${p.status === "Active" ? "" : stBadge(p.status)}${S.prop === p.id ? " ✓" : ""}</span></div>`).join("") + (rows.length || all ? "" : '<div class="empty">No property matches.</div>');
+}
+function renderUser() { const u = me(); document.getElementById("user").innerHTML = `<div class="av">${u.name.split(" ").map((x) => x[0]).join("").slice(0, 2)}</div><div class="who">${esc(u.name)}<small>${esc(u.role)}</small></div>`; }
+function crumbs(parts) { document.getElementById("crumbs").innerHTML = [isAll() ? "All properties" : `${S.prop}`, ...parts].map((p, i, a) => (i === a.length - 1 ? `<b>${esc(p)}</b>` : esc(p))).join(" › "); }
+
+function ctxBar(kind) {
+  // kind: "op" (property operational page), "pf" (portfolio page), "g" (global page)
+  if (kind === "g") return `<div class="ctx" style="border-left:5px solid var(--purple)"><span class="lbl">Scope</span><span class="nm">Organization (global)</span><span class="muted small">Same in every property context · portfolio administrators</span></div>`;
+  if (isAll()) return `<div class="ctx all"><span class="lbl">Context</span><span class="nm">◎ All properties</span><span class="muted small">${kind === "pf" ? "Consolidated portfolio view — figures grouped by currency." : "Combined list with a Property column. Create actions ask for a property first."}</span><span class="sp"></span>${accessible().map((p) => `<button class="btn sm" data-act="pick" data-id="${p.id}">${pchip(p.id)}</button>`).join("")}</div>`;
+  const p = P[S.prop];
+  return `<div class="ctx prop" style="--c:${p.color}"><span class="lbl">Property</span><span class="dot" style="background:${p.color}"></span><span class="nm">${p.id} · ${esc(p.name)}</span><span class="muted small">${esc(p.type)} · ${esc(p.city)} · ${p.currency} · ${p.tz}</span>${p.status !== "Active" ? stBadge(p.status) : ""}<span class="sp"></span><a href="#/property/${p.id}" class="small">Property details →</a></div>`;
+}
+const ph = (scope, title, desc, actions = "") => `<div class="ph"><div><span class="scope ${scope}">${{ p: isAll() ? "Operations · all properties" : "Property operations", pf: "Portfolio", g: "Organization", d: "Design" }[scope]}</span><h1>${title}</h1><p>${desc}</p></div><div class="act">${actions}</div></div>`;
+
+// ---------------------------------------------------------------- pages
+const pages = {};
+
+pages.dashboard = () => (isAll() ? portfolioDash() : propertyDash(P[S.prop]));
+
+function portfolioDash() {
+  crumbs(["Portfolio dashboard"]);
+  const props = accessible();
+  const units = UNITS.filter((u) => inScope(u.prop) && P[u.prop].status !== "Archived");
+  const occ = units.filter(occupied).length;
+  const vac = units.length - occ;
+  const byCur = {};
+  for (const p of props) { const c = p.currency; byCur[c] = byCur[c] || { billed: 0, coll: 0, out: 0, exp: 0, paid: 0, props: [] }; const b = byCur[c]; b.billed += finTot(p.id, "billed"); b.coll += finTot(p.id, "collected"); b.exp += finTot(p.id, "expenses"); b.paid += finTot(p.id, "paid"); b.out += sum(AGREEMENTS.filter((a) => a.prop === p.id), (a) => OUT[a.id]); b.props.push(p.id); }
+  const ag = AGREEMENTS.filter((a) => inScope(a.prop) && a.status === "ACTIVE");
+  const wo = WORKORDERS.filter((w) => inScope(w.prop));
+  const metric = S.f.dashMetric || "occ";
+  const M = {
+    occ: ["Occupancy %", (p) => { const us = UNITS.filter((u) => u.prop === p.id); return pct(us.filter(occupied).length, us.length); }, (v) => v + "%"],
+    coll: ["Collection %", (p) => pct(finTot(p.id, "collected"), finTot(p.id, "billed")), (v) => v + "%"],
+    out: ["Outstanding (native currency)", (p) => sum(AGREEMENTS.filter((a) => a.prop === p.id), (a) => OUT[a.id]), (v) => fmt(v)],
+    wo: ["Open work orders", (p) => WORKORDERS.filter((w) => w.prop === p.id && ["Open", "Assigned", "In progress"].includes(w.status)).length, (v) => v],
+    ready: ["Vacant units ready to let", (p) => UNITS.filter((u) => u.prop === p.id && !occupied(u) && u.readiness === "READY").length, (v) => v],
+  };
+  return `${ctxBar("pf")}
+  ${ph("pf", "Portfolio dashboard", "Every accessible property at a glance. Operational actions happen inside one property.", `<select data-act="period" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<option value="${k}" ${S.period === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+  <div class="grid g6">
+    ${kpi("Properties", props.length, `${props.filter((p) => p.status === "Active").length} active · ${props.filter((p) => p.status !== "Active").length} inactive`, "#334155")}
+    ${kpi("Units in use", units.length, `${new Set(units.map((u) => u.prop + (u.block || ""))).size} blocks / buildings`)}
+    ${kpi("Occupied", occ, `${pct(occ, units.length)}% occupancy`, "#059669")}
+    ${kpi("Vacant", vac, `${units.filter((u) => !occupied(u) && u.readiness === "READY").length} ready to let`, "#d97706")}
+    ${kpi("Agreements in force", ag.length, `${ag.filter((a) => a.end && a.end <= "2026-12-25").length} ending ≤ 30 days`)}
+    ${kpi("Open work orders", wo.filter((w) => ["Open", "Assigned", "In progress"].includes(w.status)).length, `${wo.filter(overdue).length} overdue (proposed D9)`, "#dc2626")}
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><div class="hd"><h3>Financial overview</h3><span class="sub">${PERIODS[S.period][0]} · grouped by currency</span><span class="r"><span class="tag-prov">Illustrative figures</span></span></div><div class="bd">
+      ${Object.entries(byCur).map(([c, b]) => `<div class="mb"><div class="small muted" style="margin-bottom:6px"><b style="color:var(--ink)">${c}</b> · ${b.props.map(pchip).join(" ")}</div>
+      <div class="grid g4">${mini("Billed", money(c, b.billed))}${mini("Collected", money(c, b.coll), `${pct(b.coll, b.billed)}%`)}${mini("Outstanding today", money(c, b.out))}${mini("Expenses paid", money(c, b.paid))}</div>
+      <div class="small muted" style="margin-top:6px">Net operating (cash view): <b style="color:var(--ink)">${money(c, b.coll - b.paid)}</b> = collected − expenses paid</div></div>`).join('<hr style="border:0;border-top:1px dashed var(--line);margin:10px 0">')}
+      ${Object.keys(byCur).length > 1 ? `<div class="note warn small">Different currencies are never added together. Converted portfolio totals need an approved exchange-rate policy (§11.3, not implemented).</div>` : ""}
+    </div></div>
+    <div class="card"><div class="hd"><h3>Vacant units by readiness</h3><span class="sub">today · readiness never changes occupancy or billing</span></div><div class="bd">${readinessStack(units)}
+      <div class="mt">${hbars(props.map((p) => { const us = UNITS.filter((u) => u.prop === p.id); return { l: `${pchip(p.id)}`, v: pct(us.filter(occupied).length, us.length), c: p.color }; }), (v) => v + "% occ.", 100)}</div></div></div>
+  </div>
+  <div class="card mt"><div class="hd"><h3>Property comparison</h3><span class="sub">click a row to open that property</span><span class="r"><select data-act="dashMetric" aria-label="Chart metric">${Object.entries(M).map(([k, [l]]) => `<option value="${k}" ${metric === k ? "selected" : ""}>${l}</option>`).join("")}</select></span></div>
+    <div class="bd">${hbars(props.map((p) => ({ l: pchip(p.id), v: M[metric][1](p), c: p.color })), M[metric][2])}${metric === "out" ? '<p class="small muted">Each bar is in the property\'s own currency (NBO-04 is USD).</p>' : ""}</div>
+    <div class="tbl"><table><thead><tr><th>Property</th><th>Type</th><th>Cur</th><th class="num">Units</th><th class="num">Occ %</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Coll %</th><th class="num">Outstanding</th><th class="num">Expenses paid</th><th class="num">Open WOs</th><th>Status</th></tr></thead><tbody>
+    ${props.map((p) => { const us = UNITS.filter((u) => u.prop === p.id); const b = finTot(p.id, "billed"), c = finTot(p.id, "collected"); return `<tr class="click" data-act="pick" data-id="${p.id}" data-go="dashboard"><td>${pchip(p.id)} ${esc(p.name)}</td><td>${p.type}</td><td>${p.currency}</td><td class="num">${us.length}</td><td class="num">${pct(us.filter(occupied).length, us.length)}%</td><td class="num">${fmt(b)}</td><td class="num">${fmt(c)}</td><td class="num">${pct(c, b)}%</td><td class="num">${fmt(sum(AGREEMENTS.filter((a) => a.prop === p.id), (a) => OUT[a.id]))}</td><td class="num">${fmt(finTot(p.id, "paid"))}</td><td class="num">${WORKORDERS.filter((w) => w.prop === p.id && ["Open", "Assigned", "In progress"].includes(w.status)).length}</td><td>${stBadge(p.status)}</td></tr>`; }).join("")}
+    </tbody></table></div><div class="bd small muted">No cross-currency total row. Amounts are in each property's native currency.</div></div>
+  <div class="grid g2 mt">${attention(true)}${operational()}</div>`;
+}
+const kpi = (l, v, s, c) => `<div class="card kpi accent" style="--c:${c || "var(--blue)"}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+const mini = (l, v, s = "") => `<div><div class="small muted">${l}</div><div style="font-weight:700">${v}</div>${s ? `<div class="small muted">${s}</div>` : ""}</div>`;
+function attention(withProp) {
+  const items = [];
+  for (const p of scopeProps()) {
+    const pv = PAYMENTS.filter((x) => x.prop === p.id && x.status === "Pending verification").length;
+    const ex = EXPENSES.filter((x) => x.prop === p.id && x.status === "Awaiting approval").length;
+    const ur = WORKORDERS.filter((w) => w.prop === p.id && w.priority === "Urgent" && ["Open", "Assigned", "In progress"].includes(w.status)).length;
+    const end = AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ACTIVE" && a.end && a.end <= "2026-12-25").length;
+    const arr = AGREEMENTS.filter((a) => a.prop === p.id && OUT[a.id] > 0).length;
+    if (arr) items.push([p.id, `${arr} account(s) with balances past due`, "payments", "b-red"]);
+    if (pv) items.push([p.id, `${pv} payment(s) awaiting verification`, "payments", "b-amber"]);
+    if (ex) items.push([p.id, `${ex} expense(s) awaiting approval`, "expenses", "b-amber"]);
+    if (ur) items.push([p.id, `${ur} urgent work order(s)`, "maintenance", "b-red"]);
+    if (end) items.push([p.id, `${end} agreement(s) ending within 30 days`, "agreements", "b-blue"]);
+  }
+  return `<div class="card"><div class="hd"><h3>Needs attention</h3><span class="sub">${withProp ? "prefixed by property" : "this property"}</span></div><div class="bd" style="padding:6px 16px">${items.slice(0, 9).map(([pid, t, r, c]) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">${withProp ? pchip(pid) : ""}<span class="badge ${c}" style="padding:1px 6px"></span><span style="flex:1">${t}</span><a href="#/${r}" data-act="pick" data-id="${pid}" data-go="${r}" class="small">Open →</a></div>`).join("") || '<div class="empty">Nothing needs attention.</div>'}</div></div>`;
+}
+function operational() {
+  const ag = AGREEMENTS.filter((a) => inScope(a.prop));
+  const mo = MOVEOUTS.filter((m) => inScope(m.prop) && m.status === "In progress").length;
+  const wo = WORKORDERS.filter((w) => inScope(w.prop));
+  const rows = [["Agreements in force", ag.filter((a) => a.status === "ACTIVE").length, "agreements"], ["Ending within 30 days", ag.filter((a) => a.status === "ACTIVE" && a.end && a.end <= "2026-12-25").length, "agreements"], ["Move-outs in progress", mo, "moveouts"], ["Work orders open", wo.filter((w) => w.status === "Open").length, "maintenance"], ["Work orders in progress", wo.filter((w) => w.status === "In progress").length, "maintenance"], ["Work orders overdue (D9 rule)", wo.filter(overdue).length, "maintenance"], ["Expenses awaiting approval", EXPENSES.filter((e) => inScope(e.prop) && e.status === "Awaiting approval").length, "expenses"], ["Payments awaiting verification", PAYMENTS.filter((x) => inScope(x.prop) && x.status === "Pending verification").length, "payments"]];
+  return `<div class="card"><div class="hd"><h3>Operational overview</h3></div><div class="bd" style="padding:6px 16px">${rows.map(([l, v, r]) => `<div style="display:flex;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${l}</span><a href="#/${r}"><b>${v}</b> ›</a></div>`).join("")}</div></div>`;
+}
+
+function propertyDash(p) {
+  crumbs(["Dashboard"]);
+  const us = UNITS.filter((u) => u.prop === p.id);
+  const occ = us.filter(occupied).length;
+  const f = periodFin(p.id);
+  const b = sum(f, (x) => x.billed), c = sum(f, (x) => x.collected);
+  const out = sum(AGREEMENTS.filter((a) => a.prop === p.id), (a) => OUT[a.id]);
+  const bands = [["1–30 days", 0.55, "#059669"], ["31–60 days", 0.27, "#d97706"], ["61–90 days", 0.12, "#ea580c"], ["Over 90 days", 0.06, "#dc2626"]];
+  return `${ctxBar("op")}
+  ${ph("p", `Dashboard — ${esc(p.name)}`, "Today's BAKAAL dashboard, scoped to one property. Identical to the current single-building dashboard.", `<select data-act="period" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<option value="${k}" ${S.period === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+  <div class="card mb" style="border-left:5px solid ${p.color}"><div class="bd" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center"><div><div class="small muted">Property</div><b>${p.id} · ${esc(p.name)}</b> <span class="muted">— ${esc(p.address)}</span></div><span class="sp" style="flex:1"></span><span><b>${us.length}</b> units</span><span><b>${p.blocks.length || "No"}</b> blocks</span><span><b>${occ}</b> occupied</span><span><b>${us.length - occ}</b> vacant</span><span class="muted">Manager: ${esc(p.manager)}</span></div></div>
+  <div class="grid g4">${kpi("Billed this period", money(p.currency, b), PERIODS[S.period][0], p.color)}${kpi("Collected", money(p.currency, c), `${pct(c, b)}% collection rate`, "#059669")}${kpi("Outstanding today", money(p.currency, out), `${AGREEMENTS.filter((a) => a.prop === p.id && OUT[a.id] > 0).length} accounts past due`, "#dc2626")}${kpi("Expenses paid", money(p.currency, sum(f, (x) => x.paid)), "approved and paid out", "#7c3aed")}</div>
+  <div class="grid g3 mt">
+    <div class="card"><div class="hd"><h3>Occupancy</h3><span class="sub">from agreements in force</span></div><div class="bd">${donut(pct(occ, us.length), p.color, `${occ} of ${us.length} units occupied`)}<div class="mt">${readinessStack(us)}</div></div></div>
+    <div class="card span2"><div class="hd"><h3>Billed vs collected</h3><span class="sub">${p.currency} · last 6 months · illustrative</span></div><div class="bd">${columns(FIN[p.id], ["billed", "collected"], [p.color, "#94a3b8"], p.currency)}<div class="legend"><span><i style="background:${p.color}"></i>Billed</span><span><i style="background:#94a3b8"></i>Collected</span></div></div></div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><div class="hd"><h3>Arrears overview</h3><span class="sub">${p.currency} · days past due</span></div><div class="bd">${hbars(bands.map(([l, s, col]) => ({ l, v: Math.round(out * s), c: col })), (v) => fmt(v))}</div></div>
+    ${attention(false)}
+  </div>`;
+}
+
+pages.properties = () => {
+  crumbs(["Properties"]);
+  const st = S.f.propSt || "all", q = (S.f.propQ || "").toLowerCase();
+  const rows = accessible().filter((p) => (st === "all" || p.status === st) && (!q || `${p.id} ${p.name} ${p.city} ${p.type}`.toLowerCase().includes(q)));
+  return `${ctxBar("g")}
+  ${ph("g", "Properties", "The property register. Archiving never deletes records.", `<button class="btn pri" data-act="newProp">+ Add property</button>`)}
+  <div class="card"><div class="filters"><div class="pills">${["all", "Active", "Inactive", "Archived"].map((s) => `<button class="pill ${st === s ? "on" : ""}" data-act="propSt" data-v="${s}">${s === "all" ? "All" : s}<span class="n">${s === "all" ? accessible().length : accessible().filter((p) => p.status === s).length}</span></button>`).join("")}</div><input type="search" data-act="propQ" value="${esc(S.f.propQ || "")}" placeholder="Code, name, city or type" aria-label="Search properties"></div>
+  <div class="tbl"><table><thead><tr><th>Code</th><th>Property</th><th>Type</th><th>City</th><th>Blocks</th><th class="num">Units</th><th class="num">Occ %</th><th>Currency</th><th>Manager</th><th>Status</th></tr></thead><tbody>
+  ${rows.map((p) => { const us = UNITS.filter((u) => u.prop === p.id); return `<tr class="click" data-go="property/${p.id}"><td>${pchip(p.id)}</td><td><b>${esc(p.name)}</b></td><td>${p.type}</td><td>${p.city}</td><td>${p.blocks.length ? p.blocks.join(", ") : '<span class="muted">none</span>'}</td><td class="num">${us.length}</td><td class="num">${pct(us.filter(occupied).length, us.length)}%</td><td>${p.currency}</td><td>${esc(p.manager)}</td><td>${stBadge(p.status)}</td></tr>`; }).join("") || '<tr><td colspan="10" class="empty">No property matches. (No archived property in the sample data.)</td></tr>'}
+  </tbody></table></div></div>
+  <div class="grid g3 mt">${PROPS_LIFE()}</div>`;
+};
+function PROPS_LIFE() {
+  return [["Active", "b-green", "Operating. Everything allowed."], ["Inactive", "b-amber", "Read everything; payments against existing invoices still accepted (D11, provisional); no new agreements or billing runs."], ["Archived", "b-slate", "Read-only; hidden from the switcher unless 'Show archived'; history kept in reports. Never deleted."]].map(([s, c, t]) => `<div class="card"><div class="bd">${badge(s, c)}<p class="small" style="margin:8px 0 0">${t}</p></div></div>`).join("");
+}
+
+pages.property = (id) => {
+  const p = P[id];
+  if (!p || !accessible().includes(p)) return notAllowed(id);
+  crumbs(["Properties", p.id]);
+  const tab = S.f.propTab || "overview";
+  const us = UNITS.filter((u) => u.prop === p.id);
+  const occ = us.filter(occupied).length;
+  const tabs = [["overview", "Overview"], ["config", "Configuration"], ["blocks", "Blocks & units"], ["docs", "Documents"], ["life", "Lifecycle"]];
+  let body = "";
+  if (tab === "overview") body = `<div class="grid g4">${kpi("Units", us.length, `${p.blocks.length || "No"} blocks`, p.color)}${kpi("Occupancy", pct(occ, us.length) + "%", `${occ} occupied · ${us.length - occ} vacant`, "#059669")}${kpi("Collection (6 mo.)", pct(finTot(p.id, "collected"), finTot(p.id, "billed")) + "%", "illustrative", "#0e9f8a")}${kpi("Open work orders", WORKORDERS.filter((w) => w.prop === p.id && ["Open", "Assigned", "In progress"].includes(w.status)).length, "maintenance queue", "#dc2626")}</div>
+    <div class="grid g2 mt"><div class="card"><div class="hd"><h3>Billed vs collected</h3><span class="sub">${p.currency}</span></div><div class="bd">${columns(FIN[p.id], ["billed", "collected"], [p.color, "#94a3b8"], p.currency)}</div></div><div class="card"><div class="hd"><h3>Vacancy & readiness</h3></div><div class="bd">${readinessStack(us)}<div class="mt">${hbars((p.blocks.length ? p.blocks : ["(no blocks)"]).map((b) => { const bu = us.filter((u) => (u.block || "(no blocks)") === b); return { l: esc(b), v: pct(bu.filter(occupied).length, bu.length), c: p.color }; }), (v) => v + "%", 100)}</div></div></div></div>`;
+  if (tab === "config") body = `<div class="grid g2"><div class="card"><div class="hd"><h3>General</h3></div><div class="bd dl">
+    ${[["Name", p.name], ["Code", `${p.id} 🔒 used in records`], ["Type", p.type], ["Status", p.status], ["Address", p.address], ["City / country", `${p.city}, ${p.country}`], ["Ownership", p.ownership], ["Manager", p.manager], ["Contact", `${p.phone} · ${p.email}`]].map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</div></div>
+    <div class="card"><div class="hd"><h3>Operation</h3><span class="r"><a href="#/settings" class="small">Precedence →</a></span></div><div class="bd dl">
+    ${[["Currency", `${p.currency} 🔒 locked (has financial records)`], ["Time zone", p.tz], ["Billing cycle", "Monthly (only cycle supported)"], ["Due day policy", p.dueDay ? `Day ${p.dueDay} — approved` : "None (agreement or review)"], ["Grace days default", p.graceDefault != null ? `${p.graceDefault} days — proposed key` : "Not set"], ["Total units", us.length]].map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</div>
+    <div class="bd" style="padding-top:0"><div class="note info small">Property values are <b>defaults only</b>. The agreement's own terms always win; issued invoices are never rewritten.</div></div></div></div>${p.provisional ? `<div class="note warn small mt">${esc(p.provisional)}</div>` : ""}`;
+  if (tab === "blocks") body = `<div class="grid g3">${(p.blocks.length ? p.blocks : [null]).map((b) => { const bu = us.filter((u) => u.block === b); return `<div class="card"><div class="hd"><h3>${b ? esc(b) : "No blocks (single building)"}</h3><span class="r">${bu.length} units</span></div><div class="bd">${donut(pct(bu.filter(occupied).length, bu.length), p.color, "occupied")}<p class="small muted">Floors: ${[...new Set(bu.map((u) => u.floor))].join(", ")}</p><button class="btn sm" data-act="pick" data-id="${p.id}" data-go="units">Open units →</button></div></div>`; }).join("")}</div><div class="note info small mt">Blocks are optional (§4). Floors stay a unit attribute. Unit numbers are unique per property (D3, recommended).</div>`;
+  if (tab === "docs") body = `<div class="card"><div class="hd"><h3>Property documents</h3><span class="tag-new">New owner type</span><span class="r"><button class="btn sm" data-act="toast" data-msg="Prototype: uploads are not available.">+ Add</button></span></div><div class="tbl"><table><thead><tr><th>Document</th><th>Category</th><th>Owner</th><th>Added</th></tr></thead><tbody>${[["Title deed (sample).pdf", "Ownership"], ["Building insurance 2026 (sample).pdf", "Insurance"], ["County occupancy permit (sample).pdf", "Permit"]].map(([n, c]) => `<tr><td>${n}</td><td>${c}</td><td>${pchip(p.id)} Property</td><td>2026-10-0${Math.floor(R() * 9) + 1}</td></tr>`).join("")}</tbody></table></div><div class="bd small muted">Documents open only for users with access to the owner record's property (§14). Object keys stay random; the property is not in the storage path.</div></div>`;
+  if (tab === "life") body = `<div class="grid g2"><div class="card"><div class="hd"><h3>Lifecycle</h3><span class="r">${stBadge(p.status)}</span></div><div class="bd">
+    <div class="flow">${["Active", "Inactive", "Archived"].map((s, i) => `${i ? '<div class="ar">⇄</div>' : ""}<div class="st" style="${p.status === s ? "border-color:var(--blue);background:var(--blue-soft)" : ""}"><b>${s}</b><span>${["operating", "paused", "read-only"][i]}</span></div>`).join("")}</div>
+    <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="life" data-id="${p.id}" data-to="${p.status === "Active" ? "Inactive" : "Active"}">${p.status === "Active" ? "Deactivate…" : "Reactivate…"}</button><button class="btn dng" data-act="life" data-id="${p.id}" data-to="Archived">Archive…</button></div></div></div>
+    <div class="card"><div class="hd"><h3>Archive pre-checks</h3></div><div class="bd">${archiveChecks(p)}</div></div></div>`;
+  return `${ctxBar(isAll() || S.prop !== p.id ? "g" : "op")}
+  ${S.prop !== p.id ? `<div class="note info mb">You are viewing ${p.id} from ${isAll() ? "All properties" : S.prop}. <button class="btn sm" data-act="pick" data-id="${p.id}">Switch context to ${p.id}</button></div>` : ""}
+  ${ph("g", `${pchip(p.id)} ${esc(p.name)}`, `${p.type} · ${esc(p.address)} · ${p.currency} · ${p.tz}`, `<button class="btn" data-act="pick" data-id="${p.id}" data-go="dashboard">Open property dashboard</button>`)}
+  <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${tab === k ? "on" : ""}" data-act="propTab" data-v="${k}">${l}</button>`).join("")}</div>${body}`;
+};
+function archiveChecks(p) {
+  const checks = [["No agreement in force or starting later", AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ACTIVE").length], ["No open move-out", MOVEOUTS.filter((m) => m.prop === p.id && m.status === "In progress").length], ["No open work order", WORKORDERS.filter((w) => w.prop === p.id && ["Open", "Assigned", "In progress"].includes(w.status)).length], ["No unallocated verified payment", PAYMENTS.filter((x) => x.prop === p.id && x.unallocated && x.status === "Verified").length], ["No draft invoice", 0]];
+  return checks.map(([t, n]) => `<div style="display:flex;gap:8px;padding:6px 0">${n ? '<span style="color:var(--red)">✕</span>' : '<span style="color:var(--green)">✓</span>'}<span style="flex:1">${t}</span><span class="muted small">${n ? n + " found" : "ok"}</span></div>`).join("") + `<p class="small muted">Archiving keeps every invoice, payment, expense, document and audit entry.</p>`;
+}
+function notAllowed(id) { crumbs(["Not available"]); return `<div class="card"><div class="bd"><h2>Not available</h2><p>${esc(me().name)} has no access to ${esc(id)}. On the server this returns "not found" — the record is not revealed (§12.2).</p><a href="#/dashboard">Back to dashboard</a></div></div>`; }
+
+pages.comparison = () => {
+  crumbs(["Comparison"]);
+  const props = accessible();
+  const m = S.f.cmp || "coll";
+  const MET = { occ: ["Occupancy %", (p) => { const us = UNITS.filter((u) => u.prop === p.id); return pct(us.filter(occupied).length, us.length); }, (v) => v + "%"], coll: ["Collection %", (p) => pct(finTot(p.id, "collected"), finTot(p.id, "billed")), (v) => v + "%"], exp: ["Expense ratio % (paid ÷ collected)", (p) => pct(finTot(p.id, "paid"), finTot(p.id, "collected")), (v) => v + "%"], wo: ["Work orders per 10 units", (p) => Math.round((WORKORDERS.filter((w) => w.prop === p.id).length / UNITS.filter((u) => u.prop === p.id).length) * 100) / 10, (v) => v], ready: ["Vacant-ready units", (p) => UNITS.filter((u) => u.prop === p.id && !occupied(u) && u.readiness === "READY").length, (v) => v] };
+  return `${ctxBar("pf")}${ph("pf", "Portfolio comparison", "Properties side by side. Ratios compare across currencies safely; amounts stay in native currency.", `<select data-act="period" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<option value="${k}" ${S.period === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+  <div class="card"><div class="filters"><div class="pills">${Object.entries(MET).map(([k, [l]]) => `<button class="pill ${m === k ? "on" : ""}" data-act="cmp" data-v="${k}">${l}</button>`).join("")}</div></div><div class="bd">${hbars(props.map((p) => ({ l: `${pchip(p.id)}`, v: MET[m][1](p), c: p.color })), MET[m][2])}</div></div>
+  <div class="grid g2 mt">${props.map((p) => `<div class="card"><div class="hd">${pchip(p.id)}<h3>${esc(p.name)}</h3><span class="r small muted">${p.currency}</span></div><div class="bd">${columns(FIN[p.id], ["billed", "collected", "paid"], [p.color, "#94a3b8", "#f59e0b"], p.currency)}<div class="legend"><span><i style="background:${p.color}"></i>Billed</span><span><i style="background:#94a3b8"></i>Collected</span><span><i style="background:#f59e0b"></i>Expenses paid</span></div></div></div>`).join("")}</div>`;
+};
+
+pages.units = () => {
+  crumbs(["Units & blocks"]);
+  const occF = S.f.uOcc || "all", q = (S.f.uQ || "").toLowerCase(), blk = S.f.uBlk || "all";
+  let us = UNITS.filter((u) => inScope(u.prop));
+  const counts = { all: us.length, occ: us.filter(occupied).length, vac: us.filter((u) => !occupied(u)).length, ready: us.filter((u) => !occupied(u) && u.readiness === "READY").length, work: us.filter((u) => !occupied(u) && u.readiness && u.readiness !== "READY").length };
+  us = us.filter((u) => (occF === "all" || (occF === "occ" ? occupied(u) : occF === "vac" ? !occupied(u) : occF === "ready" ? !occupied(u) && u.readiness === "READY" : !occupied(u) && u.readiness && u.readiness !== "READY")) && (blk === "all" || (u.block || "—") === blk));
+  if (q) us = us.filter((u) => { const ag = activeAg(u)[0]; return `${u.prop} ${u.number} ${u.block || ""} ${u.type} ${ag ? A[ag.acc].name : ""}`.toLowerCase().includes(q); });
+  const groups = {};
+  for (const u of us) { const k = `${u.prop}|${u.block || ""}`; (groups[k] = groups[k] || []).push(u); }
+  const blocks = isAll() ? [] : [...new Set(UNITS.filter((u) => u.prop === S.prop).map((u) => u.block || "—"))];
+  return `${ctxBar("op")}${ph("p", "Units & blocks", isAll() ? "Every accessible unit, grouped by property and block." : "Units of this property, grouped by block. Floors stay a unit attribute.", `<button class="btn" data-act="new" data-kind="block">+ Block</button><button class="btn pri" data-act="new" data-kind="unit">+ Register unit</button>`)}
+  <div class="card"><div class="filters"><div class="pills">${[["all", "All"], ["occ", "Occupied"], ["vac", "Vacant"], ["ready", "Vacant · ready"], ["work", "Vacant · needs work"]].map(([k, l]) => `<button class="pill ${occF === k ? "on" : ""}" data-act="uOcc" data-v="${k}">${l}<span class="n">${counts[k]}</span></button>`).join("")}</div>
+  ${blocks.length > 1 ? `<select data-act="uBlk" aria-label="Block"><option value="all">All blocks</option>${blocks.map((b) => `<option ${blk === b ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>` : ""}<input type="search" data-act="uQ" value="${esc(S.f.uQ || "")}" placeholder="Unit, block, type or occupant" aria-label="Search units"></div>
+  ${Object.entries(groups).map(([k, list]) => { const [pid, b] = k.split("|"); return `<div style="padding:10px 16px;background:var(--slate-soft);border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center">${isAll() ? pchip(pid) : ""}<b>${b ? esc(b) : P[pid].blocks.length ? "No block" : "Single building"}</b><span class="muted small">${list.length} units · ${list.filter(occupied).length} occupied</span></div>
+  <div class="tbl"><table><thead><tr>${isAll() ? "<th>Property</th>" : ""}<th>Unit</th><th>Floor</th><th>Type</th><th>Status</th><th>Account / occupant</th><th class="num">Monthly rent</th><th class="num">Outstanding</th></tr></thead><tbody>${list.map((u) => unitRow(u)).join("")}</tbody></table></div>`; }).join("") || '<div class="empty">No units match these filters.</div>'}</div>`;
+};
+function unitRow(u) {
+  const ag = activeAg(u);
+  const main = ag.find((a) => a.type === "RENTAL") || ag[0];
+  const cur = P[u.prop].currency;
+  let status;
+  if (!main) status = `${badge("Vacant", "b-amber")}${u.readiness ? `<div class="small" style="color:${{ READY: "var(--green)", CLEANING_REQUIRED: "var(--blue)", MAINTENANCE_REQUIRED: "var(--red)", INSPECTION_PENDING: "var(--amber)" }[u.readiness]}">${READY_L[u.readiness][0]}</div>` : '<div class="small muted">Readiness not recorded</div>'}`;
+  else status = main.type === "RENTAL" ? badge("Rented", "b-green") : ag.some((a) => a.type === "MANAGEMENT") ? badge("Purchased (managed)", "b-purple") : badge("Purchased (owner)", "b-purple");
+  return `<tr>${isAll() ? `<td>${pchip(u.prop)}</td>` : ""}<td><b>${esc(u.number)}</b></td><td>${esc(u.floor)}</td><td>${esc(u.type)}</td><td>${status}</td><td>${main ? `<a href="#/account/${main.acc}">${esc(A[main.acc].name)}</a><div class="small muted">${main.type === "RENTAL" ? "Tenant" : "Owner"}</div>` : '<span class="muted">No account</span>'}</td><td class="num">${main && main.type === "RENTAL" ? money(cur, main.amount) : "—"}</td><td class="num">${main ? (sum(ag, (a) => OUT[a.id]) ? `<b style="color:var(--red)">${money(cur, sum(ag, (a) => OUT[a.id]))}</b>` : money(cur, 0)) : "—"}</td></tr>`;
+}
+
+pages.accounts = () => {
+  crumbs(["Accounts"]);
+  const q = (S.f.aQ || "").toLowerCase();
+  const rows = ACCOUNTS.filter((a) => accountProps(a).some((pid) => inScope(pid))).filter((a) => !q || a.name.toLowerCase().includes(q));
+  return `${ctxBar("op")}${ph("p", "Accounts", "Accounts are <b>global</b>: one record per person or company (§9). An account appears in a property through its agreements, invoices or payments.", `<button class="btn pri" data-act="new" data-kind="account">+ Add account</button>`)}
+  <div class="note info small mb">Shared across properties in this sample: <a href="#/account/${owner2.id}">Abdullahi Omar</a> (owner in BKL-01 and EST-02), <a href="#/account/${mover.id}">Daniel Otieno</a> (moved from BKL-01 to EST-02), <a href="#/account/${trader.id}">Sahal Traders</a> (tenant in BKL-01 and PLZ-03).</div>
+  <div class="card"><div class="filters"><input type="search" data-act="aQ" value="${esc(S.f.aQ || "")}" placeholder="Search accounts" aria-label="Search accounts"><span class="muted small">${rows.length} accounts</span></div>
+  <div class="tbl"><table><thead><tr><th>Account</th><th>Type</th><th>Properties</th><th>Origin</th><th class="num">Balance ${isAll() ? "(per property, native)" : `(${P[S.prop].currency})`}</th></tr></thead><tbody>
+  ${rows.slice(0, 80).map((a) => { const ps = accountProps(a).filter((pid) => accessible().some((p) => p.id === pid)); const bal = ps.filter((pid) => inScope(pid)).map((pid) => [pid, balanceOf(a, pid)]); return `<tr class="click" data-go="account/${a.id}"><td><b>${esc(a.name)}</b></td><td>${esc(a.kind)}</td><td>${ps.map(pchip).join(" ")}</td><td>${pchip(a.origin)}</td><td class="num">${bal.map(([pid, b]) => `<span style="${b ? "color:var(--red);font-weight:700" : ""}">${money(P[pid].currency, b)}</span>`).join("<br>")}</td></tr>`; }).join("")}
+  </tbody></table></div>${rows.length > 80 ? '<div class="bd small muted">Showing the first 80.</div>' : ""}</div>`;
+};
+const accountProps = (a) => [...new Set(AGREEMENTS.filter((g) => g.acc === a.id).map((g) => g.prop))];
+const balanceOf = (a, pid) => sum(AGREEMENTS.filter((g) => g.acc === a.id && g.prop === pid), (g) => OUT[g.id]);
+
+pages.account = (id) => {
+  const a = A[id];
+  if (!a) return notAllowed(id);
+  const ps = accountProps(a);
+  const vis = ps.filter((pid) => accessible().some((p) => p.id === pid));
+  if (!vis.length) return notAllowed(a.name);
+  const hidden = ps.length - vis.length;
+  crumbs(["Accounts", a.name]);
+  const ags = AGREEMENTS.filter((g) => g.acc === a.id && vis.includes(g.prop));
+  return `${ctxBar("op")}${ph("p", esc(a.name), `${esc(a.kind)} · global account ${a.id} · ${esc(a.phone)}`, `<button class="btn" data-act="new" data-kind="payment" data-acc="${a.id}">Record payment</button><button class="btn pri" data-act="new" data-kind="agreement" data-acc="${a.id}">New agreement</button>`)}
+  ${!isAll() && vis.length > 1 ? `<div class="note info mb small">This account also has records in ${vis.filter((x) => x !== S.prop).map(pchip).join(" ")}. They are shown because ${esc(me().name)} has access there; operational actions stay in ${pchip(S.prop)}.</div>` : ""}
+  ${hidden ? `<div class="note warn mb small">${hidden} other propert${hidden > 1 ? "ies are" : "y is"} linked to this account but not accessible to ${esc(me().name)}: their figures are not shown (D5, provisional).</div>` : ""}
+  <div class="grid g3">${vis.map((pid) => `<div class="card kpi accent" style="--c:${P[pid].color}"><div class="l">${pchip(pid)} balance</div><div class="v" style="${balanceOf(a, pid) ? "color:var(--red)" : ""}">${money(P[pid].currency, balanceOf(a, pid))}</div><div class="s">issued invoices − credits − verified payments (illustrative)</div></div>`).join("")}</div>
+  <div class="card mt"><div class="hd"><h3>Agreements across properties</h3><span class="sub">one history, grouped by property</span></div><div class="tbl"><table><thead><tr><th>Property</th><th>Agreement</th><th>Type</th><th>Unit</th><th>Dates</th><th class="num">Amount / month</th><th>Status</th></tr></thead><tbody>${ags.map((g) => `<tr class="click" data-go="agreement/${g.id}"><td>${pchip(g.prop)}</td><td>${g.id}</td><td>${typeLabel(g.type)}</td><td>${unitLabel(U[g.unit])}</td><td>${g.start} → ${g.end || "open-ended"}</td><td class="num">${g.amount ? money(P[g.prop].currency, g.amount) : "—"}</td><td>${agStatus(g)}</td></tr>`).join("")}</tbody></table></div></div>
+  <div class="card mt"><div class="hd"><h3>Payments</h3><span class="sub">each payment belongs to one property</span></div><div class="tbl"><table><thead><tr><th>Property</th><th>Payment</th><th>Date</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${PAYMENTS.filter((x) => x.acc === a.id && vis.includes(x.prop)).map((x) => `<tr><td>${pchip(x.prop)}</td><td>${x.id}</td><td>${x.date}</td><td>${x.method}</td><td class="num">${money(P[x.prop].currency, x.amount)}</td><td>${stBadge(x.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">No payments.</td></tr>'}</tbody></table></div></div>`;
+};
+const typeLabel = (t) => ({ RENTAL: "Rental", OWNERSHIP: "Ownership", MANAGEMENT: "Management" })[t];
+const agStatus = (g) => (g.status === "ENDED" ? badge("Ended", "b-slate") : g.end && g.end <= "2026-12-25" ? badge("Scheduled to end", "b-amber") : badge("Active", "b-green"));
+
+pages.agreements = () => {
+  crumbs(["Agreements"]);
+  const t = S.f.agT || "all", e = S.f.agE || "all";
+  let rows = AGREEMENTS.filter((g) => inScope(g.prop));
+  rows = rows.filter((g) => (t === "all" || g.type === t) && (e === "all" || (e === "30" ? g.status === "ACTIVE" && g.end && g.end <= "2026-12-25" : e === "ended" ? g.status === "ENDED" : g.status === "ACTIVE")));
+  return `${ctxBar("op")}${ph("p", "Agreements", "Agreements belong to the unit's property. Types, terms and the move-out rule are unchanged.", `<button class="btn pri" data-act="new" data-kind="agreement">+ New agreement</button>`)}
+  <div class="card"><div class="filters"><div class="pills">${[["all", "All types"], ["RENTAL", "Rental"], ["OWNERSHIP", "Ownership"], ["MANAGEMENT", "Management"]].map(([k, l]) => `<button class="pill ${t === k ? "on" : ""}" data-act="agT" data-v="${k}">${l}</button>`).join("")}</div><select data-act="agE" aria-label="Ending filter">${[["all", "Any status"], ["active", "In force"], ["30", "Ending ≤ 30 days"], ["ended", "Ended"]].map(([k, l]) => `<option value="${k}" ${e === k ? "selected" : ""}>${l}</option>`).join("")}</select><span class="muted small">${rows.length} agreements</span></div>
+  <div class="tbl"><table><thead><tr>${isAll() ? "<th>Property</th>" : ""}<th>Agreement</th><th>Type</th><th>Unit</th><th>Account</th><th>Start</th><th>End</th><th class="num">Amount / month</th><th>Status</th></tr></thead><tbody>
+  ${rows.slice(0, 120).map((g) => `<tr class="click" data-go="agreement/${g.id}">${isAll() ? `<td>${pchip(g.prop)}</td>` : ""}<td>${g.id}</td><td>${typeLabel(g.type)}</td><td>${unitLabel(U[g.unit])}</td><td>${esc(A[g.acc].name)}</td><td>${g.start}</td><td>${g.end || "open-ended"}</td><td class="num">${g.amount ? money(P[g.prop].currency, g.amount) : "—"}</td><td>${agStatus(g)}</td></tr>`).join("")}</tbody></table></div></div>`;
+};
+pages.agreement = (id) => {
+  const g = AGREEMENTS.find((x) => x.id === id);
+  if (!g || !accessible().some((p) => p.id === g.prop)) return notAllowed(id);
+  crumbs(["Agreements", g.id]);
+  const u = U[g.unit], p = P[g.prop], cur = p.currency;
+  const mo = MOVEOUTS.find((m) => m.ag === g.id);
+  return `${ctxBar("op")}${!isAll() && S.prop !== g.prop ? `<div class="note warn mb">This record belongs to ${pchip(g.prop)} ${esc(p.name)}, not to ${pchip(S.prop)}. The context is never switched silently. <button class="btn sm" data-act="pick" data-id="${g.prop}">Switch to ${g.prop}</button></div>` : ""}
+  ${ph("p", `${typeLabel(g.type)} agreement — ${pchip(g.prop)} ${unitLabel(u)}`, `${esc(A[g.acc].name)} · ${g.id}`, g.type === "RENTAL" && g.status === "ACTIVE" ? `<button class="btn" data-go="moveouts">${mo ? "Open move-out" : "Initiate move-out"}</button>` : "")}
+  <div class="grid g2"><div class="card"><div class="hd"><h3>Terms</h3>${agStatus(g)}</div><div class="bd dl">${[["Property", `${g.prop} · ${p.name}`], ["Unit", `${u.block ? u.block + " · " : ""}${u.number} (${u.floor})`], ["Start", g.start], ["End", g.end || "Open-ended"], [g.type === "MANAGEMENT" ? "Management fee" : "Monthly rent", g.amount ? money(cur, g.amount) : "—"], ["Due day", g.type === "RENTAL" && R() < 0.5 ? "Day 5 (agreement)" : p.dueDay ? `Day ${p.dueDay} (property policy — default only)` : "Review (no value)"], ["Recurring charge", `Service charge ${money(cur, g.charge)} / month`], ["Currency", `${cur} (from the property; cannot differ)`]].map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</div></div>
+  <div class="card"><div class="hd"><h3>Guards in the multi-property design</h3></div><div class="bd small"><ul style="margin:0;padding-left:18px"><li>Agreement property = unit property (service + database trigger).</li><li>One agreement of each type per unit at a time (existing exclusion constraint, unchanged).</li><li>Rental agreements end only by finalising a move-out (unchanged).</li><li>Invoices from this agreement carry ${g.prop}; payments from other properties cannot be allocated to them.</li></ul></div></div></div>`;
+};
+
+pages.billing = () => {
+  crumbs(["Billing"]);
+  if (isAll()) return `${ctxBar("op")}${ph("p", "Billing", "Generate Bills runs inside one property: there is no portfolio-wide billing action (§10).")}
+    <div class="card"><div class="bd"><h3 style="margin-top:0">Choose a property to bill</h3><p class="muted">Each property bills in its own currency and time zone, under its own lock. Two properties can bill at the same time.</p><div class="grid g4">${accessible().map((p) => `<button class="card" style="text-align:left;cursor:pointer;padding:14px;border-left:4px solid ${p.color}" data-act="pick" data-id="${p.id}" data-go="billing"><b>${p.id}</b><div>${esc(p.name)}</div><div class="small muted">${p.currency} · ${p.status}${p.status !== "Active" ? " — no billing runs while inactive" : ""}</div></button>`).join("")}</div></div></div>
+    <div class="card mt"><div class="hd"><h3>Billing runs across the portfolio</h3><span class="sub">read-only history</span></div><div class="tbl"><table><thead><tr><th>Property</th><th>Month</th><th class="num">Invoices</th><th class="num">Total</th><th>Issued by</th></tr></thead><tbody>${accessible().filter((p) => p.status === "Active").flatMap((p) => ["Nov 2026", "Oct 2026"].map((m, i) => `<tr><td>${pchip(p.id)}</td><td>${m}</td><td class="num">${AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ACTIVE").length}</td><td class="num">${money(p.currency, FIN[p.id][5 - i].billed)}</td><td>Faith Chebet</td></tr>`)).join("")}</tbody></table></div></div>`;
+  const p = P[S.prop];
+  const ags = AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ACTIVE" && a.type !== "OWNERSHIP");
+  const owners = AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ACTIVE" && a.type === "OWNERSHIP");
+  const shown = S.f.billPreview === p.id;
+  const ended = AGREEMENTS.filter((a) => a.prop === p.id && a.status === "ENDED");
+  return `${ctxBar("op")}${ph("p", "Generate Bills", "Choose the month, charge types and accounts, preview, then confirm. Unchanged workflow; the property is explicit.")}
+  ${p.status !== "Active" ? `<div class="note warn mb">${p.id} is ${p.status}: no billing runs (§5.2). Payments against existing invoices are still accepted (D11, provisional).</div>` : ""}
+  <div class="card"><div class="hd"><h3>1. What to bill</h3><span class="r">${pchip(p.id)} <span class="small muted">${p.currency} · ${p.tz}</span></span></div><div class="bd" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
+    <div class="fld" style="margin:0"><label for="bm">Billing month</label><select id="bm"><option>December 2026</option><option>November 2026</option></select></div>
+    <div class="fld" style="margin:0"><label>Charge types</label><div class="pills">${["Rent", "Service charge", "Shared charge", "Management fee"].map((c) => `<label class="pill"><input type="checkbox" checked> ${c}</label>`).join("")}</div></div>
+    <button class="btn pri" data-act="billPreview" ${p.status !== "Active" ? "disabled" : ""}>Preview</button></div></div>
+  ${shown ? `<div class="card mt"><div class="hd"><h3>2. Preview — nothing is created until you confirm</h3><span class="sub">December 2026 · ${p.id} only</span></div><div class="bd"><div class="grid g4">${mini("Accounts in scope", ags.length + owners.length)}${mini("Invoices to create", ags.length)}${mini("Total to bill", money(p.currency, sum(ags, (a) => a.amount + a.charge)))}${mini("Agreement ended (not billed)", ended.length)}</div></div>
+  <div class="tbl"><table><thead><tr><th>Unit</th><th>Account</th><th>Lines</th><th class="num">Amount</th></tr></thead><tbody>${ags.slice(0, 25).map((a) => `<tr><td>${unitLabel(U[a.unit])}</td><td>${esc(A[a.acc].name)}</td><td>${a.type === "RENTAL" ? "Rent" : "Management fee"} + Service charge</td><td class="num">${money(p.currency, a.amount + a.charge)}</td></tr>`).join("")}</tbody></table></div>
+  <div class="bd" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-act="toast" data-msg="Prototype: confirming would recalculate on the server and issue invoices for ${p.id} only. Nothing was created.">3. Confirm and issue</button><span class="small muted">The server recalculates on confirm; already-billed months are skipped; other properties are untouched.</span></div></div>` : ""}`;
+};
+
+pages.payments = () => {
+  crumbs(["Payments"]);
+  const st = S.f.pSt || "all", mth = S.f.pM || "all", q = (S.f.pQ || "").toLowerCase();
+  let rows = PAYMENTS.filter((x) => inScope(x.prop));
+  const counts = Object.fromEntries(["all", "Pending verification", "Verified", "Rejected"].map((s) => [s, s === "all" ? rows.length : rows.filter((x) => x.status === s).length]));
+  rows = rows.filter((x) => (st === "all" || x.status === st) && (mth === "all" || x.method === mth) && (!q || `${x.id} ${x.ref} ${A[x.acc].name}`.toLowerCase().includes(q)));
+  return `${ctxBar("op")}${ph("p", "Payments", "Each payment belongs to one property. Verification and allocation rules are unchanged; allocation stays within the payment's property.", `<button class="btn pri" data-act="new" data-kind="payment">+ Record payment</button>`)}
+  <div class="card"><div class="filters"><div class="pills">${Object.entries(counts).map(([k, n]) => `<button class="pill ${st === k ? "on" : ""}" data-act="pSt" data-v="${k}">${k === "all" ? "All" : k}<span class="n">${n}</span></button>`).join("")}</div><select data-act="pM" aria-label="Method"><option value="all">All methods</option>${["M-Pesa", "Bank", "Cash"].map((m) => `<option ${mth === m ? "selected" : ""}>${m}</option>`).join("")}</select><input type="search" data-act="pQ" value="${esc(S.f.pQ || "")}" placeholder="Number, reference or account" aria-label="Search payments"></div>
+  <div class="tbl"><table><thead><tr>${isAll() ? "<th>Property</th>" : ""}<th>Payment</th><th>Account</th><th>Received</th><th>Method · reference</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rows.slice(0, 100).map((x) => `<tr>${isAll() ? `<td>${pchip(x.prop)}</td>` : ""}<td>${x.id}</td><td><a href="#/account/${x.acc}">${esc(A[x.acc].name)}</a></td><td>${x.date}</td><td>${x.method} · ${x.ref}</td><td class="num">${money(P[x.prop].currency, x.amount)}</td><td>${stBadge(x.status)}${x.unallocated ? ' <span class="badge b-amber">unallocated</span>' : ""}</td><td>${x.status === "Verified" ? `<button class="btn sm" data-act="alloc" data-id="${x.id}">Allocate…</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">No payments match.</td></tr>`}
+  </tbody></table></div><div class="bd small muted">Payment references stay unique across the whole system (method + reference), as today.</div></div>`;
+};
+
+pages.expenses = () => {
+  crumbs(["Expenses"]);
+  const view = S.f.expView || "prop";
+  const st = S.f.eSt || "all";
+  const list = view === "hq" ? HQ_EXP : EXPENSES.filter((e) => inScope(e.prop));
+  const rows = list.filter((e) => st === "all" || e.status === st);
+  const curOf = (e) => (e.prop ? P[e.prop].currency : ORG.currency);
+  return `${view === "hq" ? ctxBar("g") : ctxBar("op")}${ph(view === "hq" ? "g" : "p", "Expenses", "Record → submit → approve or reject → mark paid. Approval is not payment. Unchanged workflow; each expense belongs to a property.", `<button class="btn pri" data-act="new" data-kind="${view === "hq" ? "hqexp" : "expense"}">+ Record expense</button>`)}
+  <div class="tabs"><button class="tab ${view === "prop" ? "on" : ""}" data-act="expView" data-v="prop">Property expenses</button><button class="tab ${view === "hq" ? "on" : ""}" data-act="expView" data-v="hq">Head office (organization) <span class="tag-prov">Proposed · D10</span></button></div>
+  ${view === "hq" ? `<div class="note warn mb small">Head-office costs belong to no property. The plan leaves open whether they are a dedicated "Head office" property or expenses with no property (D10). Shown here as organization-level expenses — <b>provisional</b>.</div>` : ""}
+  <div class="grid g4 mb">${["Awaiting approval", "Approved", "Paid", "Rejected"].map((s) => kpi(s, list.filter((e) => e.status === s).length, view === "hq" ? "organization" : isAll() ? "all properties" : S.prop, { "Awaiting approval": "#d97706", Approved: "#2563eb", Paid: "#059669", Rejected: "#dc2626" }[s])).join("")}</div>
+  <div class="card"><div class="filters"><div class="pills">${["all", "Awaiting approval", "Approved", "Paid", "Rejected"].map((s) => `<button class="pill ${st === s ? "on" : ""}" data-act="eSt" data-v="${s}">${s === "all" ? "All" : s}</button>`).join("")}</div></div>
+  <div class="tbl"><table><thead><tr><th>Scope</th><th>Expense</th><th>Category</th><th>Payee</th><th>Service month</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${rows.map((e) => `<tr><td>${pchip(e.prop)}</td><td>${e.id}</td><td>${e.cat}</td><td>${esc(e.payee)}</td><td>${e.month}</td><td class="num">${money(curOf(e), e.amount)}</td><td>${stBadge(e.status)}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">No expenses match.</td></tr>'}</tbody></table></div>
+  <div class="bd small muted">Expenses never bill a tenant. A linked work order or staff member must belong to the same property (trigger in §19.5).</div></div>`;
+};
+
+pages.maintenance = () => {
+  crumbs(["Maintenance"]);
+  const st = S.f.wSt || "active";
+  let rows = WORKORDERS.filter((w) => inScope(w.prop));
+  const all = rows;
+  rows = rows.filter((w) => (st === "all" ? true : st === "active" ? ["Open", "Assigned", "In progress"].includes(w.status) : st === "overdue" ? overdue(w) : w.status === st));
+  const cols = ["Open", "Assigned", "In progress", "Completed"];
+  return `${ctxBar("op")}${ph("p", "Maintenance", "Work orders are tied to the unit's property, or the chosen property for common areas. Workflow unchanged: forward-only statuses, quote decision, outcome to complete.", `<button class="btn pri" data-act="new" data-kind="workorder">+ New work order</button>`)}
+  <div class="grid g6 mb">${cols.map((c) => kpi(c, all.filter((w) => w.status === c).length, "", { Open: "#d97706", Assigned: "#2563eb", "In progress": "#7c3aed", Completed: "#059669" }[c])).join("")}${kpi("Urgent", all.filter((w) => w.priority === "Urgent" && ["Open", "Assigned", "In progress"].includes(w.status)).length, "open urgent", "#dc2626")}${kpi("Overdue", all.filter(overdue).length, '<span class="tag-prov">D9 target days</span>', "#b91c1c")}</div>
+  ${isAll() ? `<div class="card mb"><div class="hd"><h3>Workload by property</h3><span class="sub">open work orders</span></div><div class="bd">${hbars(accessible().map((p) => ({ l: pchip(p.id), v: WORKORDERS.filter((w) => w.prop === p.id && ["Open", "Assigned", "In progress"].includes(w.status)).length, c: p.color })), (v) => v)}</div></div>` : ""}
+  <div class="card"><div class="filters"><div class="pills">${[["active", "Active"], ["overdue", "Overdue"], ["Completed", "Completed"], ["Cancelled", "Cancelled"], ["all", "All"]].map(([k, l]) => `<button class="pill ${st === k ? "on" : ""}" data-act="wSt" data-v="${k}">${l}</button>`).join("")}</div><span class="small muted">Overdue = open longer than the priority's target days (Urgent 1 · High 3 · Medium 7 · Low 14) — provisional (D9)</span></div>
+  <div class="tbl"><table><thead><tr>${isAll() ? "<th>Property</th>" : ""}<th>Work order</th><th>Location</th><th>Title</th><th>Priority</th><th>Status</th><th>Assigned to</th><th class="num">Days open</th><th class="num">Cost (linked expense)</th></tr></thead><tbody>
+  ${rows.map((w) => `<tr>${isAll() ? `<td>${pchip(w.prop)}</td>` : ""}<td>${w.id}</td><td>${w.unit ? unitLabel(U[w.unit]) : `${w.block ? esc(w.block) + " · " : ""}${esc(w.location)}`}</td><td>${esc(w.title)}</td><td>${stBadge(w.priority)}</td><td>${stBadge(w.status)}${overdue(w) ? ' <span class="badge b-red">overdue</span>' : ""}</td><td>${esc(w.assignee)}</td><td class="num">${w.days}</td><td class="num">${w.cost ? money(P[w.prop].currency, w.cost) : "—"}</td></tr>`).join("") || '<tr><td colspan="9" class="empty">No work orders match.</td></tr>'}</tbody></table></div>
+  <div class="bd small muted">Maintenance never changes occupancy, agreements, billing or readiness.</div></div>`;
+};
+
+pages.moveouts = () => {
+  crumbs(["Move-outs"]);
+  const rows = MOVEOUTS.filter((m) => inScope(m.prop));
+  return `${ctxBar("op")}${ph("p", "Move-outs", "Started from a rental agreement; it inherits the agreement's property. The single-form process is unchanged.")}
+  <div class="card"><div class="tbl"><table><thead><tr>${isAll() ? "<th>Property</th>" : ""}<th>Tenant</th><th>Unit</th><th>Notice</th><th>Expected</th><th>Reason</th><th>Progress</th><th>Status</th></tr></thead><tbody>
+  ${rows.map((m) => { const g = AGREEMENTS.find((a) => a.id === m.ag); return `<tr class="click" data-go="moveout/${m.id}">${isAll() ? `<td>${pchip(m.prop)}</td>` : ""}<td>${esc(A[g.acc].name)}</td><td>${unitLabel(U[g.unit])}</td><td>${m.notice}</td><td>${m.expected}</td><td>${esc(m.reason)}</td><td>${m.steps.filter(Boolean).length}/6</td><td>${stBadge(m.status === "In progress" ? "In progress" : "Completed")}</td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">No move-outs in this property.</td></tr>`}</tbody></table></div></div>`;
+};
+pages.moveout = (id) => {
+  const m = MOVEOUTS.find((x) => x.id === id);
+  if (!m || !accessible().some((p) => p.id === m.prop)) return notAllowed(id);
+  const g = AGREEMENTS.find((a) => a.id === m.ag), u = U[g.unit], p = P[m.prop];
+  crumbs(["Move-outs", A[g.acc].name]);
+  const steps = ["Notice & reason", "Inspection", "Meter readings", "Keys & handover", "Unit readiness", "Finalise"];
+  return `${ctxBar("op")}${!isAll() && S.prop !== m.prop ? `<div class="note warn mb">This move-out belongs to ${pchip(m.prop)}. <button class="btn sm" data-act="pick" data-id="${m.prop}">Switch to ${m.prop}</button></div>` : ""}
+  ${ph("p", `Tenant move-out — ${esc(A[g.acc].name)}`, `${pchip(m.prop)} ${unitLabel(u)} · agreement ${g.id} · ${esc(m.reason)}`)}
+  <div class="card"><div class="bd"><div class="flow">${steps.map((s, i) => `${i ? '<div class="ar">→</div>' : ""}<div class="st" style="${m.steps[i] ? "border-color:var(--green);background:var(--green-soft)" : ""}"><b>${m.steps[i] ? "✓ " : ""}${s}</b><span>${m.steps[i] ? "Recorded" : "Not recorded"}</span></div>`).join("")}</div></div></div>
+  <div class="grid g2 mt"><div class="card"><div class="hd"><h3>Details</h3>${stBadge(m.status === "In progress" ? "In progress" : "Completed")}</div><div class="bd dl">${[["Property", `${p.id} · ${p.name}`], ["Unit", `${u.block ? u.block + " · " : ""}${u.number}`], ["Notice received", m.notice], ["Expected move-out", m.expected], ["Actual move-out", m.actual || "—"], ["Unit readiness", m.readiness || "Set when finalised"]].map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</div></div>
+  <div class="card"><div class="hd"><h3>What stays the same</h3></div><div class="bd small"><ul style="margin:0;padding-left:18px"><li>One open move-out per agreement; finalised or cancelled is read-only.</li><li>Finalising ends the agreement on the actual date; billing stops after it.</li><li>Meter readings are append-only; no utility charge.</li><li>Work orders opened here belong to ${p.id}.</li><li>Financial summary is read-only, in ${p.currency}.</li></ul>
+  ${m.status === "In progress" ? `<div class="mt"><button class="btn pri" data-act="toast" data-msg="Prototype: finalising is not available here.">Finalise move-out…</button></div>` : ""}</div></div></div>`;
+};
+
+pages.staff = () => {
+  crumbs(["Staff & access"]);
+  const tab = S.f.stTab || "access";
+  return `${ctxBar(tab === "access" ? "g" : "op")}${ph(tab === "access" ? "g" : "p", "Staff & access", "Roles say <b>what</b> a user may do; property access says <b>where</b> (§12). Enforcement is on the server — this prototype only simulates it.")}
+  <div class="tabs">${[["access", "Users & property access"], ["service", "Service staff"]].map(([k, l]) => `<button class="tab ${tab === k ? "on" : ""}" data-act="stTab" data-v="${k}">${l}</button>`).join("")}</div>
+  ${tab === "access" ? `<div class="note info mb small"><b>Try it:</b> click "View as" to see the prototype as that user. The switcher, lists, dashboards and record pages follow the user's access.</div>
+  <div class="card"><div class="tbl"><table><thead><tr><th>User</th><th>Role (unchanged five roles)</th>${PROPS.map((p) => `<th style="text-align:center">${p.id}</th>`).join("")}<th></th></tr></thead><tbody>
+  ${USERS.map((u) => `<tr><td><b>${esc(u.name)}</b>${u.id === S.viewAs ? ' <span class="tag-new">viewing</span>' : ""}</td><td>${esc(u.role)}</td>${PROPS.map((p) => `<td style="text-align:center">${u.all ? '<span title="All properties" style="color:var(--green)">●</span>' : u.props.includes(p.id) ? '<span style="color:var(--blue)">✓</span>' : '<span class="muted">—</span>'}</td>`).join("")}<td><button class="btn sm ${u.id === S.viewAs ? "pri" : ""}" data-act="viewAs" data-id="${u.id}">View as</button></td></tr>`).join("")}
+  </tbody></table></div><div class="bd small muted">● = all properties (portfolio-wide) · ✓ = assigned. Same role in every assigned property (D7, recommended). Separation of duties (recorder ≠ verifier, submitter ≠ approver) unchanged.</div></div>
+  <div class="grid g3 mt">${[["Portfolio administrator", "ADMIN + all properties"], ["Property manager", "MANAGER + assigned properties"], ["Finance staff", "FINANCE + assigned or all"], ["Property / maintenance staff", "OPERATIONS + assigned"], ["Auditor", "AUDITOR + assigned or all (read-only)"]].map(([t, d]) => `<div class="card"><div class="bd"><b>${t}</b><div class="small muted">${d}</div></div></div>`).join("")}</div>`
+  : `<div class="card"><div class="tbl"><table><thead><tr><th>Name</th><th>Position</th><th>Home property</th><th>Status</th></tr></thead><tbody>${SERVICE_STAFF.filter((s) => inScope(s.prop)).map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.pos)}</td><td>${pchip(s.prop)}${s.shared ? ' <span class="tag-prov">Shared staff · D8</span>' : ""}</td><td>${badge("Current", "b-green")}</td></tr>`).join("")}</tbody></table></div><div class="bd small muted">Service staff are records, not system users. One home property each (D8, recommended); salaries are recorded in the home property and stay restricted to salary roles.</div></div>`}`;
+};
+
+const REPORTS = [
+  ["pf", "Portfolio Comparison", "Properties side by side", true], ["pf", "Property P&L (cash view)", "Collected − expenses paid, by property and month", true], ["pf", "Collections by property", "Verified money received, per property", false], ["pf", "Readiness board", "Vacant units by readiness, per property and block", false],
+  ["p", "Tenant Statement", "Per account and property", false], ["p", "Property Statement", "A property's billing, payments, credits and expenses", false], ["p", "Occupancy Report", "Every unit on a date, with block", false], ["p", "Arrears Report", "Unpaid invoices by days overdue", false], ["p", "Expenses Report", "By category and block", false], ["p", "Month on Month", "Billed, received, expenses, occupancy", false],
+];
+pages.reports = () => {
+  crumbs(["Reports"]);
+  const sel = S.f.rep || (isAll() ? "Portfolio Comparison" : "Month on Month");
+  const r = REPORTS.find((x) => x[1] === sel) || REPORTS[0];
+  const scopeTxt = r[0] === "pf" ? `${accessible().length} accessible properties` : isAll() ? "choose one property" : `${S.prop} only`;
+  return `${ctxBar(r[0] === "pf" ? "pf" : "op")}${ph(r[0] === "pf" ? "pf" : "p", "Reports", "Every report has an explicit scope: one property, several, or all accessible. Screen, PDF and Excel come from the same calculation.")}
+  <div class="grid repgrid" id="repgrid">
+    <div class="card"><div class="bd" style="padding:10px">${["pf", "p"].map((g) => `<div class="small muted" style="margin:8px 6px;letter-spacing:.1em;text-transform:uppercase;font-size:11px">${g === "pf" ? "Portfolio" : "Property"}</div>${REPORTS.filter((x) => x[0] === g).map((x) => `<button class="sw-opt" style="width:100%;border:0;background:${x[1] === sel ? "var(--blue-soft)" : "transparent"};border-radius:8px;text-align:left" data-act="rep" data-v="${x[1]}"><div><b style="font-weight:600">${x[1]}</b> ${x[3] ? '<span class="tag-new">Proposed</span>' : ""}<div class="meta">${x[2]}</div></div></button>`).join("")}`).join("")}</div></div>
+    <div class="card"><div class="hd"><h3>${sel}</h3><span class="sub">Scope: ${scopeTxt}</span><span class="r"><button class="btn sm" data-act="toast" data-msg="Prototype: export is not available.">PDF</button><button class="btn sm" data-act="toast" data-msg="Prototype: export is not available.">Excel</button></span></div><div class="bd">${reportBody(r)}</div></div>
+  </div>`;
+};
+function reportBody(r) {
+  const props = accessible();
+  if (r[0] === "p" && isAll()) return `<div class="note info">Property reports run for one property. Pick one:</div><div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">${props.map((p) => `<button class="btn" data-act="pick" data-id="${p.id}" data-go="reports">${pchip(p.id)} ${esc(p.name)}</button>`).join("")}</div>`;
+  if (r[1] === "Portfolio Comparison") return `<div class="tbl"><table><thead><tr><th>Property</th><th>Cur</th><th class="num">Occ %</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Coll %</th><th class="num">Expenses paid</th><th class="num">Net (cash)</th></tr></thead><tbody>${props.map((p) => { const b = finTot(p.id, "billed"), c = finTot(p.id, "collected"), e = finTot(p.id, "paid"), us = UNITS.filter((u) => u.prop === p.id); return `<tr><td>${pchip(p.id)} ${esc(p.name)}</td><td>${p.currency}</td><td class="num">${pct(us.filter(occupied).length, us.length)}%</td><td class="num">${fmt(b)}</td><td class="num">${fmt(c)}</td><td class="num">${pct(c, b)}%</td><td class="num">${fmt(e)}</td><td class="num">${fmt(c - e)}</td></tr>`; }).join("")}</tbody></table></div>${currencySubtotals(props)}`;
+  if (r[1] === "Property P&L (cash view)") return props.map((p) => `<div class="mb"><b>${pchip(p.id)} ${esc(p.name)}</b> <span class="muted small">${p.currency}</span>${columns(FIN[p.id].map((x) => ({ ...x, net: x.collected - x.paid })), ["collected", "paid", "net"], ["#059669", "#f59e0b", p.color], p.currency)}</div>`).join("") + '<div class="legend"><span><i style="background:#059669"></i>Collected</span><span><i style="background:#f59e0b"></i>Expenses paid</span><span><i style="background:#64748b"></i>Net (property colour)</span></div>';
+  if (r[1] === "Collections by property") return hbars(props.map((p) => ({ l: pchip(p.id), v: pct(finTot(p.id, "collected"), finTot(p.id, "billed")), c: p.color })), (v) => v + "%", 100) + currencySubtotals(props);
+  if (r[1] === "Readiness board") return props.map((p) => `<div class="mb"><b>${pchip(p.id)} ${esc(p.name)}</b><div class="mt">${readinessStack(UNITS.filter((u) => u.prop === p.id))}</div></div>`).join("");
+  const p = P[S.prop];
+  const us = UNITS.filter((u) => u.prop === p.id);
+  if (r[1] === "Occupancy Report") return `<div class="tbl"><table><thead><tr><th>Block</th><th>Unit</th><th>Floor</th><th>Status</th><th>Readiness</th></tr></thead><tbody>${us.map((u) => `<tr><td>${esc(u.block || "—")}</td><td>${u.number}</td><td>${u.floor}</td><td>${occupied(u) ? badge("Occupied", "b-green") : badge("Vacant", "b-amber")}</td><td>${!occupied(u) && u.readiness ? READY_L[u.readiness][0] : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  if (r[1] === "Arrears Report") { const rows = AGREEMENTS.filter((a) => a.prop === p.id && OUT[a.id] > 0); return `<div class="tbl"><table><thead><tr><th>Account</th><th>Unit</th><th class="num">Outstanding (${p.currency})</th><th>Band</th></tr></thead><tbody>${rows.map((a, i) => `<tr><td>${esc(A[a.acc].name)}</td><td>${unitLabel(U[a.unit])}</td><td class="num">${fmt(OUT[a.id])}</td><td>${["1–30 days", "31–60 days", "1–30 days", "61–90 days"][i % 4]}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">No arrears.</td></tr>'}</tbody></table></div>`; }
+  if (r[1] === "Expenses Report") { const ex = EXPENSES.filter((e) => e.prop === p.id); return hbars(EXP_CAT.map((c) => ({ l: c, v: sum(ex.filter((e) => e.cat === c), (e) => e.amount), c: p.color })).filter((x) => x.v), (v) => money(p.currency, v)); }
+  if (r[1] === "Tenant Statement") { const g = AGREEMENTS.find((a) => a.prop === p.id && a.type === "RENTAL" && a.status === "ACTIVE"); return `<p><b>${esc(A[g.acc].name)}</b> · ${pchip(p.id)} only · ${p.currency}</p><div class="tbl"><table><thead><tr><th>Date</th><th>Entry</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead><tbody>${[["2026-10-01", "Invoice Oct", g.amount + g.charge, 0], ["2026-10-04", "Payment (verified)", 0, g.amount + g.charge], ["2026-11-01", "Invoice Nov", g.amount + g.charge, 0]].reduce((acc, [d, t, dr, cr]) => { acc.bal += dr - cr; acc.html += `<tr><td>${d}</td><td>${t}</td><td class="num">${dr ? fmt(dr) : ""}</td><td class="num">${cr ? fmt(cr) : ""}</td><td class="num">${fmt(acc.bal)}</td></tr>`; return acc; }, { bal: 0, html: "" }).html}</tbody></table></div><p class="small muted">Records in other properties appear in their own statements, or in a portfolio statement with one section per property.</p>`; }
+  if (r[1] === "Property Statement") return `<div class="grid g4">${mini("Billed (6 mo.)", money(p.currency, finTot(p.id, "billed")))}${mini("Payments applied", money(p.currency, finTot(p.id, "collected")))}${mini("Credits", money(p.currency, 0))}${mini("Expenses", money(p.currency, finTot(p.id, "paid")))}</div><div class="mt">${columns(FIN[p.id], ["billed", "collected", "paid"], [p.color, "#94a3b8", "#f59e0b"], p.currency)}</div>`;
+  return `<div class="tbl"><table><thead><tr><th>Month</th><th class="num">Billed</th><th class="num">Received</th><th class="num">Expenses</th><th class="num">Occupied</th></tr></thead><tbody>${FIN[p.id].map((x) => `<tr><td>${x.m} 2026</td><td class="num">${fmt(x.billed)}</td><td class="num">${fmt(x.collected)}</td><td class="num">${fmt(x.expenses)}</td><td class="num">${us.filter(occupied).length} / ${us.length}</td></tr>`).join("")}</tbody></table></div><p class="small muted">${p.currency} · illustrative figures.</p>`;
+}
+function currencySubtotals(props) {
+  const by = {};
+  for (const p of props) { by[p.currency] = by[p.currency] || [0, 0]; by[p.currency][0] += finTot(p.id, "billed"); by[p.currency][1] += finTot(p.id, "collected"); }
+  return `<div class="note info small mt">Subtotals per currency: ${Object.entries(by).map(([c, [b, col]]) => `<b>${c}</b> billed ${fmt(b)}, collected ${fmt(col)}`).join(" · ")}. No cross-currency total until an exchange-rate policy is approved.</div>`;
+}
+
+pages.settings = () => {
+  crumbs(["Settings"]);
+  const tab = S.f.setTab || "prec";
+  const p = isAll() ? accessible()[0] : P[S.prop];
+  let body = "";
+  if (tab === "org") body = `<div class="card"><div class="hd"><h3>Organization</h3><span class="r">${badge("Global", "b-purple")}</span></div><div class="bd dl">${[["Name", ORG.name], ["Default currency (new properties)", ORG.currency], ["Default time zone", ORG.tz], ["Default due-day policy", "None (approved policies only)"], ["Document numbering", ORG.numbering], ["Exchange-rate policy", "Not set — required before converted reports (§11.3)"]].map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</div></div>`;
+  if (tab === "prop") body = `<div class="card"><div class="hd"><h3>Property — ${pchip(p.id)} ${esc(p.name)}</h3><span class="r small muted">${isAll() ? "first accessible property shown; pick one in the switcher" : ""}</span></div><div class="bd dl">${[["Currency", `${p.currency} 🔒 locked after the first money record`], ["Time zone", p.tz], ["Due day policy", p.dueDay ? `Day ${p.dueDay} — Approved, in effect` : "None"], ["Grace days default", p.graceDefault != null ? `${p.graceDefault} — proposed key` : "Not set"], ["Standard shared charges", "Future: approved list; still added per agreement"], ["Manager", p.manager]].map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</div>
+    <div class="tbl"><table><thead><tr><th>Policy</th><th>Value</th><th>Effective</th><th>Status</th></tr></thead><tbody><tr><td>Default due day</td><td>${p.dueDay || "—"}</td><td>01 Jan 2026</td><td>${p.dueDay ? badge("Approved — in effect", "b-green") : badge("None", "b-slate")}</td></tr><tr><td>Grace days default</td><td>${p.graceDefault ?? "—"}</td><td>01 Feb 2027</td><td>${badge("Proposed — not in effect", "b-amber")}</td></tr></tbody></table></div></div>`;
+  if (tab === "ag") body = `<div class="card"><div class="hd"><h3>Agreement-level terms</h3><span class="r">${badge("Authoritative (contract)", "b-green")}</span></div><div class="bd"><p>Rent, management fee, recurring charges, dates, due day, grace days, deposit (recorded), late-fee and allocation terms (recorded only). Set on each agreement by users with agreement rights <b>in that property</b>. A property or organization value never overrides them and never rewrites an issued invoice.</p></div></div>`;
+  if (tab === "prec") {
+    const ags = AGREEMENTS.filter((a) => inScope(a.prop) && a.type === "RENTAL" && a.status === "ACTIVE").slice(0, 12);
+    const chosen = ags.find((a) => a.id === S.f.precAg) || ags[0];
+    const pp = P[chosen.prop];
+    const agVal = chosen.id.charCodeAt(chosen.id.length - 1) % 3 === 0 ? 10 : null;
+    const levels = [["Agreement term (contract)", agVal ? `Day ${agVal}` : "not set"], [`Property policy — ${pp.id} (approved)`, pp.dueDay ? `Day ${pp.dueDay}` : "not set"], ["Organization default (approved)", ORG.dueDay ? `Day ${ORG.dueDay}` : "not set"], ["None → held for review", "review"]];
+    const win = levels.findIndex(([, v]) => v !== "not set");
+    body = `<div class="grid g2"><div class="card"><div class="hd"><h3>Precedence: which due day applies?</h3></div><div class="bd"><div class="fld"><label for="precAg">Agreement</label><select id="precAg" data-act="precAg">${ags.map((a) => `<option value="${a.id}" ${a.id === chosen.id ? "selected" : ""}>${a.prop} · ${unitLabel(U[a.unit])} · ${esc(A[a.acc].name)}</option>`).join("")}</select></div>
+      <div class="ladder">${levels.map(([l, v], i) => `<div class="rung ${i === win ? "win" : i < win ? "skip" : ""}"><span class="k">${i + 1}</span><span>${l}</span><span class="v">${v}</span>${i === win ? '<span class="badge b-green">applies</span>' : ""}</div>`).join("")}</div>
+      <p class="small muted">The first level with a value wins. Lower levels are defaults only, used at the moment of billing; they are never copied into the agreement.</p></div></div>
+      <div class="card"><div class="hd"><h3>Settings hierarchy</h3></div><div class="bd"><div class="ladder"><div class="rung" style="border-left:4px solid var(--green)"><b>Agreement</b><span class="small muted">contract terms — authoritative</span></div><div class="rung" style="border-left:4px solid var(--blue);margin-left:18px"><b>Property</b><span class="small muted">currency, time zone, approved policies — defaults</span></div><div class="rung" style="border-left:4px solid var(--purple);margin-left:36px"><b>Organization</b><span class="small muted">defaults for new properties, numbering, rate policy</span></div></div>
+      <div class="note warn small mt">Conflict rule: a policy change takes effect only after approval, from its effective date, and never changes an issued invoice.</div></div></div></div>`;
+  }
+  return `${ctxBar("g")}${ph("g", "Settings", "Organization, property and agreement settings, with clear precedence (§13).")}
+  <div class="tabs">${[["prec", "Precedence"], ["org", "Organization"], ["prop", "Property"], ["ag", "Agreement"]].map(([k, l]) => `<button class="tab ${tab === k ? "on" : ""}" data-act="setTab" data-v="${k}">${l}</button>`).join("")}</div>${body}`;
+};
+
+pages.architecture = () => {
+  crumbs(["Architecture & plan"]);
+  const tab = S.f.arTab || "hier";
+  let body = "";
+  if (tab === "hier") body = `<div class="card"><div class="hd"><h3>Hierarchy</h3><span class="sub">Organization → Property → (optional) Block → Unit · floors are a unit attribute</span></div><div class="bd tree">
+    <div class="node org">Organization · settings only</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px;padding-left:18px;border-left:2px solid var(--line)">${PROPS.map((p) => `<div><div class="node prop" style="--c:${p.color}"><b>${p.id}</b> ${esc(p.name)}<div class="small muted">${p.type} · ${p.currency} · ${p.status}</div></div>
+      <div style="margin:8px 0 0 14px;padding-left:12px;border-left:2px dashed var(--line)">${(p.blocks.length ? p.blocks : [null]).map((b) => `<div class="node" style="margin:6px 0;display:block">${b ? `<b>${esc(b)}</b>` : '<span class="muted">No blocks (units directly)</span>'}<div class="small muted">${UNITS.filter((u) => u.prop === p.id && u.block === b).length} units · floors ${[...new Set(UNITS.filter((u) => u.prop === p.id && u.block === b).map((u) => u.floor))].join(", ")}</div></div>`).join("")}</div></div>`).join("")}</div></div></div>`;
+  if (tab === "rel") body = `<div class="card"><div class="hd"><h3>How records connect</h3><span class="sub">every operational record carries or derives its property</span></div><div class="bd">${relDiagram()}</div></div>
+    <div class="card mt"><div class="hd"><h3>Database guards added (§19.5)</h3></div><div class="tbl"><table><thead><tr><th>Guard</th><th>Type</th><th>Status</th></tr></thead><tbody>${[["Agreement property = unit property", "trigger"], ["Invoice property = unit/agreement property", "trigger"], ["Payment allocation: payment property = invoice property", "trigger (closes a gap)"], ["Work order: unit and block of the same property", "trigger"], ["Expense: linked work order / staff of the same property", "trigger"], ["Unit block of the same property", "trigger"], ["Archived property: no new agreements, invoices or billing runs", "trigger + service"]].map(([g, t]) => `<tr><td>${g}</td><td>${t}</td><td>${badge("Proposed", "b-amber")}</td></tr>`).join("")}${[["One agreement per type per unit at a time", "exclusion (existing)"], ["Nothing billed twice (BilledCharge)", "unique (existing)"], ["Payment (method, reference) unique", "unique (existing, global)"], ["Unit number unique per property", "unique (existing)"]].map(([g, t]) => `<tr><td>${g}</td><td>${t}</td><td>${badge("Unchanged", "b-green")}</td></tr>`).join("")}</tbody></table></div></div>`;
+  if (tab === "flows") body = flowsBody();
+  if (tab === "mig") body = `<div class="card"><div class="hd"><h3>Migration — additive only (§21)</h3><span class="sub">today's building becomes Property 1; no buildingId changes</span></div><div class="bd">${[["M1", "Property attributes, Organization, Block, UserPropertyAccess, User.allProperties", "Property 1 code/type (D1); all existing users get all properties"], ["M2", "Unit.blockId, Party.originPropertyId, StaffTask.propertyId, Document.propertyId, AuditEvent.propertyId", "Back-fill from parents / Property 1; audit history untouched"], ["M3", "Consistency triggers and (propertyId, …) indexes", "Pre-checks return 0 violations"], ["M4", "StaffTask.propertyId required", "—"]].map(([k, t, d]) => `<div class="phase"><div class="no">${k}</div><div><b>${t}</b><div class="small muted">${d}</div></div></div>`).join("")}<div class="note ok small mt">Model renamed only in code: <code>model Property { … @@map("Building") }</code>. No table, column, trigger or history is renamed or rewritten.</div></div></div>`;
+  if (tab === "road") body = `<div class="card"><div class="hd"><h3>Phased roadmap (§22)</h3><span class="sub">recommended order: 0 → 1 → 2 → 8 → 3 → 4 → 5 → 6 → 7 → 9 → 10</span></div><div class="bd">${[["0", "Foundation", "Property mapping, migrations M1–M3, property context replaces getBuilding(); no visible change"], ["1", "Property management", "Register, configure, (de)activate, archive"], ["2", "Context & navigation", "Switcher, context chip, scoped lists"], ["8", "Staff & permissions", "Property access, before a second property holds data"], ["3", "Units & blocks", "Optional blocks; unit register by property"], ["4", "Accounts & agreements", "Global accounts, per-property balances"], ["5", "Billing & payments", "Billing per property; same-property allocation → second property can go live"], ["6", "Expenses & financial reporting", "Report scopes, P&L, currency subtotals"], ["7", "Maintenance & operations", "Scoped queues, blocks, overdue rule (D9)"], ["9", "Documents & storage", "Document property scope (R2 first)"], ["10", "Portfolio analytics", "Comparison, currency overlay if approved"]].map(([n, t, d], i) => `<div class="phase"><div class="no">Phase ${n}</div><div><b>${t}</b> ${i === 6 ? '<span class="tag-new">2nd property goes live</span>' : ""}<div class="small muted">${d}</div></div></div>`).join("")}</div></div>`;
+  if (tab === "dec") body = `<div class="card"><div class="hd"><h3>Owner decisions (§26) — how this prototype treats them</h3></div><div class="tbl"><table><thead><tr><th>#</th><th>Decision</th><th>Prototype assumption</th><th>Status</th></tr></thead><tbody>${DECISIONS.map(([k, d, a]) => `<tr><td><b>${k}</b></td><td style="white-space:normal">${d}</td><td style="white-space:normal">${a}</td><td><span class="tag-prov">Provisional</span></td></tr>`).join("")}</tbody></table></div></div>`;
+  return `${ctxBar("g")}${ph("d", "Architecture & plan", "Visual summary of Docs/MULTI_PROPERTY_ARCHITECTURE_AND_IMPLEMENTATION_PLAN.md.")}
+  <div class="tabs">${[["hier", "Hierarchy"], ["rel", "Relationships & guards"], ["flows", "Workflows"], ["mig", "Migration"], ["road", "Roadmap"], ["dec", "Open decisions"]].map(([k, l]) => `<button class="tab ${tab === k ? "on" : ""}" data-act="arTab" data-v="${k}">${l}</button>`).join("")}</div>${body}`;
+};
+const DECISIONS = [
+  ["D1", "Code and type of today's building as Property 1", "BKL-01 · Residential"], ["D2", "Document numbering", "Global numbers (INV-2026-000123), property code shown beside"], ["D3", "Unit numbers unique per", "Property"], ["D4", "Other currencies / time zones", "NBO-04 in USD to show grouping; no conversion"], ["D5", "Account visibility across properties", "Visible; figures only for accessible properties"], ["D6", "One payment for two properties", "Two payments"], ["D7", "Role per property", "Same role everywhere"], ["D8", "Shared service staff", "One home property; one shared example flagged"], ["D9", "Maintenance overdue", "Target days per priority (1/3/7/14)"], ["D10", "Head-office costs", "Organization-level expense view"], ["D11", "Inactive property accepts payments", "Yes; no billing"], ["D12", "Who creates / archives properties", "Portfolio administrators"],
+];
+function relDiagram() {
+  const box = (x, y, w, t, s, c) => `<g><rect x="${x}" y="${y}" width="${w}" height="46" rx="9" fill="var(--card)" stroke="${c || "var(--line)"}" stroke-width="${c ? 2 : 1}"/><text x="${x + w / 2}" y="${y + 20}" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${t}</text><text x="${x + w / 2}" y="${y + 36}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${s}</text></g>`;
+  const ln = (x1, y1, x2, y2, d) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94a3b8" stroke-width="1.5" ${d ? 'stroke-dasharray="5 4"' : ""} marker-end="url(#ah)"/>`;
+  return `<div style="overflow-x:auto"><svg viewBox="0 0 900 430" style="min-width:720px;width:100%" role="img" aria-label="Relationship diagram">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>
+  ${box(360, 8, 180, "Organization", "settings · users", "#6d28d9")}
+  ${box(360, 92, 180, "Property", "currency · time zone · status", "#1463e6")}
+  ${box(160, 176, 150, "Block (optional)", "Block A · Shops")}
+  ${box(360, 176, 180, "Unit", "unique number per property", "#1463e6")}
+  ${box(20, 260, 160, "Account (global)", "one per person/company", "#0e9f8a")}
+  ${box(230, 260, 150, "Agreement", "property = unit's")}
+  ${box(430, 260, 150, "Work order", "unit / common area")}
+  ${box(630, 176, 150, "Staff · Expense", "per property")}
+  ${box(150, 352, 130, "Invoice", "agreement's property")}
+  ${box(320, 352, 130, "Payment", "one property")}
+  ${box(490, 352, 130, "Move-out", "via agreement")}
+  ${box(660, 352, 130, "Expense", "linked cost")}
+  ${box(640, 92, 170, "User access", "ALL or assigned", "#6d28d9")}
+  ${ln(450, 54, 450, 92)}${ln(400, 138, 250, 176)}${ln(450, 138, 450, 176)}${ln(310, 199, 360, 199, true)}${ln(500, 138, 690, 176)}${ln(540, 115, 640, 115, true)}
+  ${ln(410, 222, 320, 260)}${ln(490, 222, 505, 260)}${ln(180, 283, 230, 283)}
+  ${ln(280, 306, 220, 352)}${ln(100, 306, 360, 352, true)}${ln(330, 306, 540, 352)}${ln(505, 306, 720, 352)}${ln(320, 375, 280, 375, true)}
+  <text x="300" y="400" font-size="11" fill="var(--muted)">allocation only within the same property</text>
+  </svg></div><div class="legend"><span><i style="background:#1463e6"></i>Property-scoped core</span><span><i style="background:#0e9f8a"></i>Global account</span><span><i style="background:#6d28d9"></i>Organization / access</span><span>dashed = derived or guarded link</span></div>`;
+}
+function flowsBody() {
+  const flow = (t, steps) => `<div class="card mb"><div class="hd"><h3>${t}</h3></div><div class="bd"><div class="flow">${steps.map(([b, s], i) => `${i ? '<div class="ar">→</div>' : ""}<div class="st"><b>${b}</b><span>${s}</span></div>`).join("")}</div></div></div>`;
+  return flow("Choosing the context", [["Sign in", "role + property access loaded"], ["Default context", "last choice, or the only property"], ["Switcher", "All properties or one property"], ["Every request", "server re-checks access"]]) +
+    flow("Rental lifecycle inside a property", [["Unit", "in property X"], ["Account", "global; origin X"], ["Agreement", "property = unit's"], ["Billing", "preview → confirm for X"], ["Payment", "recorded in X; allocated in X"], ["Move-out", "ends agreement; readiness set"]]) +
+    flow("Creating a record in All-properties mode", [["New …", "button pressed"], ["Choose property", "required first"], ["Form", "shows the property chip"], ["Pickers", "list only that property"], ["Server", "re-reads parents; trigger refuses mismatch"]]) +
+    flow("Opening a record from another property", [["Deep link", "e.g. from an account"], ["Record page", "shows its own property"], ["Notice", "'belongs to X — switch?'"], ["Never silent", "context changes only on request"]]);
+}
+
+// ---------------------------------------------------------------- modals
+function modal(title, body, foot = '<button class="btn" data-act="close">Close</button>') {
+  document.getElementById("modalRoot").innerHTML = `<div class="mask" data-act="maskClose"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h3>${title}</h3><button class="x" data-act="close" aria-label="Close">×</button></div><div class="bd">${body}</div><div class="ft">${foot}</div></div></div>`;
+}
+const closeModal = () => (document.getElementById("modalRoot").innerHTML = "");
+function toast(msg) { const t = document.getElementById("toastRoot"); t.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => (t.innerHTML = ""), 3600); }
+function chooseProperty(kind, extra) {
+  modal("In which property?", `<p class="muted">You are in <b>All properties</b>. A ${kind} is always created inside one property, so choose it first.</p><div style="display:grid;gap:8px">${accessible().map((p) => `<button class="btn" style="justify-content:flex-start" data-act="newIn" data-kind="${kind}" data-id="${p.id}" data-acc="${extra || ""}">${pchip(p.id)} ${esc(p.name)} <span class="muted small" style="margin-left:auto">${p.currency}${p.status !== "Active" ? " · " + p.status : ""}</span></button>`).join("")}</div>`);
+}
+function newForm(kind, pid, acc) {
+  const p = P[pid];
+  const head = `<div class="ctx prop" style="--c:${p.color};margin-bottom:14px"><span class="lbl">Creating in</span><span class="dot" style="background:${p.color}"></span><span class="nm">${p.id} · ${esc(p.name)}</span><span class="muted small">${p.currency}</span></div>`;
+  const foot = `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="fakeSave" data-kind="${kind}" data-id="${pid}">Save</button>`;
+  if (kind === "agreement") {
+    if (p.status !== "Active") return modal("New agreement", `${head}<div class="note warn">${p.id} is ${p.status}: no new agreements (§5.2).</div>`);
+    const vac = UNITS.filter((u) => u.prop === pid && !occupied(u));
+    const other = UNITS.find((u) => u.prop !== pid && !occupied(u));
+    return modal("New agreement", `${head}<div class="fld"><label>Type</label><select><option>Rental</option><option>Ownership</option><option>Management</option></select></div>
+      <div class="fld"><label for="nu">Unit</label><select id="nu">${vac.map((u) => `<option>${unitLabel(u)}${u.readiness && u.readiness !== "READY" ? " — " + READY_L[u.readiness][0] : ""}</option>`).join("")}</select><span class="h">Only vacant units of ${p.id} are listed (${vac.length}).</span></div>
+      <div class="fld"><label>Account (global)</label><select>${(acc ? [A[acc]] : ACCOUNTS.slice(0, 30)).map((a) => `<option>${esc(a.name)}</option>`).join("")}</select></div>
+      <div class="fld"><label>Monthly rent (${p.currency})</label><input value="45000"></div>
+      <div class="card" style="padding:12px;margin-top:6px"><b class="small">Demonstration: cross-property guard</b><p class="small muted" style="margin:4px 0 8px">What happens if a request tries to use a unit of another property?</p><button class="btn sm" data-act="guardDemo" data-msg="Refused: unit ${other ? `${other.prop} · ${other.number}` : ""} belongs to ${other ? esc(P[other.prop].name) : ""}. An agreement is created in its unit's property — checked by the service and by a database trigger.">Try unit ${other ? `${other.prop} · ${other.number}` : ""}</button><div id="guardOut"></div></div>`, foot);
+  }
+  if (kind === "payment") return modal("Record payment", `${head}<div class="fld"><label>Account</label><select>${(acc ? [A[acc]] : ACCOUNTS.filter((a) => accountProps(a).includes(pid)).slice(0, 30)).map((a) => `<option>${esc(a.name)}</option>`).join("")}</select><span class="h">The payment belongs to ${p.id}; it can only be allocated to ${p.id} invoices.</span></div><div class="fld"><label>Method</label><select><option>M-Pesa</option><option>Bank</option><option>Cash</option></select></div><div class="fld"><label>Reference</label><input placeholder="e.g. SK12345678"><span class="h">Unique across the whole system (existing rule).</span></div><div class="fld"><label>Amount (${p.currency})</label><input></div><div class="note info small">Recorded as Pending verification; another person verifies it (unchanged).</div>`, foot);
+  if (kind === "workorder") return modal("New work order", `${head}<div class="fld"><label>Location</label><select><option>Unit…</option><option>Common area</option></select></div><div class="fld"><label>Unit</label><select>${UNITS.filter((u) => u.prop === pid).map((u) => `<option>${unitLabel(u)}</option>`).join("")}</select></div><div class="fld"><label>Title</label><input placeholder="e.g. Leaking tap"></div><div class="fld"><label>Priority</label><select><option>Low</option><option selected>Medium</option><option>High</option><option>Urgent</option></select></div>`, foot);
+  if (kind === "expense") return modal("Record expense", `${head}<div class="fld"><label>Category</label><select>${EXP_CAT.map((c) => `<option>${c}</option>`).join("")}</select></div><div class="fld"><label>Payee</label><input></div><div class="fld"><label>Amount (${p.currency})</label><input></div><div class="fld"><label>Linked work order (optional)</label><select><option>None</option>${WORKORDERS.filter((w) => w.prop === pid).map((w) => `<option>${w.id} — ${esc(w.title)}</option>`).join("")}</select><span class="h">Only ${p.id} work orders.</span></div>`, foot);
+  if (kind === "unit") return modal("Register unit", `${head}<div class="fld"><label>Block</label><select>${p.blocks.length ? p.blocks.map((b) => `<option>${esc(b)}</option>`).join("") : "<option>No blocks</option>"}</select></div><div class="fld"><label>Unit number</label><input placeholder="e.g. A-305"><span class="h">Unique within ${p.id} (D3).</span></div><div class="fld"><label>Floor</label><input placeholder="e.g. 3rd"></div><div class="fld"><label>Type</label><select>${Object.keys(RENT).map((t) => `<option>${t}</option>`).join("")}</select></div>`, foot);
+  if (kind === "block") return modal("Add block", `${head}<div class="fld"><label>Name</label><input placeholder="e.g. Block D"></div><div class="fld"><label>Code</label><input placeholder="e.g. D"><span class="h">Unique within ${p.id}.</span></div><div class="note info small">Blocks are optional; a single building needs none.</div>`, foot);
+  if (kind === "account") return modal("Add account", `${head}<div class="fld"><label>Full name or company</label><input></div><div class="fld"><label>Phone</label><input></div><div class="note info small">Accounts are global. ${p.id} is recorded as the account's origin property; the duplicate check covers the whole organization.</div>`, foot);
+  return modal("New", head);
+}
+
+// ---------------------------------------------------------------- router & events
+function route() {
+  fixContext();
+  const [r, arg] = (location.hash.replace(/^#\//, "") || "dashboard").split("/");
+  const key = pages[r] ? r : "dashboard";
+  renderSide(key);
+  renderSwitcher();
+  renderUser();
+  const view = document.getElementById("view");
+  try { view.innerHTML = pages[key](arg); } catch (e) { view.innerHTML = `<div class="note err">Prototype error: ${esc(e.message)}</div>`; console.error(e); }
+  document.getElementById("side").classList.remove("open");
+  document.getElementById("overlay").classList.remove("open");
+}
+function setProp(id, go) {
+  S.prop = id; save(); S.open = null; S.f.billPreview = null;
+  if (go && location.hash !== `#/${go}`) location.hash = `#/${go}`; else route();
+  toast(id === "ALL" ? "Context: All properties (portfolio mode)" : `Context: ${id} · ${P[id].name}`);
+}
+window.addEventListener("hashchange", () => { S.open = null; window.scrollTo(0, 0); route(); });
+document.addEventListener("click", (ev) => {
+  const el = ev.target.closest("[data-act],[data-go]");
+  if (!el) { if (S.open && !ev.target.closest(".sw")) { S.open = null; renderSwitcher(); } return; }
+  const act = el.dataset.act, v = el.dataset.v;
+  if (act === "maskClose" && ev.target !== el) return;
+  if (el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
+  const filt = { propSt: "propSt", propTab: "propTab", uOcc: "uOcc", agT: "agT", pSt: "pSt", eSt: "eSt", expView: "expView", wSt: "wSt", stTab: "stTab", rep: "rep", setTab: "setTab", arTab: "arTab", cmp: "cmp" };
+  if (filt[act]) { S.f[filt[act]] = v; route(); return; }
+  switch (act) {
+    case "sw": S.open = S.open === "sw" ? null : "sw"; renderSwitcher(); return;
+    case "swClose": S.open = null; return;
+    case "arch": S.showArchived = !S.showArchived; renderSwitcher(); return;
+    case "pick": ev.preventDefault(); setProp(el.dataset.id, el.dataset.go); return;
+    case "openNav": document.getElementById("side").classList.add("open"); document.getElementById("overlay").classList.add("open"); return;
+    case "closeNav": document.getElementById("side").classList.remove("open"); document.getElementById("overlay").classList.remove("open"); return;
+    case "viewAs": S.viewAs = el.dataset.id; fixContext(); save(); route(); toast(`Viewing as ${me().name} (${me().all ? "all properties" : me().props.join(", ")})`); return;
+    case "new": { const kind = el.dataset.kind; if (kind === "hqexp") { modal("Record head-office expense", `<div class="ctx" style="border-left:5px solid var(--purple);margin-bottom:12px"><span class="lbl">Scope</span><span class="nm">Organization (no property)</span><span class="tag-prov">Proposed · D10</span></div><div class="fld"><label>Payee</label><input></div><div class="fld"><label>Amount (${ORG.currency})</label><input></div>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="fakeSave">Save</button>`); return; } if (isAll()) chooseProperty(kind, el.dataset.acc); else newForm(kind, S.prop, el.dataset.acc); return; }
+    case "newIn": newForm(el.dataset.kind, el.dataset.id, el.dataset.acc || null); return;
+    case "fakeSave": closeModal(); toast("Prototype: nothing is saved."); return;
+    case "guardDemo": document.getElementById("guardOut").innerHTML = `<div class="note err small mt">${el.dataset.msg}</div>`; return;
+    case "close": closeModal(); return;
+    case "maskClose": closeModal(); return;
+    case "toast": toast(el.dataset.msg); return;
+    case "about": aboutModal(); return;
+    case "billPreview": S.f.billPreview = S.prop; route(); return;
+    case "newProp": modal("Add property", `<div class="fld"><label>Name</label><input placeholder="e.g. Lakeview Apartments"></div><div class="grid g2"><div class="fld"><label>Code</label><input placeholder="e.g. LKV-05"><span class="h">Unique; locked once used</span></div><div class="fld"><label>Type</label><select><option>Residential</option><option>Commercial</option><option>Mixed use</option></select></div></div><div class="grid g2"><div class="fld"><label>Currency</label><select><option>KES</option><option>USD</option></select><span class="h">Default from organization</span></div><div class="fld"><label>Time zone</label><select><option>Africa/Nairobi</option></select></div></div><div class="fld"><label>Manager</label><select>${USERS.filter((u) => u.role.includes("manager")).map((u) => `<option>${u.name}</option>`).join("")}</select></div><div class="note info small">Portfolio administrators only (D12). New properties start Inactive until configured.</div>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="fakeSave">Create</button>`); return;
+    case "life": { const p = P[el.dataset.id], to = el.dataset.to; modal(`${to === "Archived" ? "Archive" : to === "Inactive" ? "Deactivate" : "Reactivate"} ${p.id}`, `${to === "Archived" ? archiveChecks(p) + (AGREEMENTS.some((a) => a.prop === p.id && a.status === "ACTIVE") ? '<div class="note err small">Cannot archive: resolve the items marked ✕ first.</div>' : "") : `<p>${to === "Inactive" ? "No new agreements or billing runs while inactive. Payments against existing invoices are still accepted (D11, provisional)." : "The property returns to normal operation."}</p>`}<div class="fld mt"><label>Reason (required, audited)</label><input></div>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="fakeSave">Confirm</button>`); return; }
+    case "alloc": { const x = PAYMENTS.find((y) => y.id === el.dataset.id); const other = AGREEMENTS.find((a) => a.acc === x.acc && a.prop !== x.prop); modal(`Allocate ${x.id}`, `<div class="ctx prop" style="--c:${P[x.prop].color};margin-bottom:12px"><span class="lbl">Payment property</span><span class="nm">${x.prop}</span><span class="muted small">${money(P[x.prop].currency, x.amount)}</span></div><div class="tbl"><table><thead><tr><th>Invoice</th><th>Property</th><th class="num">Balance</th><th></th></tr></thead><tbody><tr><td>INV-2026-00${4100 + Math.floor(R() * 800)}</td><td>${pchip(x.prop)}</td><td class="num">${money(P[x.prop].currency, x.amount)}</td><td><input type="checkbox" checked aria-label="Allocate"></td></tr>${other ? `<tr style="opacity:.55"><td>INV-2026-00${5200 + Math.floor(R() * 600)}</td><td>${pchip(other.prop)}</td><td class="num">${money(P[other.prop].currency, other.amount)}</td><td><span class="badge b-red">blocked</span></td></tr>` : ""}</tbody></table></div>${other ? `<div class="note err small mt">Invoices of ${other.prop} cannot receive a ${x.prop} payment (new same-property rule, service + trigger). Record a separate payment in ${other.prop} (D6).</div>` : '<p class="small muted mt">This account has invoices in one property only.</p>'}`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="fakeSave">Allocate</button>`); return; }
+  }
+  if (el.dataset.go) { location.hash = `#/${el.dataset.go}`; }
+});
+document.addEventListener("change", (ev) => {
+  const el = ev.target, act = el.dataset.act;
+  if (act === "period") { S.period = el.value; route(); }
+  else if (act === "dashMetric") { S.f.dashMetric = el.value; route(); }
+  else if (["uBlk", "agE", "pM", "precAg"].includes(act)) { S.f[act] = el.value; route(); }
+});
+document.addEventListener("input", (ev) => {
+  const el = ev.target, act = el.dataset.act;
+  if (["propQ", "uQ", "aQ", "pQ"].includes(act)) { S.f[act] = el.value; const pos = el.selectionStart; route(); const n = document.querySelector(`[data-act="${act}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } }
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { closeModal(); if (S.open) { S.open = null; renderSwitcher(); } } });
+function aboutModal() {
+  modal("About this prototype", `<p><b>What it is:</b> an interactive, frontend-only design prototype of the proposed BAKAAL multi-property system, built from <code>Docs/MULTI_PROPERTY_ARCHITECTURE_AND_IMPLEMENTATION_PLAN.md</code>.</p>
+  <p><b>What it is not:</b> the BAKAAL application. It has no database, no network calls, no real security and saves nothing (only your last property and "view as" choice, in this browser).</p>
+  <p><b>Data:</b> entirely fictional, generated in the page: ${PROPS.length} properties, ${UNITS.length} units, ${ACCOUNTS.length} accounts, ${AGREEMENTS.length} agreements, ${PAYMENTS.length} payments, ${WORKORDERS.length} work orders. Figures are illustrative, not calculated by the real billing logic.</p>
+  <p><b>Provisional:</b> items marked <span class="tag-prov">Provisional</span> or <span class="tag-prov">Proposed · D…</span> follow the plan's recommendations for open decisions D1–D12; they are not approved. See Architecture & plan → Open decisions.</p>`);
+}
+route();
+</script>
+</body>
+</html>

@@ -35,10 +35,28 @@ model User {
   failedLoginCount Int       @default(0)
   lockedUntil      DateTime?
   lastLoginAt      DateTime?
+  /// Multi-property (2026-11-25): access to every property (organization administrators). Otherwise
+  /// the user reaches only the properties granted in UserPropertyAccess.
+  allProperties    Boolean   @default(false)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  sessions Session[]
+  sessions       Session[]
+  propertyAccess UserPropertyAccess[]
+}
+
+/// A property a user may work in (multi-property, 2026-11-25). Roles stay global (what); this is where.
+model UserPropertyAccess {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id])
+  grantedById String?
+  grantedAt   DateTime @default(now())
+
+  @@unique([userId, buildingId])
+  @@index([buildingId])
 }
 
 model Session {
@@ -66,9 +84,13 @@ model AuditEvent {
   before     Json?
   after      Json?
   reason     String?
+  /// The property the action belongs to (multi-property, 2026-11-25); null for organization-level
+  /// actions and for every event recorded before multi-property.
+  buildingId String?
 
   @@index([entityType, entityId])
   @@index([occurredAt])
+  @@index([buildingId, occurredAt])
 }
 
 model DocumentSequence {
@@ -81,25 +103,77 @@ model DocumentSequence {
 // ---------------------------------------------------------------------------
 
 model Building {
-  id         String   @id @default(cuid())
-  name       String
-  address    String?
-  currency   String   @default("KES")
-  timezone   String   @default("Africa/Nairobi")
+  id              String         @id @default(cuid())
+  name            String
+  address         String?
+  currency        String         @default("KES")
+  timezone        String         @default("Africa/Nairobi")
   /// Total physical units in the building (capacity). Null = not configured. Must be > 0 (DB check).
-  totalUnits Int?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  totalUnits      Int?
+  /// Multi-property (2026-11-25). The Building record is the property; the model keeps its name so
+  /// every existing relation (buildingId) is unchanged. code: short, unique, immutable once set.
+  code            String?        @unique
+  type            PropertyType   @default(RESIDENTIAL)
+  status          PropertyStatus @default(ACTIVE)
+  statusReason    String?
+  statusChangedAt DateTime?
+  city            String?
+  country         String?
+  description     String?
+  contactPhone    String?
+  contactEmail    String?
+  managerUserId   String?
+  /// Property profile image (2026-11-26): a normalized PNG in document storage (private; served by
+  /// /api/properties/[id]/logo after an access check). Null = the default property mark is shown.
+  logoKey         String?        @unique
+  logoSha256      String?
+  logoUpdatedAt   DateTime?
+  logoUpdatedById String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  units       Unit[]
-  agreements  Agreement[]
-  policies    BuildingPolicy[]
-  invoices    Invoice[]
-  payments    Payment[]
-  expenses    Expense[]
-  staff       StaffMember[]
-  workOrders  WorkOrder[]
-  billingRuns BillingRun[]
+  units              Unit[]
+  agreements         Agreement[]
+  policies           BuildingPolicy[]
+  invoices           Invoice[]
+  payments           Payment[]
+  expenses           Expense[]
+  staff              StaffMember[]
+  workOrders         WorkOrder[]
+  billingRuns        BillingRun[]
+  blocks             Block[]
+  access             UserPropertyAccess[]
+  staffTasks         StaffTask[]
+  originParties      Party[]              @relation("PartyOrigin")
+  expenseAllocations ExpenseAllocation[]
+}
+
+enum PropertyType {
+  RESIDENTIAL
+  COMMERCIAL
+  MIXED_USE
+}
+
+/// ACTIVE: operating. INACTIVE: no new agreements or billing runs; payments still recorded. ARCHIVED: read-only.
+enum PropertyStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+/// An optional grouping of units within a property (a block, tower or section). Floors stay a unit attribute.
+model Block {
+  id         String   @id @default(cuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id])
+  name       String
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  units Unit[]
+
+  @@unique([buildingId, name])
 }
 
 /// Unit types added by staff (2026-11-20), offered after the built-in list (src/lib/unit-types.ts).
@@ -118,6 +192,8 @@ model Unit {
   buildingId String
   building   Building @relation(fields: [buildingId], references: [id])
   unitNumber String
+  blockId    String?
+  block      Block?   @relation(fields: [blockId], references: [id], onDelete: Restrict)
   floor      String?
   unitType   String?
   notes      String?
@@ -137,15 +213,19 @@ model Unit {
 }
 
 model Party {
-  id          String    @id @default(cuid())
-  displayName String
-  phone       String?
-  email       String?
-  idNumber    String?
-  notes       String?
-  archivedAt  DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  displayName      String
+  phone            String?
+  email            String?
+  idNumber         String?
+  notes            String?
+  archivedAt       DateTime?
+  /// The property where the account was created (multi-property, 2026-11-25). Accounts are global
+  /// (one per person or company); this makes a new account visible to that property before it has agreements.
+  originBuildingId String?
+  originBuilding   Building? @relation("PartyOrigin", fields: [originBuildingId], references: [id], onDelete: Restrict)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   agreements Agreement[]
   invoices   Invoice[]
@@ -201,6 +281,7 @@ model Agreement {
 
   @@index([unitId, type])
   @@index([partyId])
+  @@index([buildingId, status])
 }
 
 enum ChargeCategory {
@@ -320,6 +401,7 @@ model Invoice {
   @@index([agreementId, periodStart])
   @@index([partyId])
   @@index([unitId])
+  @@index([buildingId, status])
 }
 
 model InvoiceLine {
@@ -410,6 +492,7 @@ model Payment {
 
   @@unique([method, reference])
   @@index([partyId])
+  @@index([buildingId, status])
 }
 
 model PaymentAllocation {
@@ -453,21 +536,23 @@ enum ExpenseStatus {
 }
 
 model Expense {
-  id                 String          @id @default(cuid())
-  number             String          @unique
-  buildingId         String
-  building           Building        @relation(fields: [buildingId], references: [id])
+  id                 String              @id @default(cuid())
+  number             String              @unique
+  /// The property the cost belongs to. Null = an organization (head-office) expense, optionally shared
+  /// across properties through ExpenseAllocation (multi-property, 2026-11-25; decision D10).
+  buildingId         String?
+  building           Building?           @relation(fields: [buildingId], references: [id], onDelete: Restrict)
   category           ExpenseCategory
   payee              String
   description        String
-  amount             Decimal         @db.Decimal(14, 2)
-  servicePeriodStart DateTime?       @db.Date
-  servicePeriodEnd   DateTime?       @db.Date
+  amount             Decimal             @db.Decimal(14, 2)
+  servicePeriodStart DateTime?           @db.Date
+  servicePeriodEnd   DateTime?           @db.Date
   costCentre         String?
   evidenceNote       String?
-  status             ExpenseStatus   @default(DRAFT)
+  status             ExpenseStatus       @default(DRAFT)
   createdById        String
-  createdAt          DateTime        @default(now())
+  createdAt          DateTime            @default(now())
   submittedById      String?
   submittedAt        DateTime?
   decidedById        String?
@@ -478,16 +563,19 @@ model Expense {
   paymentMethod      PaymentMethod?
   paymentReference   String?
   /// The date the money actually left (entered when marking paid); paidAt is when that was recorded.
-  paidDate           DateTime?       @db.Date
+  paidDate           DateTime?           @db.Date
   workOrderId        String?
-  workOrder          WorkOrder?      @relation(fields: [workOrderId], references: [id])
+  workOrder          WorkOrder?          @relation(fields: [workOrderId], references: [id])
   staffMemberId      String?
-  staffMember        StaffMember?    @relation(fields: [staffMemberId], references: [id])
+  staffMember        StaffMember?        @relation(fields: [staffMemberId], references: [id])
   /// Salary payments (category SALARIES): amount = gross + allowances − deductions (checked in the database).
   /// One salary payment per staff member and month unless rejected (exclusion constraint in the migration).
-  salaryGross        Decimal?        @db.Decimal(14, 2)
-  salaryAllowances   Decimal?        @db.Decimal(14, 2)
-  salaryDeductions   Decimal?        @db.Decimal(14, 2)
+  salaryGross        Decimal?            @db.Decimal(14, 2)
+  salaryAllowances   Decimal?            @db.Decimal(14, 2)
+  salaryDeductions   Decimal?            @db.Decimal(14, 2)
+  allocations        ExpenseAllocation[]
+
+  @@index([buildingId, status])
 }
 
 model StaffMember {
@@ -516,6 +604,9 @@ enum TaskStatus {
 
 model StaffTask {
   id            String       @id @default(cuid())
+  /// The property the task belongs to (multi-property, 2026-11-25).
+  buildingId    String?
+  building      Building?    @relation(fields: [buildingId], references: [id], onDelete: Restrict)
   staffMemberId String?
   staffMember   StaffMember? @relation(fields: [staffMemberId], references: [id])
   title         String
@@ -526,6 +617,8 @@ model StaffTask {
   createdAt     DateTime     @default(now())
   completedAt   DateTime?
   completedById String?
+
+  @@index([buildingId, status])
 }
 
 enum WorkOrderPriority {
@@ -570,6 +663,8 @@ model WorkOrder {
   moveOut       MoveOut?          @relation(fields: [moveOutId], references: [id])
 
   expenses Expense[]
+
+  @@index([buildingId, status])
 }
 
 /// What a document is attached to. Null while a file is staged (uploaded, not yet saved with a record).
@@ -709,4 +804,20 @@ model MeterReading {
   createdAt    DateTime @default(now())
 
   @@index([unitId, meterType, readingDate])
+}
+
+/// The share of an organization (head-office) expense borne by a property (multi-property, 2026-11-25;
+/// decision D10). Explicit amounts only; the shares of an expense add up to its amount (service + check).
+model ExpenseAllocation {
+  id          String   @id @default(cuid())
+  expenseId   String
+  expense     Expense  @relation(fields: [expenseId], references: [id])
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id])
+  amount      Decimal  @db.Decimal(14, 2)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@unique([expenseId, buildingId])
+  @@index([buildingId])
 }

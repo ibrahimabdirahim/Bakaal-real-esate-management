@@ -1,3 +1,4 @@
+import { WorkingPropertyBanner } from "@/components/working-property-banner";
 import { requirePage } from "@/server/auth/session";
 import { can } from "@/server/auth/permissions";
 import { findBuilding } from "@/server/services/common";
@@ -15,8 +16,8 @@ export const metadata = { title: "Add New Account" };
 
 export default async function NewAccountPage({ searchParams }: PageProps<"/accounts/new">) {
   const actor = await requirePage("accounts.manage");
-  const building = await findBuilding();
-  if (!building) return <NoBuilding actor={actor} title="Add New Account" />;
+  const building = await findBuilding(actor);
+  if (!building) return <NoBuilding actor={actor} title="Add New Account" path="/accounts/new" />;
   // Every account type creates an agreement, so both permissions are needed (administrators and building managers).
   const canCreateAgreement = can(actor.role, "agreements.manage");
   const units = canCreateAgreement && can(actor.role, "units.view") ? (await listUnits(actor)).filter((u) => u.isActive) : [];
@@ -33,6 +34,7 @@ export default async function NewAccountPage({ searchParams }: PageProps<"/accou
         description="Register the account and its agreement together. Agreements can be viewed and managed later from the account."
         back={{ href: "/accounts", label: "Accounts" }}
       />
+      <WorkingPropertyBanner actor={actor} />
       <div className="max-w-4xl">
         {canCreateAgreement && preset && (
           <div className="mb-4" data-preset-unit={preset.id}>
@@ -56,6 +58,7 @@ export default async function NewAccountPage({ searchParams }: PageProps<"/accou
         )}
         {canCreateAgreement ? (
           <AccountCreateForm
+            propertyName={building.name}
             action={createPartyAction}
             units={units.map((u) => ({ value: u.id, label: `${u.unitNumber}${u.unitType ? ` — ${u.unitType}` : ""} (${OCCUPANCY_LABELS[u.occupancy].toLowerCase()}${u.readiness && u.readiness !== "READY" ? ` · ${READINESS[u.readiness].toLowerCase()}` : ""})` }))}
             initialUnitId={preset?.id}

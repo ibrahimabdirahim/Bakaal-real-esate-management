@@ -1,4 +1,7 @@
+import { NoBuilding } from "@/components/no-building";
+import { WorkingPropertyBanner } from "@/components/working-property-banner";
 import { requirePage } from "@/server/auth/session";
+import { accountWhere, canAccessProperty } from "@/server/properties/access";
 import { can } from "@/server/auth/permissions";
 import { db } from "@/server/db";
 import { Card, Notice, PageHeader } from "@/components/ui";
@@ -9,14 +12,19 @@ export const metadata = { title: "Manual invoice" };
 
 export default async function NewManualInvoicePage({ searchParams }: PageProps<"/invoices/new">) {
   const actor = await requirePage("invoices.create_manual");
+  // "All properties" is read-only: choose the property first (decision 2026-11-26).
+  if (actor.propertyId === null) return <NoBuilding actor={actor} title="Create invoice" path="/invoices/new" back={{ href: "/invoices", label: "Invoices" }} />;
   const sp = await searchParams;
   const agreementId = typeof sp.agreementId === "string" ? sp.agreementId : null;
-  const agreement = agreementId ? await db.agreement.findUnique({ where: { id: agreementId }, include: { unit: true, party: true } }) : null;
-  const parties = await db.party.findMany({ where: { archivedAt: null }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } });
+  const found = agreementId ? await db.agreement.findUnique({ where: { id: agreementId }, include: { unit: true, party: true } }) : null;
+  // Multi-property: an agreement of a property the actor may not reach is treated as not given.
+  const agreement = found && canAccessProperty(actor, found.buildingId) ? found : null;
+  const parties = await db.party.findMany({ where: { archivedAt: null, ...accountWhere(actor) }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } });
 
   return (
     <>
       <PageHeader icon={FilePlus2} title={agreement?.status === "ENDED" ? "Final settlement invoice" : "Create invoice"} back={{ href: "/invoices", label: "Invoices" }} />
+      <WorkingPropertyBanner actor={actor} />
       <div className="mb-4">
         <Notice tone="blue">
           Use only for charges that are authorised by an agreement or approved decision — for example a final settlement after an agreement ends. Do not invent late fees,

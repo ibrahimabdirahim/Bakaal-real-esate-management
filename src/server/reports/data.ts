@@ -10,10 +10,11 @@ import { sumCents, type Cents } from "@/lib/money";
 
 const day = (d: Date) => todayISO(d);
 
-export async function loadReportData() {
+/** Every source record a report reads, within a property scope (`{}` = all properties; multi-property). */
+export async function loadReportData(scope: object = {}) {
   const [invoices, payments, expenses, units, agreements] = await Promise.all([
     db.invoice.findMany({
-      where: { status: "ISSUED" },
+      where: { status: "ISSUED", ...scope },
       include: {
         party: { select: { id: true, displayName: true } },
         unit: { select: { id: true, unitNumber: true } },
@@ -25,19 +26,21 @@ export async function loadReportData() {
       orderBy: [{ issueDate: "asc" }, { number: "asc" }],
     }),
     db.payment.findMany({
-      where: { status: { in: ["VERIFIED", "REVERSED"] } },
+      where: { status: { in: ["VERIFIED", "REVERSED"] }, ...scope },
       include: { party: { select: { id: true, displayName: true } }, allocations: { select: { amount: true, createdAt: true, reversedAt: true, invoiceId: true } } },
       orderBy: [{ receivedDate: "asc" }, { recordedAt: "asc" }],
     }),
-    db.expense.findMany({ include: { workOrder: { select: { number: true, unit: { select: { id: true, unitNumber: true } } } } }, orderBy: { createdAt: "asc" } }),
-    db.unit.findMany({ orderBy: { unitNumber: "asc" } }),
-    db.agreement.findMany({ where: { status: { not: "CANCELLED" } }, include: { party: { select: { id: true, displayName: true } }, charges: true } }),
+    db.expense.findMany({ where: scope, include: { workOrder: { select: { number: true, unit: { select: { id: true, unitNumber: true } } } } }, orderBy: { createdAt: "asc" } }),
+    db.unit.findMany({ where: scope, orderBy: { unitNumber: "asc" } }),
+    db.agreement.findMany({ where: { status: { not: "CANCELLED" }, ...scope }, include: { party: { select: { id: true, displayName: true } }, charges: true } }),
   ]);
   units.sort((a, b) => a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true }));
   return {
     invoices: invoices.map((i) => ({
       id: i.id,
       number: i.number!,
+      /** The invoice's property (multi-property; revenue reports group by it). */
+      propertyId: i.buildingId,
       party: i.party,
       unit: i.unit,
       agreement: i.agreement,

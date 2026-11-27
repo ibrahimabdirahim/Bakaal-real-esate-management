@@ -1,3 +1,5 @@
+import { NoBuilding } from "@/components/no-building";
+import { WorkingPropertyBanner } from "@/components/working-property-banner";
 import { Wallet } from "lucide-react";
 import { requirePage } from "@/server/auth/session";
 import { listStaff } from "@/server/services/operations";
@@ -13,6 +15,8 @@ export const metadata = { title: "Record salary payment" };
 
 export default async function NewSalaryPaymentPage({ searchParams }: PageProps<"/staff/salary-payments/new">) {
   const actor = await requirePage("salary.manage");
+  // "All properties" is read-only: choose the property first (decision 2026-11-26).
+  if (actor.propertyId === null) return <NoBuilding actor={actor} title="Record Salary Payment" path="/staff/salary-payments/new" back={{ href: "/staff/salary-payments", label: "Staff Payments" }} />;
   const sp = await searchParams;
   const thisMonth = monthStart(todayISO());
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? `${sp.month}-01` : thisMonth;
@@ -26,6 +30,7 @@ export default async function NewSalaryPaymentPage({ searchParams }: PageProps<"
   return (
     <>
       <PageHeader icon={Wallet} title="Record Salary Payment" back={{ href: "/staff/salary-payments", label: "Staff Payments" }} description={from ? `Corrected copy of rejected salary payment ${from.expense.number}; the rejected one is kept unchanged.` : "Records what is owed for one staff member and month. It is not approved or paid until those steps are done separately."} />
+      <WorkingPropertyBanner actor={actor} />
       <Card>
         {staff.length === 0 ? (
           <Notice>No staff records yet. Add one under Staff Directory first.</Notice>

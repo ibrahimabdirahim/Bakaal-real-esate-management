@@ -30,7 +30,7 @@ export async function recordPaymentAction(_: ActionState, form: FormData): Promi
       return [{ invoiceId, amount }];
     });
     id = (await recordPayment(actor, input, { documentIds: form.getAll("documentIds").map(String), verify: form.get("verify") === "1", allocations })).id;
-  });
+  }, form);
   if (state?.error) return state;
   // Back to the Payments list, where the new payment is shown with its status (pending verification).
   finish(`/payments?recorded=${id}`);
@@ -47,7 +47,7 @@ export async function verifyPaymentSelfAction(id: string, _: ActionState, form: 
   return runAction(async (actor) => {
     const p = await verifyPaymentSelf(actor, id, { reason: String(form.get("reason") ?? ""), confirmed: form.get("confirmSelf") === "yes" });
     return `Payment verified under the administrator self-verification exception. Receipt ${p.receiptNumber} issued. Now allocate it to invoices.`;
-  });
+  }, form);
 }
 
 export async function rejectPaymentAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -55,7 +55,7 @@ export async function rejectPaymentAction(id: string, _: ActionState, form: Form
     const { reason } = parseForm(z.object({ reason: requiredText("Reason", 500) }), form);
     await rejectPayment(actor, id, reason);
     return "Payment rejected. It does not affect any balance.";
-  });
+  }, form);
 }
 
 export async function reversePaymentAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -63,7 +63,7 @@ export async function reversePaymentAction(id: string, _: ActionState, form: For
     const { reason } = parseForm(z.object({ reason: requiredText("Reason", 500) }), form);
     await reversePayment(actor, id, reason);
     return "Payment reversed. Its allocations were reversed and the invoices are outstanding again.";
-  });
+  }, form);
 }
 
 export async function allocateAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -79,5 +79,5 @@ export async function allocateAction(id: string, _: ActionState, form: FormData)
     }
     await allocatePayment(actor, id, allocations);
     return "Allocation saved.";
-  });
+  }, form);
 }

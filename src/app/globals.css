@@ -113,6 +113,12 @@ dialog::backdrop {
   }
 }
 
+/* Wide workspaces (2026-11-26): a page that needs more room (e.g. Reports, with wide report tables) opts in
+   with data-wide-page; every other page keeps the standard 1440 px width. */
+main:has([data-wide-page]) {
+  max-width: 1760px;
+}
+
 /* Collapsed desktop sidebar (toggled in the navigation component). */
 @media (min-width: 1024px) {
   html[data-sidebar="collapsed"] .app-main {
@@ -134,4 +140,18 @@ dialog::backdrop {
     box-shadow: none !important;
     border-color: #ddd !important;
   }
+}
+
+/*
+ * Report tables (BBR-002, 2026-11-27): a soft shadow appears at the left or right edge while more columns
+ * are hidden that way, so a table wider than its card visibly scrolls sideways inside the card (the page
+ * itself never scrolls). Pure CSS: the white covers scroll with the content and hide the shadows at the ends.
+ */
+.scroll-shadow-x {
+  background:
+    linear-gradient(to right, #fff 30%, rgb(255 255 255 / 0)) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, rgb(255 255 255 / 0)) right center / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(10 44 76 / 0.16), rgb(10 44 76 / 0)) left center / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(10 44 76 / 0.16), rgb(10 44 76 / 0)) right center / 0.9rem 100% no-repeat scroll;
+  background-color: #fff;
 }

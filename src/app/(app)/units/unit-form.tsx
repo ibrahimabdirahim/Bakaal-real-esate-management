@@ -8,7 +8,7 @@ import type { ActionState } from "@/server/action";
 import { matchUnitTypeIn } from "@/lib/unit-types";
 import { UnitTypePicker } from "@/components/unit-type-picker";
 
-type Unit = { unitNumber: string; floor: string | null; unitType: string | null; notes: string | null };
+type Unit = { unitNumber: string; floor: string | null; unitType: string | null; notes: string | null; blockId?: string | null };
 
 /**
  * What the unit's agreements say today. Occupancy belongs to agreements (DECISIONS C9, F27), so
@@ -53,7 +53,10 @@ export function UnitForm({
   cancelHref,
   unitTypes,
   canAddType,
+  blocks = [],
 }: {
+  /** The property's blocks in use (multi-property); the field is shown only when the property has blocks. */
+  blocks?: { id: string; name: string }[];
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   /** The types offered: the built-in list and those added by staff. */
   unitTypes: string[];
@@ -75,6 +78,16 @@ export function UnitForm({
               <Row label="Unit ID/Name" htmlFor="unitNumber" name="unitNumber" required hint="Unique in the building, e.g. H1, A101 or Shop 01">
                 <input id="unitNumber" name="unitNumber" required maxLength={30} defaultValue={value("unitNumber")} placeholder="e.g. H1" aria-invalid={!!state?.fieldErrors?.unitNumber} className={field} />
               </Row>
+              {blocks.length > 0 && (
+                <Row label="Block (optional)" htmlFor="blockId" name="blockId" hint="A block of this property.">
+                  <select id="blockId" name="blockId" defaultValue={submitted ? (submitted.blockId ?? "") : (unit?.blockId ?? "")} className={field}>
+                    <option value="">No block</option>
+                    {blocks.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                </Row>
+              )}
               <Row label="Floor (optional)" htmlFor="floor" name="floor">
                 <input id="floor" name="floor" maxLength={30} defaultValue={value("floor")} placeholder="floor ..." className={field} />
               </Row>

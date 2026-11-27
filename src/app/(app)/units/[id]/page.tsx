@@ -1,3 +1,4 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
 import Link from "next/link";
 import { DocumentsCard } from "../../documents/documents-card";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import { ACCOUNT_TYPE_LABELS, getUnit, RETIREMENT_REASONS, retirementOverview, u
 import { OCCUPANCY_LABELS } from "@/server/services/occupancy";
 import { Badge, ButtonLink, Card, DescriptionList, Money, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { cents } from "@/server/services/common";
+import { listBlocks } from "@/server/services/properties";
 import { formatDate, formatDateTime, fromDbDate, optionalFromDbDate } from "@/lib/dates";
 import { UnitForm, type UnitFacts } from "../unit-form";
 import { retireUnitAction, returnUnitToUseAction, updateUnitAction } from "../actions";
@@ -50,6 +52,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={unit.buildingId} path={`/units/${id}`} />
       <PageHeader icon={Building2}
         title={`Unit ${unit.unitNumber}`}
         back={{ href: "/units", label: "Units" }}
@@ -122,7 +125,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
         )}
         {canManage && unit.isActive && (
           <Card title="Edit unit" id="edit" className="scroll-mt-20 xl:col-span-2">
-            <UnitForm action={updateUnitAction.bind(null, unit.id)} unit={unit} facts={facts} cancelHref={`/units/${unit.id}`} unitTypes={await unitTypeOptions()} canAddType={canManage} />
+            <UnitForm action={updateUnitAction.bind(null, unit.id)} unit={unit} facts={facts} cancelHref={`/units/${unit.id}`} unitTypes={await unitTypeOptions()} canAddType={canManage} blocks={(await listBlocks(actor, unit.buildingId)).filter((b) => b.isActive || b.id === unit.blockId)} />
           </Card>
         )}
       </div>

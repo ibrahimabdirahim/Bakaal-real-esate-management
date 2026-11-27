@@ -34,9 +34,11 @@ export function checkSelfException(actor: Actor, input: SelfException): string {
 }
 
 /** Active staff, other than the actor, whose role holds the permission (recorded with every exception). */
-export async function otherHolders(tx: DbOrTx, actorId: string, permission: Permission) {
+export async function otherHolders(tx: DbOrTx, actorId: string, permission: Permission, propertyId?: string | null) {
   const roles = ROLES.filter((r) => can(r, permission));
-  return tx.user.count({ where: { isActive: true, id: { not: actorId }, role: { in: [...roles] } } });
+  // Multi-property (decision D18): only colleagues who can reach the record's property count.
+  const reach = propertyId ? { OR: [{ allProperties: true }, { propertyAccess: { some: { buildingId: propertyId } } }] } : {};
+  return tx.user.count({ where: { isActive: true, id: { not: actorId }, role: { in: [...roles] }, ...reach } });
 }
 
 /** The sentence added to a "someone else must do it" refusal, pointing an administrator to the exception. */

@@ -1,3 +1,4 @@
+import { PropertyMark } from "@/components/property-mark";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -35,9 +36,11 @@ import { dashboard, DASHBOARD_PERIODS, EXPIRING_SOON_DAYS, type ActivityItem } f
 import { EARLIEST_DATE, monthLabel, periodQuery, resolveDashboardPeriod, type ResolvedPeriod } from "@/lib/dashboard-period";
 import { DateRangePicker } from "./date-range-picker";
 import { OCCUPANCY_LABELS, type Occupancy } from "@/server/services/occupancy";
-import { findBuilding, listBuildings } from "@/server/services/common";
+import { findBuilding } from "@/server/services/common";
+import { accessibleProperties } from "@/server/properties/access";
+import { portfolioComparison } from "@/server/services/properties";
 import { NoBuilding } from "@/components/no-building";
-import { ButtonLink, Card, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, EmptyState, Money, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { CHART_COLORS, GroupedBarChart, Legend, RingChart } from "@/components/charts";
 import { AGEING_BUCKETS } from "@/server/ledger";
 import { formatMoney } from "@/lib/money";
@@ -103,13 +106,14 @@ function PeriodMenu({ p, from, to, today }: { p: ResolvedPeriod; from: string; t
  * building), so there is no per-building switching; with several buildings a note says so. The whole card
  * opens the unit register; with no units it offers Add unit instead.
  */
-function BuildingCard({ building, buildings, stats, canAddUnit }: { building: { name: string; address: string | null }; buildings: number; stats: { registered: number; inUse: number; occupied: number; vacant: number; retired: number } | null; canAddUnit: boolean }) {
+function BuildingCard({ building, buildings, stats, canAddUnit }: { building: { id?: string; name: string; code?: string | null; address: string | null; city?: string | null; country?: string | null; logoSha256?: string | null }; buildings: number; stats: { registered: number; inUse: number; occupied: number; vacant: number; retired: number } | null; canAddUnit: boolean }) {
   const body = (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600"><Building2 className="size-[18px]" aria-hidden /></span>
+      {building.id ? <PropertyMark property={{ id: building.id, name: building.name, code: building.code, logoSha256: building.logoSha256 }} size="md" /> : <PropertyMark portfolio size="md" />}
       <span className="min-w-0 flex-1">
-        <span className="block text-xs text-muted">Building</span>
-        <span className="block truncate font-semibold text-ink">{building.address ? `${building.name} — ${building.address}` : building.name}</span>
+        <span className="block text-xs text-muted">{building.id ? `Property${building.code ? ` · ${building.code}` : ""}` : `Portfolio · ${buildings} properties`}</span>
+        <span className="block truncate font-semibold text-ink">{building.id ? building.name : "All properties"}</span>
+        {building.id && (building.address || building.city) && <span className="block truncate text-xs text-muted">{[building.address, building.city, building.country].filter(Boolean).join(", ")}</span>}
       </span>
       {stats && stats.registered > 0 && (
         <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted sm:ml-auto" data-building-units>
@@ -123,7 +127,8 @@ function BuildingCard({ building, buildings, stats, canAddUnit }: { building: { 
       {stats && stats.registered > 0 && <ChevronRight className="size-4 shrink-0 text-slate-400 group-hover:text-primary-600" aria-hidden />}
     </div>
   );
-  const note = buildings > 1 && <p className="mt-2 text-xs text-amber-800">{`${buildings} buildings are registered, but figures are not yet split by building: they cover the whole installation.`}</p>;
+  // (Multi-property: figures are per selected property, or the portfolio; the old "not yet split" note is gone.)
+  const note = null;
   const box = "mb-6 block rounded-[var(--radius-card)] border border-line bg-white px-5 py-3.5 shadow-[var(--shadow-card)]";
   if (stats && stats.registered > 0) {
     return (
@@ -143,6 +148,40 @@ function BuildingCard({ building, buildings, stats, canAddUnit }: { building: { 
         </div>
       )}
       {note}
+    </section>
+  );
+}
+
+/**
+ * "All properties" (2026-11-26): the portfolio at a glance, four figures, each opening the list behind it.
+ * The same figures as the comparison table's totals and the occupancy card (today, from agreements in force;
+ * retired units are not counted), shown once here instead of three times.
+ */
+function PortfolioSummary({ properties, inactive, units, retired, occupied, vacant, occupancyPct }: { properties: number; inactive: number; units: number; retired: number; occupied: number; vacant: number; occupancyPct: number | null }) {
+  const tiles = [
+    { label: "Properties", value: String(properties), note: inactive ? `${inactive} not active` : "all active", href: "/properties" },
+    { label: "Units", value: String(units), note: retired ? `to let or hold · ${retired} retired not counted` : "to let or hold", href: "/units" },
+    { label: "Occupied", value: String(occupied), note: occupancyPct == null ? "no units yet" : `${occupancyPct}% occupancy`, href: "/units?occupancy=OCCUPIED" },
+    { label: "Vacant", value: String(vacant), note: "ready to let", href: "/units?occupancy=VACANT" },
+  ];
+  return (
+    <section aria-label="Portfolio summary" className="mb-6 rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]" data-portfolio-summary>
+      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+        <PropertyMark portfolio size="sm" />
+        <div className="min-w-0">
+          <p className="text-xs text-muted">Portfolio</p>
+          <p className="font-semibold text-ink">All properties</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
+        {tiles.map((t) => (
+          <Link key={t.label} href={t.href} className="group px-5 py-4 hover:bg-surface/60" data-portfolio-figure={t.label}>
+            <span className="block text-xs font-medium text-muted">{t.label}</span>
+            <span className="mt-1 block text-2xl font-semibold text-ink tabular-nums group-hover:text-primary-700">{t.value}</span>
+            <span className="block text-xs text-muted">{t.note}</span>
+          </Link>
+        ))}
+      </div>
     </section>
   );
 }
@@ -268,8 +307,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 }
 
 async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, string | string[] | undefined> }) {
-  const [building, buildings] = await Promise.all([findBuilding(), listBuildings()]);
-  if (!building) return <NoBuilding actor={actor} title="Building dashboard" />;
+  // Multi-property: the selected property, or the portfolio ("All properties": figures over every property
+  // the user may reach, and a comparison of the properties).
+  const [selected, buildings] = await Promise.all([findBuilding(actor), accessibleProperties(actor)]);
+  if (!selected && buildings.length === 0) return <NoBuilding actor={actor} title="Building dashboard" />;
+  const building = selected ?? { name: "All properties", address: `${buildings.length} properties` };
+  const portfolio = !selected ? await portfolioComparison(actor) : null;
 
   const today = todayISO();
   const p = resolveDashboardPeriod(sp, today);
@@ -301,7 +344,9 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
     can(actor.role, "units.manage") && { label: "Add unit", href: "/units/new", icon: Building2, tone: "navy" as const },
     can(actor.role, "billing.preview") && { label: "Run monthly billing", href: "/billing", icon: CalendarClock, tone: "amber" as const },
     can(actor.role, "notices.view") && { label: "Prepare reminders", href: "/notices", icon: Bell, tone: "blue" as const },
-  ].filter((x) => !!x);
+  ].filter((x) => !!x)
+    // "All properties" is read-only (decision 2026-11-26): only the actions that view or prepare, not record.
+    .filter((x) => !portfolio || x.href === "/reports" || x.href === "/notices");
 
   const extraAttention = d.pending.filter((p) => p.key in EXTRA_ATTENTION);
   const hasAttention = m != null || d.pendingPayments != null || d.submittedExpenses != null || d.openWorkOrders != null || d.expiringAgreements != null || extraAttention.length > 0;
@@ -316,18 +361,69 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
         </div>
       )}
 
-      <BuildingCard
-        building={building}
-        buildings={buildings.length}
-        stats={canUnits ? { registered: d.totalUnits + d.unavailableUnits, inUse: d.totalUnits, occupied: d.occupied, vacant: d.vacant, retired: d.unavailableUnits } : null}
-        canAddUnit={can(actor.role, "units.manage")}
-      />
+      {portfolio ? (
+        <PortfolioSummary
+          properties={portfolio.rows.length}
+          inactive={portfolio.rows.filter((r) => r.status !== "ACTIVE").length}
+          units={d.totalUnits}
+          retired={d.unavailableUnits}
+          occupied={d.occupied}
+          vacant={d.vacant}
+          occupancyPct={occupancyPct}
+        />
+      ) : (
+        <BuildingCard
+          building={building}
+          buildings={buildings.length}
+          stats={canUnits ? { registered: d.totalUnits + d.unavailableUnits, inUse: d.totalUnits, occupied: d.occupied, vacant: d.vacant, retired: d.unavailableUnits } : null}
+          canAddUnit={can(actor.role, "units.manage")}
+        />
+      )}
+
+      {portfolio && (
+        <Card title="Property comparison" description="Each property's figures, as on its own dashboard: billed and collected this calendar month, balances today. Totals are per currency; different currencies are never added together." padded={false}>
+          <Table head={["Property", "Units", "Occupied", "Occupancy", "Billed this month", "Collected this month", "Outstanding", "Open work orders", "Status"]} alignRight={[1, 2, 3, 4, 5, 6, 7]} dense>
+            {portfolio.rows.map((r) => (
+              <tr key={r.id} data-portfolio-row={r.code ?? r.id}>
+                <Td>
+                  <Link href={`/properties/${r.id}`} className="flex items-center gap-2 hover:underline">
+                    <PropertyMark property={r} size="xs" />
+                    <span className="font-medium text-primary-700">{r.code ?? "—"}</span> <span className="text-ink">{r.name}</span>
+                  </Link>
+                </Td>
+                <Td className="text-right tabular-nums">{r.units}</Td>
+                <Td className="text-right tabular-nums">{r.occupied}</Td>
+                <Td className="text-right tabular-nums">{r.occupancyPct == null ? "—" : `${r.occupancyPct}%`}</Td>
+                <Td className="text-right tabular-nums">{r.billed == null ? "—" : <Money cents={r.billed} currency={r.currency} />}</Td>
+                <Td className="text-right tabular-nums">{r.collected == null ? "—" : <Money cents={r.collected} currency={r.currency} />}</Td>
+                <Td className="text-right tabular-nums">{r.outstanding == null ? "—" : <Money cents={r.outstanding} currency={r.currency} />}</Td>
+                <Td className="text-right tabular-nums">{r.openWorkOrders ?? "—"}</Td>
+                <Td>{r.status === "ACTIVE" ? <Badge tone="green">active</Badge> : <Badge tone="amber">{r.status.toLowerCase()}</Badge>}</Td>
+              </tr>
+            ))}
+            {portfolio.totals.map((t) => (
+              <tr key={t.currency} className="bg-surface font-semibold" data-portfolio-total={t.currency}>
+                <Td>Total ({t.currency}, {t.properties} {t.properties === 1 ? "property" : "properties"})</Td>
+                <Td className="text-right tabular-nums">{t.units}</Td>
+                <Td className="text-right tabular-nums">{t.occupied}</Td>
+                <Td className="text-right tabular-nums">{t.units ? `${Math.round((t.occupied / t.units) * 1000) / 10}%` : "—"}</Td>
+                <Td className="text-right tabular-nums"><Money cents={t.billed} currency={t.currency} /></Td>
+                <Td className="text-right tabular-nums"><Money cents={t.collected} currency={t.currency} /></Td>
+                <Td className="text-right tabular-nums"><Money cents={t.outstanding} currency={t.currency} /></Td>
+                <Td> </Td>
+                <Td> </Td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
 
       {/* Unpaid tenant and owner balances: amounts owed (receivables), not cash. */}
       {m && (
         <Card
-          title="Unpaid Tenant Balance (KES)"
-          description="What tenants and owners still owe on issued invoices, today. Amounts owed, not cash; split by the month each invoice bills."
+          title={portfolio ? "Outstanding balances (KES)" : "Unpaid Tenant Balance (KES)"}
+          className={portfolio ? "mt-6" : undefined}
+          description={portfolio ? "What tenants and owners owe across all properties on issued invoices, today. Amounts owed, not cash; each property's share is in the comparison above." : "What tenants and owners still owe on issued invoices, today. Amounts owed, not cash; split by the month each invoice bills."}
           actions={
             <span className="flex flex-wrap gap-2">
               {can(actor.role, "notices.view") && (
@@ -339,6 +435,23 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
             </span>
           }
         >
+          {portfolio ? (
+            // Portfolio: the total first (with what is past due), the split and unallocated money beside it.
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]" data-balance-figures>
+              <Link href="/invoices?status=OPEN&period=all" className="group rounded-lg border border-line bg-surface/40 px-5 py-4 hover:border-primary-200" data-balance-headline>
+                <span className="block text-xs font-medium text-muted">Total outstanding</span>
+                <span className="mt-1 block text-3xl font-semibold text-ink tabular-nums group-hover:text-primary-700">{formatMoney(m.outstanding)}</span>
+                <span className="mt-1 block text-sm"><strong className="text-red-600 tabular-nums">{formatMoney(m.pastDue)}</strong> <span className="text-muted">past due</span></span>
+              </Link>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {[
+                  { label: "Billed before this month", value: m.outstandingBroughtForward, note: "still owed", tone: "text-red-600", href: `/invoices?status=OPEN&to=${addDays(monthStart(today), -1)}` },
+                  { label: `Billed in ${thisMonth}`, value: m.outstandingThisMonth, note: "still owed", tone: "text-ink", href: `/invoices?status=OPEN&from=${monthStart(today)}&to=${monthEnd(monthStart(today))}` },
+                  ...(d.unallocatedAmount != null ? [{ label: "Unallocated verified payments", value: d.unallocatedAmount, note: "received, not yet applied", tone: "text-emerald-700", href: "/payments?unallocated=1" }] : []),
+                ].map((x) => <FigureLink key={x.label} href={x.href} label={x.label} value={formatMoney(x.value)} note={x.note} tone={x.tone} />)}
+              </div>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-balance-figures>
             {[
               { label: "Billed before this month", value: m.outstandingBroughtForward, note: "still owed", tone: "text-red-600", href: `/invoices?status=OPEN&to=${addDays(monthStart(today), -1)}` },
@@ -347,6 +460,7 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
               ...(d.unallocatedAmount != null ? [{ label: "Unallocated verified payments", value: d.unallocatedAmount, note: "received, not yet applied to invoices", tone: "text-emerald-700", href: "/payments?unallocated=1" }] : []),
             ].map((x) => <FigureLink key={x.label} href={x.href} label={x.label} value={formatMoney(x.value)} note={x.note} tone={x.tone} />)}
           </div>
+          )}
         </Card>
       )}
 
@@ -355,9 +469,14 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
         {m && (
           <Card
             className="h-full"
-            title={period === "month" ? "Monthly Payments (KES)" : period === "custom" ? "Payments — selected range (KES)" : `Payments — ${periodName} (KES)`}
+            title={period === "month" ? (portfolio ? "Monthly collection (KES)" : "Monthly Payments (KES)") : period === "custom" ? "Payments — selected range (KES)" : `Payments — ${periodName} (KES)`}
             description={`${formatDate(d.from)} – ${formatDate(d.to)} · verified payments less reversals`}
-            actions={<CardLink href={`/finance${financeQuery ? `?${financeQuery}` : ""}`}>View</CardLink>}
+            actions={
+              <span className="flex items-center gap-3">
+                {can(actor.role, "reports.financial") && <CardLink href="/reports?report=revenue">By revenue stream</CardLink>}
+                <CardLink href={`/finance${financeQuery ? `?${financeQuery}` : ""}`}>View</CardLink>
+              </span>
+            }
           >
             <div className="flex flex-col items-center gap-6 sm:flex-row">
               <RingChart
@@ -370,13 +489,20 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
                 ]}
               />
               <dl className="w-full space-y-2 text-sm">
-                <Row label="Billed" value={formatMoney(m.billed)} href={`/invoices?${range}`} />
+                {/* Portfolio: billed this month per property is in the comparison; the period's billed is in the rate line below. */}
+                {!portfolio && <Row label="Billed" value={formatMoney(m.billed)} href={`/invoices?${range}`} />}
                 <Row label="Verified payments (net)" value={formatMoney(m.collected)} tone="text-emerald-700" href={canPayments ? `/payments?status=VERIFIED&${range}` : undefined} />
                 {m.reversed > 0 && <Row small label="of which reversed in the period" value={`−${formatMoney(m.reversed)}`} tone="text-red-600" href={canPayments ? "/payments?status=REVERSED" : undefined} />}
                 <Row label="Pending verification (not counted)" value={formatMoney(d.pendingPaymentsAmount ?? 0)} tone="text-amber-700" href={canPayments ? "/payments?status=PENDING" : undefined} />
                 <div className="flex justify-between gap-3 border-t border-line pt-2"><dt className="text-muted">Collection rate</dt><dd className="font-semibold text-ink tabular-nums">{ratePct == null ? "—" : `${ratePct}%`}</dd></div>
-                <p className="text-xs text-muted">{ratePct == null ? "Nothing billed in the period" : "Paid towards the period's invoices ÷ billed"}</p>
-                {can(actor.role, "payments.record") && (
+                <p className="text-xs text-muted">
+                  {ratePct == null ? "Nothing billed in the period" : portfolio ? (
+                    <>
+                      {formatMoney(m.collectionRatePaid)} paid towards <Link href={`/invoices?${range}`} className="hover:underline">{formatMoney(m.collectionRateBilled)} billed</Link> in the period
+                    </>
+                  ) : "Paid towards the period's invoices ÷ billed"}
+                </p>
+                {!portfolio && can(actor.role, "payments.record") && (
                   <div className="pt-2"><ButtonLink href="/payments/new" icon={Wallet}>Record payment</ButtonLink></div>
                 )}
               </dl>
@@ -408,9 +534,11 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
                   ]}
                 />
                 <dl className="w-full space-y-2 text-sm">
-                  <Row label="Occupied" value={String(d.occupied)} href="/units?occupancy=OCCUPIED" />
-                  <Row label="Vacant" value={String(d.vacant)} href="/units?occupancy=VACANT" />
-                  <div className="border-t border-line pt-2"><Row label="Units available to let or hold" value={String(d.totalUnits)} href="/units" /></div>
+                  {/* Portfolio: occupied, vacant and units are in the summary above; this card shows the picture and its make-up. */}
+                  {!portfolio && <Row label="Occupied" value={String(d.occupied)} href="/units?occupancy=OCCUPIED" />}
+                  {!portfolio && <Row label="Vacant" value={String(d.vacant)} href="/units?occupancy=VACANT" />}
+                  {!portfolio && <div className="border-t border-line pt-2"><Row label="Units available to let or hold" value={String(d.totalUnits)} href="/units" /></div>}
+                  {portfolio && <Row label="Occupancy" value={occupancyPct == null ? "—" : `${occupancyPct}%`} href="/units" />}
                   {d.unavailableUnits > 0 && <Row small label="Retired (not counted)" value={String(d.unavailableUnits)} tone="text-muted" href="/units?occupancy=RETIRED" />}
                   {occupiedBreakdown.length > 0 && (
                     <p className="text-xs text-muted">
@@ -420,7 +548,8 @@ async function Dashboard({ actor, sp }: { actor: Actor; sp: Record<string, strin
                       ))}
                     </p>
                   )}
-                  {can(actor.role, "accounts.manage") && (
+                  {portfolio && <p className="text-xs text-muted">Each property&rsquo;s occupancy is in the comparison above.</p>}
+                  {!portfolio && can(actor.role, "accounts.manage") && (
                     <div className="pt-2"><ButtonLink href="/accounts/new" icon={UserPlus}>Add account</ButtonLink></div>
                   )}
                 </dl>

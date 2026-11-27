@@ -8,10 +8,11 @@
 // move-out cannot be changed (database rule) and meter readings are append-only.
 
 import { db, type Tx } from "@/server/db";
+import { canAccessProperty, relationWhere, requireRecordAccess } from "@/server/properties/access";
 import { audit } from "@/server/audit";
 import { BusinessError, requirePermission, type Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/permissions";
-import { cents, describeDbError, getBuilding } from "@/server/services/common";
+import { cents, describeDbError } from "@/server/services/common";
 import { endAgreementIn } from "@/server/services/property";
 import { accountBalance, partyFinancialSummary } from "@/server/services/finance";
 import { insertWorkOrder, type WorkOrderInput } from "@/server/services/operations";
@@ -57,6 +58,7 @@ const recordAudit = (tx: Tx, actor: Actor, id: string, action: string, summary: 
  */
 export async function startMoveOut(actor: Actor, agreementId: string) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "agreement", agreementId);
   try {
     return await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Agreement" WHERE id = ${agreementId} FOR UPDATE`;
@@ -80,6 +82,7 @@ export async function startMoveOut(actor: Actor, agreementId: string) {
 
 export async function moveOutForAgreement(actor: Actor, agreementId: string) {
   requirePermission(actor, "agreements.view");
+  await requireRecordAccess(actor, "agreement", agreementId);
   return db.moveOut.findFirst({ where: { agreementId, status: { not: "CANCELLED" } }, select: { id: true, status: true } });
 }
 
@@ -144,6 +147,7 @@ async function applyNotice(tx: Tx, actor: Actor, m: Open, input: NoticeInput) {
 /** Saves the notice and planning. The agreement itself is not changed (it is ended only when finalised). */
 export async function saveNotice(actor: Actor, id: string, input: NoticeInput) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   checkNotice(input);
   return db.$transaction(async (tx) => applyNotice(tx, actor, await openForChange(tx, id), input));
 }
@@ -171,6 +175,7 @@ async function applyInspection(tx: Tx, actor: Actor, m: Open, inspection: Inspec
 
 export async function saveInspection(actor: Actor, id: string, raw: unknown) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   const inspection = checkInspection(raw);
   return db.$transaction(async (tx) => applyInspection(tx, actor, await openForChange(tx, id), inspection));
 }
@@ -205,6 +210,7 @@ async function applyMeterReading(tx: Tx, actor: Actor, m: Open, r: ReturnType<ty
 
 export async function recordMeterReading(actor: Actor, id: string, input: MeterReadingInput) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   const r = checkMeterReading(input);
   return db.$transaction(async (tx) => applyMeterReading(tx, actor, await openForChange(tx, id), r));
 }
@@ -225,6 +231,7 @@ async function applyHandover(tx: Tx, actor: Actor, m: Open, handover: Handover) 
 
 export async function saveHandover(actor: Actor, id: string, raw: unknown) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   const handover = checkHandover(raw);
   return db.$transaction(async (tx) => applyHandover(tx, actor, await openForChange(tx, id), handover));
 }
@@ -263,6 +270,7 @@ function mergeHandover(previous: Handover | null, sent: Record<string, unknown>)
  */
 export async function saveMoveOutForm(actor: Actor, id: string, input: MoveOutFormInput, finalize?: { actualDate: string; readiness: string | null }) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   checkNotice(input.notice);
   const readings = input.meterReadings.map(checkMeterReading);
   if (finalize && !isISODate(finalize.actualDate)) throw new BusinessError("Enter the actual move-out date.");
@@ -291,15 +299,16 @@ export async function saveMoveOutForm(actor: Actor, id: string, input: MoveOutFo
 /** Opens a work order for the unit from the move-out, at the staff member's explicit request (in progress only). */
 export async function openMoveOutWorkOrder(actor: Actor, id: string, input: Pick<WorkOrderInput, "title" | "description" | "priority">) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   requirePermission(actor, "workorders.manage");
   const title = input.title.trim();
   if (title.length < 3 || title.length > 120) throw new BusinessError("Give the work order a title (3 to 120 characters).");
   if (!["LOW", "MEDIUM", "HIGH", "URGENT"].includes(input.priority)) throw new BusinessError("Choose a priority.");
-  const building = await getBuilding();
   return db.$transaction(async (tx) => {
     // Locked and refused once finalised or cancelled, like every other change to the move-out (2026-11-23).
     const m = await openForChange(tx, id);
-    const w = await insertWorkOrder(tx, actor, building.id, { title, description: input.description?.trim() || null, unitId: m.unitId, location: null, priority: input.priority, reportedVia: "Move-out inspection" }, id);
+    // The work order belongs to the move-out's (unit's) property.
+    const w = await insertWorkOrder(tx, actor, m.unit.buildingId, { title, description: input.description?.trim() || null, unitId: m.unitId, location: null, priority: input.priority, reportedVia: "Move-out inspection" }, id);
     await recordAudit(tx, actor, id, "work_order", `Opened work order ${w.number} for unit ${m.unit.unitNumber} from the move-out`, null, { workOrderId: w.id, number: w.number });
     return w;
   });
@@ -308,6 +317,7 @@ export async function openMoveOutWorkOrder(actor: Actor, id: string, input: Pick
 /** Links an existing work order of the same unit to the move-out (in progress only). */
 export async function linkMoveOutWorkOrder(actor: Actor, id: string, workOrderId: string) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   requirePermission(actor, "workorders.manage");
   return db.$transaction(async (tx) => {
     // Locked and refused once finalised or cancelled, like every other change to the move-out (2026-11-23).
@@ -327,6 +337,7 @@ export async function linkMoveOutWorkOrder(actor: Actor, id: string, workOrderId
 /** Whether a unit is ready to let (separate from occupancy, which comes from agreements). Audited. */
 export async function setUnitReadiness(actor: Actor, unitId: string, readiness: string | null, tx?: Tx) {
   requirePermission(actor, "units.manage");
+  await requireRecordAccess(actor, "unit", unitId, tx);
   if (readiness != null && !(readiness in READINESS)) throw new BusinessError("Choose the unit's readiness from the list.");
   const run = async (t: Tx) => {
     const unit = await t.unit.findUnique({ where: { id: unitId } });
@@ -351,6 +362,7 @@ export async function setUnitReadiness(actor: Actor, unitId: string, readiness: 
  */
 export async function finalizeMoveOut(actor: Actor, id: string, input: { actualDate: ISODate; readiness: string | null }) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   if (!isISODate(input.actualDate)) throw new BusinessError("Enter the actual move-out date.");
   try {
     return await db.$transaction(async (tx) => finalizeIn(tx, actor, await openForChange(tx, id), input));
@@ -389,6 +401,7 @@ export interface CancelInput {
  */
 export async function cancelMoveOut(actor: Actor, id: string, input: CancelInput) {
   requirePermission(actor, "agreements.manage");
+  await requireRecordAccess(actor, "moveOut", id);
   if (!input.reason) throw new BusinessError("Choose the reason for cancelling the move-out.");
   if (!(input.reason in CANCEL_REASONS)) throw new BusinessError("Choose a cancellation reason from the list.");
   const other = input.reasonOther?.trim() || null;
@@ -434,7 +447,7 @@ export async function getMoveOut(actor: Actor, id: string) {
       workOrders: can(actor.role, "workorders.view") ? { orderBy: { createdAt: "asc" }, select: { id: true, number: true, title: true, status: true, priority: true } } : false,
     },
   });
-  if (!m) return null;
+  if (!m || !canAccessProperty(actor, m.unit.buildingId)) return null;
   const [documents, userRows, unitWorkOrders, lastBilled, unitReadings, history] = await Promise.all([
     db.document.findMany({ where: { ownerType: "MOVE_OUT", ownerId: id, removedAt: null }, select: { id: true, originalName: true, category: true } }),
     db.user.findMany({ where: { OR: [{ isActive: true }, { id: { in: [m.initiatedById, m.completedById, m.noticeReceivedById, ...m.meterReadings.map((r) => r.recordedById)].filter((x): x is string => !!x) } }] }, select: { id: true, name: true, isActive: true }, orderBy: { name: "asc" } }),
@@ -515,7 +528,7 @@ async function financialSnapshot(actor: Actor, partyId: string) {
 export async function listMoveOuts(actor: Actor, status?: "IN_PROGRESS" | "COMPLETED" | "CANCELLED") {
   requirePermission(actor, "agreements.view");
   const rows = await db.moveOut.findMany({
-    where: status ? { status } : {},
+    where: { ...(status ? { status } : {}), ...relationWhere(actor, "agreement") },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     select: { id: true, status: true, expectedDate: true, actualDate: true, reason: true, reasonOther: true, cancelReason: true, cancelReasonOther: true, createdAt: true, party: { select: { id: true, displayName: true } }, unit: { select: { id: true, unitNumber: true, readiness: true } } },
   });

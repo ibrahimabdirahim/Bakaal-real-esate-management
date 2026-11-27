@@ -19,7 +19,7 @@ export async function createWorkOrderAction(_: ActionState, form: FormData): Pro
   let id = "";
   const state = await runAction(async (actor) => {
     id = (await createWorkOrder(actor, parseForm(createSchema, form))).id;
-  });
+  }, form);
   if (state?.error) return state;
   finish(`/maintenance/${id}`);
 }
@@ -36,14 +36,14 @@ export async function updateWorkOrderAction(id: string, _: ActionState, form: Fo
   return runAction(async (actor) => {
     await updateWorkOrder(actor, id, parseForm(updateSchema, form));
     return "Work order updated.";
-  });
+  }, form);
 }
 
 /** Approves the work order's quote after the one confirmation (F61); the work order's status does not change. */
 export async function approveQuoteAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const state = await runAction(async (actor) => {
     await decideQuote(actor, id, true);
-  });
+  }, form);
   if (state?.error) return state;
   finish(approvedReturn(form.get("returnTo"), "/maintenance"));
 }

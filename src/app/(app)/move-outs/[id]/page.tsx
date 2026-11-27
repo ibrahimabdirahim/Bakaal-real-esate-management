@@ -1,3 +1,4 @@
+import { OtherPropertyNotice } from "@/components/other-property-notice";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DoorOpen } from "lucide-react";
@@ -81,6 +82,7 @@ export default async function MoveOutPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
+      <OtherPropertyNotice actor={actor} propertyId={m.unit.buildingId} path={`/move-outs/${id}`} />
       <PageHeader icon={DoorOpen} title="Tenant Move-Out" back={{ href: `/agreements/${a.id}`, label: "Rental agreement" }} description="Record the tenant's departure on one form; existing records are shown read-only." />
 
       {sp.finalized === "1" && done && (

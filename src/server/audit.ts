@@ -30,6 +30,8 @@ export async function audit(
     before?: unknown;
     after?: unknown;
     reason?: string | null;
+    /** The property the action belongs to; defaults to the actor's selected property (null in "All properties" mode). */
+    propertyId?: string | null;
   },
 ) {
   await tx.auditEvent.create({
@@ -43,6 +45,7 @@ export async function audit(
       before: event.before === undefined ? undefined : (scrub(event.before) as object),
       after: event.after === undefined ? undefined : (scrub(event.after) as object),
       reason: event.reason ?? null,
+      buildingId: event.propertyId !== undefined ? event.propertyId : (actor?.propertyId ?? null),
     },
   });
 }

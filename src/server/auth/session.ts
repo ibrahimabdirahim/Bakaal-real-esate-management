@@ -50,7 +50,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
+  const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: { include: { propertyAccess: { select: { buildingId: true } } } } } });
   if (!session || session.revokedAt || !session.user.isActive) return null;
   const now = Date.now();
   if (session.expiresAt.getTime() <= now || session.lastSeenAt.getTime() + IDLE_MS <= now) {
@@ -60,9 +60,31 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   if (session.lastSeenAt.getTime() + TOUCH_INTERVAL_MS <= now) {
     await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
   }
-  const { id, email, name, role } = session.user;
-  return { id, email, name, role };
+  const { id, email, name, role, allProperties, propertyAccess } = session.user;
+  const propertyIds: string[] | "ALL" = allProperties ? "ALL" : propertyAccess.map((a) => a.buildingId);
+  return { id, email, name, role, propertyIds, propertyId: await selectedProperty(store.get(PROPERTY_COOKIE)?.value, propertyIds) };
 });
+
+/** The property switcher's choice (a property id, or "ALL"), kept per browser. Validated on every request. */
+export const PROPERTY_COOKIE = "bakaal_property";
+
+/**
+ * The property this request works in. The cookie is only a preference: it is accepted when the user may
+ * reach that property; otherwise, or when no choice was made, a user with exactly one property works in it
+ * and anyone else starts in "All properties" (null).
+ */
+async function selectedProperty(choice: string | undefined, ids: string[] | "ALL"): Promise<string | null> {
+  const reachable = (await db.building.findMany({
+    where: { ...(ids === "ALL" ? {} : { id: { in: ids } }), status: { not: "ARCHIVED" } },
+    select: { id: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  })).map((b) => b.id);
+  if (choice && choice !== "ALL") {
+    if (ids === "ALL" ? await db.building.count({ where: { id: choice } }) : ids.includes(choice)) return choice;
+  }
+  if (reachable.length === 1) return reachable[0];
+  return null;
+}
 
 /** For pages: the signed-in actor, or a redirect to the sign-in page. */
 export async function requireActor(): Promise<Actor> {

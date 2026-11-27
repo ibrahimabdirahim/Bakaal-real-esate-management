@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageingBucket, buildStatement, compareByBillingPeriod, dueState, invoiceBalance, invoicePaymentStatus, type StatementEntry } from "@/server/ledger";
+import { ageingBucket, buildStatement, compareByBillingPeriod, dueState, invoiceBalance, invoicePaymentStatus, invoiceSettlement, SETTLEMENT_LABELS, type StatementEntry } from "@/server/ledger";
 
 describe("invoice balance and status", () => {
   it("subtracts allocations and credit notes", () => {
@@ -11,6 +11,28 @@ describe("invoice balance and status", () => {
     expect(invoicePaymentStatus({ total: 10000, allocated: 2500, credited: 0 })).toBe("PART_PAID");
     expect(invoicePaymentStatus({ total: 10000, allocated: 0, credited: 0 })).toBe("UNPAID");
     expect(invoicePaymentStatus({ total: 10000, allocated: 0, credited: 10000 })).toBe("PAID");
+  });
+  // BBR-001 (2026-11-27): a credit note is an adjustment, never shown as money received.
+  it("tells payments and credit notes apart (settlement status)", () => {
+    const st = (total: number, paid: number, credited: number) => invoiceSettlement({ paid, credited, balance: invoiceBalance({ total, allocated: paid, credited }) });
+    expect(st(10000, 0, 0)).toBe("UNPAID");
+    expect(st(10000, 2500, 0)).toBe("PART_PAID");
+    expect(st(10000, 10000, 0)).toBe("PAID");
+    expect(st(10000, 0, 10000)).toBe("CREDITED");
+    expect(st(10000, 0, 500)).toBe("PART_CREDITED"); // the BBR-001 case: credit only, nothing received
+    expect(st(10000, 9500, 500)).toBe("SETTLED");
+    expect(st(10000, 2000, 500)).toBe("PART_PAID"); // money received, so part-paid even with a credit
+    expect(SETTLEMENT_LABELS.PART_CREDITED).toBe("Partially credited");
+  });
+
+  it("keeps the three-way invoice status exactly as before (lists, filters and badges are unchanged)", () => {
+    const old = (i: { total: number; allocated: number; credited: number }) => (invoiceBalance(i) <= 0 ? "PAID" : i.allocated + i.credited > 0 ? "PART_PAID" : "UNPAID");
+    for (const total of [0, 10000])
+      for (const allocated of [0, 500, 9500, 10000, 12000])
+        for (const credited of [0, 500, 10000]) {
+          const i = { total, allocated, credited };
+          expect(invoicePaymentStatus(i)).toBe(old(i));
+        }
   });
 });
 

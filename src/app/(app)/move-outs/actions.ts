@@ -76,7 +76,7 @@ export async function saveMoveOutFormAction(id: string, _: ActionState, form: Fo
     const r = await saveMoveOutForm(actor, id, input, finalize ? { actualDate: str(form, "actualDate"), readiness: opt(form, "readiness") } : undefined);
     finalized = r.finalized;
     return `Move-out saved${r.readings ? `; ${r.readings} meter reading(s) recorded` : ""}. The agreement is unchanged until the move-out is finalised.`;
-  });
+  }, form);
   if (!finalized) return state;
   finish(`/move-outs/${id}?finalized=1`);
 }
@@ -85,7 +85,7 @@ export async function openWorkOrderAction(id: string, _: ActionState, form: Form
   return runAction(async (actor) => {
     const w = await openMoveOutWorkOrder(actor, id, { title: str(form, "woTitle"), description: opt(form, "woDescription"), priority: (str(form, "woPriority") || "MEDIUM") as "MEDIUM" });
     return `Work order ${w.number} opened for the unit and linked to this move-out.`;
-  });
+  }, form);
 }
 
 export async function linkWorkOrderAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -94,7 +94,7 @@ export async function linkWorkOrderAction(id: string, _: ActionState, form: Form
     if (!workOrderId) throw new BusinessError("Choose the work order to link.");
     await linkMoveOutWorkOrder(actor, id, workOrderId);
     return "Work order linked to this move-out.";
-  });
+  }, form);
 }
 
 /** Cancel Move-Out (not finalised): kept, read-only; the agreement and money are unchanged. */
@@ -104,7 +104,7 @@ export async function cancelMoveOutAction(id: string, _: ActionState, form: Form
     if (form.get("confirm") !== "on") throw new BusinessError("Tick the confirmation to cancel the move-out.");
     await cancelMoveOut(actor, id, { reason: opt(form, "reason"), reasonOther: opt(form, "reasonOther") });
     done = true;
-  });
+  }, form);
   if (!done) return state;
   finish(`/move-outs/${id}?cancelled=1`);
 }
@@ -114,5 +114,5 @@ export async function setUnitReadinessAction(unitId: string, _: ActionState, for
   return runAction(async (actor) => {
     await setUnitReadiness(actor, unitId, opt(form, "readiness"));
     return "Unit readiness saved.";
-  });
+  }, form);
 }

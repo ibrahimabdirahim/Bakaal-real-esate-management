@@ -26,8 +26,9 @@ const lastMonth = addMonths(monthStart(today), -1);
 const REASON = "Sole administrator; matched code on the M-Pesa statement";
 
 /** Real staff rows, because the exception depends on who else exists and is active. */
-async function staff(role: Actor["role"], email: string, isActive = true): Promise<Actor> {
-  const u = await db.user.create({ data: { email, name: `${role} ${email}`, role, passwordHash: "x", isActive } });
+async function staff(role: Actor["role"], email: string, isActive = true, allProperties = true): Promise<Actor> {
+  // Multi-property: like every user who existed before it, these staff reach the property (all properties).
+  const u = await db.user.create({ data: { email, name: `${role} ${email}`, role, passwordHash: "x", isActive, allProperties } });
   return { id: u.id, email: u.email, name: u.name, role: u.role };
 }
 
@@ -93,6 +94,19 @@ describe("administrator self-verification exception", () => {
     const v = await verifyPayment(fin, q.id);
     expect(v).toMatchObject({ status: "VERIFIED", verifiedById: fin.id, recordedById: admin.id });
     expect(await db.auditEvent.count({ where: { entityId: q.id, action: "payment.verify" } })).toBe(1);
+  });
+
+  it("counts only verifiers who can reach the payment's property (multi-property, decision D18)", async () => {
+    const admin = await staff("ADMIN", "admin@test.local");
+    await staff("FINANCE", "elsewhere@test.local", true, false); // a verifier with no access to this property
+    const p = await pay(admin);
+    expect(await selfVerificationEligibility(admin, p)).toMatchObject({ eligible: true, others: 0 });
+    const other = await db.building.create({ data: { name: "Other property", code: "OTH-01" } });
+    const scoped = await staff("FINANCE", "scoped@test.local", true, false);
+    await db.userPropertyAccess.create({ data: { userId: scoped.id, buildingId: other.id } });
+    expect(await selfVerificationEligibility(admin, p)).toMatchObject({ others: 0 }); // access elsewhere does not count
+    await db.userPropertyAccess.create({ data: { userId: scoped.id, buildingId: p.buildingId } });
+    expect(await selfVerificationEligibility(admin, p)).toMatchObject({ others: 1 });
   });
 
   it("counts only active staff as other verifiers", async () => {

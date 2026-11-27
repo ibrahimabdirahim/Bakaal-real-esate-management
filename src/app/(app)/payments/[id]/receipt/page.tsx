@@ -1,8 +1,9 @@
+import { DocumentHeader } from "@/components/document-header";
+import { identityOf } from "@/server/properties/identity";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/server/auth/session";
 import { getPayment } from "@/server/services/finance";
 import { cents } from "@/server/services/common";
-import { BrandLogo } from "@/components/brand";
 import { Card, Money, Notice, PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
 import { formatDate, formatDateTime, fromDbDate } from "@/lib/dates";
@@ -30,18 +31,12 @@ export default async function ReceiptPage({ params }: PageProps<"/payments/[id]/
       <PageHeader icon={ReceiptText} title={`Receipt ${p.receiptNumber}`} back={{ href: `/payments/${id}`, label: "Payment" }} actions={<PrintButton />} />
       {p.status === "REVERSED" && <div className="mb-4"><Notice tone="red">This payment was REVERSED on {p.reversedAt ? formatDateTime(p.reversedAt) : ""}. The receipt is no longer valid.</Notice></div>}
       <Card className="mx-auto max-w-2xl">
-        <div className="flex justify-between">
-          <div>
-            <BrandLogo width={110} />
-            <p className="text-sm text-slate-600">{p.building.name}</p>
-            {p.building.address && <p className="text-sm text-slate-600">{p.building.address}</p>}
-          </div>
-          <div className="text-right text-sm">
-            <p className="text-lg font-semibold">PAYMENT RECEIPT</p>
-            <p>No. {p.receiptNumber}</p>
-            <p>Issued {p.verifiedAt ? formatDateTime(p.verifiedAt) : ""}</p>
-          </div>
-        </div>
+        {/* The payment's own property (not the one selected in the top bar). */}
+        <DocumentHeader property={identityOf(p.building)}>
+          <p className="text-lg font-semibold tracking-wide text-primary-700">PAYMENT RECEIPT</p>
+          <p>No. {p.receiptNumber}</p>
+          <p>Issued {p.verifiedAt ? formatDateTime(p.verifiedAt) : ""}</p>
+        </DocumentHeader>
         <dl className="mt-6 space-y-2 text-sm">
           <div className="flex justify-between border-b border-slate-100 pb-1"><dt>Received from</dt><dd className="font-medium">{p.party.displayName}</dd></div>
           <div className="flex justify-between border-b border-slate-100 pb-1"><dt>Amount</dt><dd className="font-bold"><Money cents={amount} /></dd></div>

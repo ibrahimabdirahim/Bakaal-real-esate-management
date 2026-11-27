@@ -3,6 +3,7 @@ import { FilePlus2, Wallet, X } from "lucide-react";
 import type { Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/permissions";
 import { db } from "@/server/db";
+import { accountVisible } from "@/server/properties/access";
 import { accountBalance } from "@/server/services/finance";
 import { ButtonLink, Money } from "@/components/ui";
 
@@ -12,7 +13,8 @@ import { ButtonLink, Money } from "@/components/ui";
  */
 export async function AccountBanner({ actor, partyId, clearHref }: { actor: Actor; partyId: string; clearHref: string }) {
   const party = await db.party.findUnique({ where: { id: partyId }, select: { id: true, displayName: true, archivedAt: true } });
-  if (!party) return null;
+  // Multi-property: an account with no records in the actor's properties is not shown (nor named).
+  if (!party || !(await accountVisible(actor, partyId))) return null;
   const balance = can(actor.role, "invoices.view") ? await accountBalance(actor, partyId) : null;
   return (
     <section aria-label="Selected account" className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-[var(--radius-card)] border border-primary-100 bg-primary-50/60 px-5 py-4" data-account-banner={party.id}>

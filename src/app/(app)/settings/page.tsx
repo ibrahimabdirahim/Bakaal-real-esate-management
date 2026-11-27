@@ -23,7 +23,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader icon={Settings} title="Settings" actions={can(actor.role, "users.manage") ? <ButtonLink href="/settings/users">Staff accounts and roles</ButtonLink> : null} />
 
-      <Card title="Building profile">
+      <Card title={building ? `Property profile — ${building.code ? `${building.code} · ` : ""}${building.name}` : "Property profile"} description="The property selected in the top bar. Every property is listed under Properties.">
         {manage ? (
           <ActionForm action={saveBuildingAction}>
             <TextInput label="Building name" name="name" required defaultValue={building?.name ?? ""} />
@@ -36,7 +36,7 @@ export default async function SettingsPage() {
               defaultValue={building?.totalUnits?.toString() ?? ""}
               hint="The physical number of units the building has, whether or not they are registered or let yet. Used to show how many units are still to be added to the unit register. Leave blank if not known."
             />
-            <p className="text-xs text-slate-500">Currency: KES. Time zone: Africa/Nairobi (dates such as &quot;today&quot; and month boundaries use this time zone).</p>
+            <p className="text-xs text-slate-500">Currency: {building?.currency ?? "KES"}. Time zone: {building?.timezone ?? "Africa/Nairobi"} (dates such as &quot;today&quot; and month boundaries use this time zone). Code, type, contacts and status: <Link href={building ? `/properties/${building.id}` : "/properties"} className="text-primary-700 underline">property page</Link>.</p>
             <SubmitButton>{building ? "Save" : "Create building"}</SubmitButton>
           </ActionForm>
         ) : building ? (
@@ -50,12 +50,12 @@ export default async function SettingsPage() {
             ]}
           />
         ) : (
-          <p className="text-sm text-slate-600">Not set up yet.</p>
+          <p className="text-sm text-slate-600">Select a specific property to see and change its profile and policies (All Properties mode is for viewing and reporting), or open <Link href="/properties" className="text-primary-700 underline">Properties</Link>.</p>
         )}
       </Card>
 
       {building && (
-        <Card title="Building-wide billing policies" className="mt-6">
+        <Card title="Property billing policies" className="mt-6">
           <Notice tone="blue">
             Approved policy order: the agreement&apos;s own term applies first. A building-wide policy applies only when the agreement is silent, and only once it has been
             explicitly approved and is effective. If neither gives a rule, the item is held for review. Proposing a policy has no effect until it is approved.

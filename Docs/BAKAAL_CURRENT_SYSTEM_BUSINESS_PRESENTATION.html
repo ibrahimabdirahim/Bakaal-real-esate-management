@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAKAAL Business Presentation</title>
+<meta name="description" content="Business presentation of the current BAKAAL Real Estate Management System: what it manages, how it works and the value it brings.">
+<style>
+:root {
+  --navy: #0b2545;
+  --navy-2: #13315c;
+  --blue: #1463e6;
+  --blue-soft: #e8f0fe;
+  --teal: #0e9f8a;
+  --amber: #c27803;
+  --red: #c81e1e;
+  --purple: #6d28d9;
+  --ink: #0f172a;
+  --muted: #5b6b82;
+  --line: #e2e8f0;
+  --bg: #ffffff;
+  --panel: #f5f8fc;
+  --card: #ffffff;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #e6edf7; --muted: #9fb0c8; --line: #24344d; --bg: #0a1628; --panel: #0f1f36; --card: #12243f;
+    --blue-soft: #15305a; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #e6edf7; --muted: #9fb0c8; --line: #24344d; --bg: #0a1628; --panel: #0f1f36; --card: #12243f;
+  --blue-soft: #15305a; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.6 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+a { color: var(--blue); }
+
+/* ---------- navigation ---------- */
+.topnav {
+  position: sticky; top: 0; z-index: 10; background: var(--navy); color: #fff;
+  display: flex; align-items: center; gap: 16px; padding: 10px 24px; box-shadow: 0 2px 12px rgba(0,0,0,.15);
+}
+.topnav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; flex-shrink: 0; padding-right: 14px; border-right: 1px solid rgba(255,255,255,.2); }
+.topnav nav { min-width: 0; }
+.topnav .brand img { height: 28px; border-radius: 4px; }
+.topnav nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.topnav nav::-webkit-scrollbar { display: none; }
+.topnav nav a { color: #cfdcf2; text-decoration: none; font-size: 13px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.topnav nav a:hover { background: rgba(255,255,255,.1); color: #fff; }
+
+/* ---------- layout ---------- */
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+section.slide { padding: 72px 0; border-bottom: 1px solid var(--line); }
+section.slide:nth-of-type(even) { background: var(--panel); }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin: 0 0 8px; }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+h2 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -.02em; }
+h3 { font-size: 19px; }
+.lead { font-size: 18px; color: var(--muted); max-width: 760px; margin: 14px 0 0; }
+.grid { display: grid; gap: 20px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.split { display: grid; grid-template-columns: 5fr 7fr; gap: 36px; align-items: start; margin-top: 32px; }
+.split.rev { grid-template-columns: 7fr 5fr; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); }
+.card h3 { margin-bottom: 6px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); margin-bottom: 12px; }
+.icon svg { width: 22px; height: 22px; }
+ul.ticks { list-style: none; padding: 0; margin: 14px 0 0; }
+ul.ticks li { position: relative; padding-left: 28px; margin: 9px 0; }
+ul.ticks li::before { content: ""; position: absolute; left: 0; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--blue-soft); box-shadow: inset 0 0 0 2px var(--blue); }
+ul.ticks li::after { content: ""; position: absolute; left: 5px; top: 9px; width: 6px; height: 8px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.value { margin-top: 18px; padding: 14px 16px; border-left: 4px solid var(--teal); background: var(--card); border-radius: 0 10px 10px 0; font-size: 15px; }
+.value strong { color: var(--teal); }
+
+/* ---------- screenshots ---------- */
+figure { margin: 0; }
+figure.shot { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+figure.shot .bar { display: flex; gap: 6px; padding: 9px 12px; background: #e9eef6; border-bottom: 1px solid var(--line); }
+figure.shot .bar i { width: 10px; height: 10px; border-radius: 50%; background: #c7d2e3; }
+figure.shot img { width: 100%; height: auto; }
+figure.shot.crop img { max-height: 620px; object-fit: cover; object-position: top; }
+figcaption { font-size: 13px; color: var(--muted); padding: 10px 14px; border-top: 1px solid var(--line); }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); margin-right: 6px; }
+
+/* ---------- status chips & flows ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip { font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; border: 1px solid currentColor; }
+.c-green { color: #047857; background: #ecfdf5; }
+.c-blue { color: #1d4ed8; background: #eff6ff; }
+.c-amber { color: #b45309; background: #fffbeb; }
+.c-red { color: #b91c1c; background: #fef2f2; }
+.c-slate { color: #475569; background: #f1f5f9; }
+.c-purple { color: #6d28d9; background: #f5f3ff; }
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin-top: 22px; }
+.flow .step { flex: 1 1 130px; min-width: 120px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); position: relative; }
+.flow .step b { display: block; font-size: 15px; }
+.flow .step span { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.flow .step .n { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; margin-bottom: 8px; }
+.flow .arrow { flex: 0 0 26px; display: grid; place-items: center; color: var(--blue); font-weight: 700; font-size: 20px; }
+.flow-title { display: flex; align-items: center; gap: 10px; margin-top: 38px; }
+.flow-title h3 { font-size: 20px; }
+
+/* ---------- tables ---------- */
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--panel); }
+tr:last-child td { border-bottom: 0; }
+.ok { color: #047857; font-weight: 700; }
+.part { color: var(--amber); font-weight: 700; }
+.no { color: #64748b; font-weight: 700; }
+
+/* ---------- cover ---------- */
+.cover {
+  min-height: 100vh; display: flex; align-items: center; color: #fff; position: relative; overflow: hidden;
+  background: radial-gradient(1200px 600px at 85% 10%, rgba(20,99,230,.45), transparent 60%), linear-gradient(160deg, #0b2545 0%, #0a1d38 55%, #081629 100%);
+}
+.cover::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 48px 48px; }
+.cover .wrap { position: relative; display: grid; grid-template-columns: 6fr 5fr; gap: 48px; align-items: center; padding-top: 60px; padding-bottom: 60px; }
+.cover .logo { width: 150px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.cover .kicker { margin-top: 36px; font-size: 13px; letter-spacing: .3em; color: #9fc0ff; font-weight: 600; }
+.cover h1 { font-size: clamp(54px, 8vw, 92px); letter-spacing: .06em; margin-top: 8px; }
+.cover .sub { font-size: clamp(18px, 2.4vw, 24px); letter-spacing: .22em; color: #dbe6f7; font-weight: 500; margin-top: 4px; }
+.cover p.tagline { font-size: 18px; color: #c9d7ee; max-width: 540px; margin-top: 26px; }
+.cover .meta { margin-top: 34px; display: flex; gap: 28px; flex-wrap: wrap; font-size: 14px; color: #9fb4d6; }
+.cover .meta b { display: block; color: #fff; font-size: 15px; }
+.cover .device { border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.15); transform: perspective(1400px) rotateY(-8deg) rotateX(3deg); }
+.note { font-size: 13px; color: var(--muted); margin-top: 14px; }
+.notice { margin-top: 26px; padding: 14px 18px; border-radius: 12px; background: var(--blue-soft); font-size: 14.5px; }
+
+/* ---------- system map ---------- */
+.map { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 30px; align-items: stretch; }
+.map .core { background: var(--navy); color: #fff; border-radius: 12px; padding: 16px 12px; text-align: center; box-shadow: var(--shadow); }
+.map .core b { display: block; font-size: 16px; }
+.map .core span { font-size: 12.5px; color: #b9cbe8; }
+.supports { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.supports div { background: var(--card); border: 1px dashed #9db6dc; border-radius: 12px; padding: 12px; text-align: center; font-size: 13px; color: var(--muted); }
+.supports b { display: block; color: var(--ink); font-size: 14.5px; }
+.connector { text-align: center; color: var(--blue); font-size: 13px; margin-top: 12px; font-weight: 600; }
+
+.roles td:first-child { font-weight: 600; white-space: nowrap; }
+.future { background: linear-gradient(160deg, #0b2545, #10335f); color: #fff; }
+.future .lead, .future .card p { color: #c9d7ee; }
+.future .card { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.15); box-shadow: none; }
+.future .eyebrow { color: #9fc0ff; }
+footer { padding: 40px 0; font-size: 13px; color: var(--muted); text-align: center; }
+
+@media (max-width: 860px) {
+  .g2, .g3, .g4, .split, .split.rev, .cover .wrap { grid-template-columns: 1fr; }
+  .map { grid-template-columns: 1fr; }
+  .supports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow .arrow { transform: rotate(90deg); flex-basis: 100%; height: 22px; }
+  .flow .step { flex-basis: 100%; }
+  section.slide { padding: 48px 0; }
+  .wrap { padding: 0 16px; }
+  .cover .device { transform: none; }
+  table { font-size: 13.5px; }
+  th, td { padding: 9px 10px; }
+  .table-scroll { overflow-x: auto; }
+}
+
+/* ---------- print ---------- */
+@page { size: A4 landscape; margin: 12mm; }
+@media print {
+  :root { --bg: #fff; --panel: #f5f8fc; --card: #fff; --ink: #0f172a; --muted: #5b6b82; --line: #e2e8f0; }
+  .topnav { display: none; }
+  body { font-size: 12.5px; }
+  section.slide { padding: 6mm 0; border: 0; break-before: page; }
+  .cover { min-height: auto; height: 185mm; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover .device { transform: none; }
+  .card, figure.shot, table, .flow .step { box-shadow: none; }
+  figure.shot.crop img { max-height: 120mm; }
+  figure.shot img { max-height: 150mm; object-fit: cover; object-position: top; }
+  .card, figure, .flow, tr { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topnav" aria-label="Presentation sections">
+  <div class="brand"><img src="presentation-assets/logo.png" alt="">BAKAAL</div>
+  <nav>
+    <a href="#overview">Overview</a><a href="#problem">Challenge</a><a href="#system">System</a><a href="#dashboard">Dashboard</a>
+    <a href="#units">Units</a><a href="#accounts">Accounts</a><a href="#agreements">Agreements</a><a href="#billing">Billing</a>
+    <a href="#payments">Payments</a><a href="#expenses">Expenses</a><a href="#maintenance">Maintenance</a><a href="#moveout">Move-Out</a>
+    <a href="#readiness">Readiness</a><a href="#staff">Staff</a><a href="#reports">Reports</a><a href="#documents">Documents</a>
+    <a href="#workflows">Workflows</a><a href="#value">Value</a><a href="#capabilities">Capabilities</a><a href="#scope">Scope</a><a href="#future">Future</a>
+  </nav>
+</header>
+
+<!-- ===================================================== COVER -->
+<section class="cover" id="cover">
+  <div class="wrap">
+    <div>
+      <img class="logo" src="presentation-assets/logo.png" alt="BKL Development Limited">
+      <div class="kicker">BUSINESS PRESENTATION</div>
+      <h1>BAKAAL</h1>
+      <div class="sub">REAL ESTATE MANAGEMENT SYSTEM</div>
+      <p class="tagline">A centralized digital platform for property operations, tenant accounts, rental agreements, financial management and property maintenance.</p>
+      <div class="meta">
+        <div><b>November 2026</b>Presentation date</div>
+        <div><b>The current system</b>As built and in use today</div>
+        <div><b>BKL Development Limited</b>Property owner and operator</div>
+      </div>
+    </div>
+    <figure class="device"><img src="presentation-assets/01-dashboard.jpg" alt="The BAKAAL dashboard"></figure>
+  </div>
+</section>
+
+<!-- ===================================================== EXECUTIVE OVERVIEW -->
+<section class="slide" id="overview">
+  <div class="wrap">
+    <p class="eyebrow">Executive overview</p>
+    <h2>One place to run the building, and to see how it is doing</h2>
+    <p class="lead">BAKAAL is the management system for a BAKAAL property. Staff record each unit, tenant, owner, agreement, bill, payment, expense and repair in the same system. Management sees the position of the building from those records, instead of from separate spreadsheets, notebooks and messages.</p>
+    <div class="grid g3" style="margin-top:34px">
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M9 13h1M14 9h1M14 13h1M10 21v-4h4v4"/></svg></div><h3>What it manages</h3><p>Units and their occupancy, tenant and owner accounts, rental, ownership and management agreements, monthly billing, payments, expenses, maintenance, move-outs, staff and documents.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg></div><h3>What management sees</h3><p>A live dashboard and fifteen reports covering balances owed, collections, arrears, occupancy, vacant units, expenses and month-on-month results. All figures are calculated from the records themselves.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>How it keeps control</h3><p>Each person signs in with a role that decides what they can see and do. Money steps need a second person. Important records are kept rather than deleted, and every important action goes into an audit log that cannot be edited.</p></div>
+    </div>
+    <div class="grid g4" style="margin-top:20px">
+      <div class="card"><h3>Recordkeeping</h3><p>Each fact is entered once and linked to its unit, account and agreement.</p></div>
+      <div class="card"><h3>Accountability</h3><p>Every record shows who created it, decided it and paid it, and when.</p></div>
+      <div class="card"><h3>Visibility</h3><p>What tenants and owners owe, and what has been received, is visible today, not at month end.</p></div>
+      <div class="card"><h3>Less manual work</h3><p>The system produces each month's invoices from the agreements, and staff confirm them.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== BUSINESS PROBLEM -->
+<section class="slide" id="problem">
+  <div class="wrap">
+    <p class="eyebrow">The business challenge</p>
+    <h2>Why a property needs one central system</h2>
+    <p class="lead">Without a central system, property operations rely on scattered records. Below are the challenges BAKAAL is designed to address. They are common to building management generally, not measured results.</p>
+    <div class="grid g3" style="margin-top:30px">
+      <div class="card"><h3>Fragmented records</h3><p>Tenant details, agreements, receipts and invoices sit in different files and places, so nobody has the full picture.</p></div>
+      <div class="card"><h3>Agreements are hard to track</h3><p>Start dates, end dates, rent amounts and agreed charges are easy to lose track of, especially as agreements approach their end.</p></div>
+      <div class="card"><h3>Unclear balances</h3><p>Without a running record of bills and payments, it is hard to know who owes what and for how long.</p></div>
+      <div class="card"><h3>Payments are hard to confirm</h3><p>Mobile-money, bank and cash payments need to be confirmed and matched to the right bill.</p></div>
+      <div class="card"><h3>Inconsistent expense control</h3><p>Costs can be paid without a clear approval, a reference or supporting documents.</p></div>
+      <div class="card"><h3>Maintenance falls through the cracks</h3><p>Repair requests, who is handling them and what they cost are often recorded only in conversation.</p></div>
+      <div class="card"><h3>Occupancy is unclear</h3><p>Knowing which units are let, vacant or ready for a new tenant often requires walking the building.</p></div>
+      <div class="card"><h3>Reports come late</h3><p>Management reports must be compiled by hand, which is slow and error-prone.</p></div>
+      <div class="card"><h3>No single line of accountability</h3><p>It is hard to see who did what, when, and on whose approval, and hard to find older records.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== SYSTEM OVERVIEW -->
+<section class="slide" id="system">
+  <div class="wrap">
+    <p class="eyebrow">System overview</p>
+    <h2>How the parts of BAKAAL fit together</h2>
+    <p class="lead">The core of the system follows the money: a unit is let or owned under an agreement, the agreement produces bills, and payments settle those bills. The other modules support that operation.</p>
+    <div class="map" role="img" aria-label="Units lead to Accounts, Agreements, Billing and Payments">
+      <div class="core"><b>Units</b><span>The building's units, occupancy and readiness</span></div>
+      <div class="core"><b>Accounts</b><span>Tenants and owners: one account per person or company</span></div>
+      <div class="core"><b>Agreements</b><span>Rental, ownership and management terms</span></div>
+      <div class="core"><b>Billing</b><span>Monthly invoices from agreement terms</span></div>
+      <div class="core"><b>Payments</b><span>Recorded, verified and applied to invoices</span></div>
+    </div>
+    <p class="connector">Supported and connected by</p>
+    <div class="supports">
+      <div><b>Expenses</b>Building costs, approval and payment</div>
+      <div><b>Maintenance</b>Work orders on units or common areas</div>
+      <div><b>Move-Out</b>Ending a tenancy in an orderly way</div>
+      <div><b>Documents</b>Files attached to each record</div>
+      <div><b>Reports</b>Financial, property and management reports</div>
+      <div><b>Staff</b>Service staff, tasks and salaries</div>
+    </div>
+    <div class="grid g3" style="margin-top:30px">
+      <div class="card"><h3>Occupancy comes from agreements</h3><p>A unit counts as occupied when an agreement is in force on that date. Nobody sets occupancy by hand, so the figure always matches the agreements.</p></div>
+      <div class="card"><h3>Balances come from records</h3><p>What an account owes is its issued invoices, less credit notes, less verified payments. Every figure can be traced back to its invoices and payments.</p></div>
+      <div class="card"><h3>Costs stay separate from charges</h3><p>Recording an expense or a repair never bills a tenant. Building costs and tenant charges are kept apart.</p></div>
+    </div>
+    <h3 style="margin-top:40px">Who uses it: five staff roles</h3>
+    <p class="note" style="margin-top:6px">Only staff sign in. Tenants and owners are recorded as accounts and do not have logins. These five roles are the system's current, provisional set; the final set of permissions is still an open decision.</p>
+    <div class="table-scroll" style="margin-top:14px">
+    <table class="roles">
+      <thead><tr><th>Role</th><th>Main responsibilities in the system</th></tr></thead>
+      <tbody>
+        <tr><td>System administrator</td><td>Everything, including user management, settings and the audit log.</td></tr>
+        <tr><td>Building manager</td><td>Units, accounts, agreements, move-outs, recording payments, maintenance (including approving quotes), staff and tasks, and operational reports.</td></tr>
+        <tr><td>Finance officer</td><td>Issuing bills and manual invoices, credit notes, verifying and allocating payments, approving and paying expenses, salaries, and financial reports.</td></tr>
+        <tr><td>Operations staff</td><td>Maintenance work orders, service tasks, and submitting expenses.</td></tr>
+        <tr><td>Read-only auditor</td><td>Reviewing records and the audit log, without changing anything.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== DASHBOARD -->
+<section class="slide" id="dashboard">
+  <div class="wrap">
+    <p class="eyebrow">Dashboard</p>
+    <h2>The building at a glance</h2>
+    <p class="lead">The dashboard is the first screen after signing in. It shows the building's financial and operational position for the chosen period (this month, or another range), calculated live from the records.</p>
+    <div class="split rev">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/01-dashboard.jpg" alt="Dashboard screen"><figcaption><span class="tag">Actual screen</span>Dashboard: amounts owed, monthly payments, occupancy and arrears. Sample data.</figcaption></figure>
+      <div>
+        <h3>What management can see</h3>
+        <ul class="ticks">
+          <li><b>Building summary:</b> units registered, occupied and vacant.</li>
+          <li><b>Unpaid tenant balance:</b> owed from earlier months, billed this month, total outstanding, and payments received but not yet applied to an invoice.</li>
+          <li><b>Monthly payments:</b> amount billed, verified payments, payments still awaiting verification, and the collection rate.</li>
+          <li><b>Occupancy:</b> occupied versus vacant, split into rented, owner-occupied and managed-for-owner units.</li>
+          <li><b>Arrears overview:</b> unpaid balances by age (1–30, 31–60, 61–90 and over 90 days), and the accounts most past due.</li>
+          <li><b>Needs attention:</b> overdue accounts, payments to verify, expenses to approve, open or urgent work orders, agreements ending within 30 days, overdue staff tasks, and billing held for review.</li>
+          <li><b>Monthly expenses:</b> costs approved, compared with amounts actually paid out.</li>
+          <li><b>Quick actions:</b> create an invoice, record a payment, open a maintenance request, add a unit or account, run monthly billing, prepare reminders.</li>
+        </ul>
+        <div class="value"><strong>Why it matters:</strong> management can see in a minute where money is owed, what is waiting for a decision and which units need attention.</div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:28px; align-items:start">
+      <div class="card"><h3>Works on a phone</h3><p>Every screen adapts to a phone or tablet, so managers and field staff can check the dashboard, units and work orders on the move.</p></div>
+      <figure class="shot" style="max-width:260px; justify-self:center"><img src="presentation-assets/34-mobile-dashboard.jpg" alt="Dashboard on a phone"><figcaption><span class="tag">Actual screen</span>Phone view</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== UNITS -->
+<section class="slide" id="units">
+  <div class="wrap">
+    <p class="eyebrow">Unit management</p>
+    <h2>Every unit, its status and its occupant</h2>
+    <p class="lead">The Units &amp; Accounts register lists every unit in the building with its floor, type, status, current account, monthly rent and outstanding balance.</p>
+    <figure class="shot crop" style="margin-top:28px"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/02-units.jpg" alt="Units and Accounts register"><figcaption><span class="tag">Actual screen</span>Units &amp; Accounts register with occupancy, readiness and balances. Sample data.</figcaption></figure>
+    <div class="grid g3" style="margin-top:24px">
+      <div class="card"><h3>Register a unit</h3><p>Record a unit with its number (unique in the building), floor and type: 1–5 bedroom, shop, store, or a type added by staff. The unit and its tenant or owner can be registered in one step, or the unit alone as vacant.</p></div>
+      <div class="card"><h3>Clear status</h3><p>Each unit shows as Rented, Purchased (owner), Purchased (managed by BAKAAL) or Vacant. A vacant unit also shows its readiness: Ready, Cleaning required, and so on.</p></div>
+      <div class="card"><h3>Find anything fast</h3><p>Filter by vacant, occupied, renting, owners, managed units, units without an account, or retired units. Search by unit, type, tenant or owner.</p></div>
+      <div class="card"><h3>Unit history</h3><p>Each unit's page shows its agreements and occupancy history, recent invoices, maintenance work orders and documents.</p></div>
+      <div class="card"><h3>Retire, never erase</h3><p>A unit taken out of use (for example, merged or demolished) is retired with a reason. It stays on record and can be returned to use.</p></div>
+      <div class="card"><h3>Building settings</h3><p>The building's name, address and total number of units are set once. The register then shows how many units are still to be registered.</p></div>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/03-unit-detail.jpg" alt="Unit page"><figcaption><span class="tag">Actual screen</span>A unit's own page</figcaption></figure>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/04-register-unit.jpg" alt="Register Unit and Account form"><figcaption><span class="tag">Actual screen</span>Register Unit &amp; Account in one step, with a live summary</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== ACCOUNTS -->
+<section class="slide" id="accounts">
+  <div class="wrap">
+    <p class="eyebrow">Accounts management</p>
+    <h2>One record for each tenant and owner</h2>
+    <p class="lead">An account is the record of a person or company: a rent-paying tenant, an owner of a purchased unit, or an owner whose unit BAKAAL manages. Each person or company has only one account. Accounts are records, not logins.</p>
+    <div class="split">
+      <div>
+        <ul class="ticks">
+          <li><b>Three account types:</b> Rent-paying tenant (rental agreement), Purchased unit owner (ownership record), and Purchased unit managed by BAKAAL (ownership record plus management agreement).</li>
+          <li><b>One step to register:</b> the account and its agreement are saved together. If any part fails, nothing is saved.</li>
+          <li><b>Account page:</b> balance, unpaid invoices, unallocated payments, agreements in force, contact details, documents, invoices, payments, maintenance on the account's units, and a full activity history.</li>
+          <li><b>Duplicate protection:</b> the system warns about, and refuses, a second account for the same person or company.</li>
+          <li><b>Kept, not lost:</b> an account entered by mistake can be archived. One with agreements, invoices or payments cannot be deleted, so its history stays complete.</li>
+          <li><b>Sensitive details protected:</b> ID and registration numbers are visible only to roles with access to sensitive details.</li>
+        </ul>
+        <div class="value"><strong>Why it matters:</strong> everything about a tenant or owner, including what they owe and have paid, is on one page.</div>
+      </div>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/06-account-detail.jpg" alt="Account page"><figcaption><span class="tag">Actual screen</span>A tenant's account: balance, agreements in force and contact details. Sample data.</figcaption></figure>
+    </div>
+    <figure class="shot crop" style="margin-top:24px"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/05-accounts.jpg" alt="Accounts list"><figcaption><span class="tag">Actual screen</span>Accounts list: tenants, owners and managed owners</figcaption></figure>
+  </div>
+</section>
+
+<!-- ===================================================== AGREEMENTS -->
+<section class="slide" id="agreements">
+  <div class="wrap">
+    <p class="eyebrow">Rental agreements</p>
+    <h2>The contract terms that drive billing</h2>
+    <p class="lead">An agreement records the terms between BAKAAL and the account holder for a unit. The system bills from these terms and works out occupancy from their dates.</p>
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3>Rental agreement</h3><p>Monthly rent, an agreed deposit (recorded, not invoiced), start date, an optional end date (or open-ended), due day, grace period, reference, and the late-fee and payment terms as written in the contract.</p></div>
+      <div class="card"><h3>Ownership record</h3><p>For a purchased unit: the owner, the date ownership started, the purchase date and the ownership evidence (required). An owner is never billed rent.</p></div>
+      <div class="card"><h3>Management agreement</h3><p>For an owner whose unit BAKAAL manages: start and end dates and the monthly management fee. If no fee is entered, the agreement is flagged for review and nothing is billed.</p></div>
+    </div>
+    <div class="split rev">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/09-agreement-detail.jpg" alt="Agreement page"><figcaption><span class="tag">Actual screen</span>Rental agreement: terms, approved recurring charges and its invoices. Sample data.</figcaption></figure>
+      <div>
+        <h3>Approved recurring charges</h3>
+        <p class="note" style="font-size:15px">Service, shared and other charges (for example water and garbage, or common-area security) are added to an agreement with an amount per month and start and end dates. They are billed with the rent.</p>
+        <h3 style="margin-top:22px">Status lifecycle</h3>
+        <div class="chips"><span class="chip c-green">Active</span><span class="chip c-amber">Scheduled to end</span><span class="chip c-slate">Ended</span><span class="chip c-red">Cancelled</span></div>
+        <ul class="ticks">
+          <li><b>Ending soon:</b> agreements ending today, in 7 days or in 30 days, or that ended in the last 30 days, can be filtered and show the days left. The dashboard counts those ending within 30 days.</li>
+          <li><b>Rental agreements end through a move-out,</b> so the end of a tenancy is always recorded properly (see Move-Out).</li>
+          <li><b>Cancelled</b> is only for an agreement entered in error. It is kept as a record.</li>
+          <li>When a new agreement is created for a unit that is not ready (for example, cleaning required), a <b>readiness notice</b> is shown.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== BILLING -->
+<section class="slide" id="billing">
+  <div class="wrap">
+    <p class="eyebrow">Billing management</p>
+    <h2>Monthly bills prepared from the agreements, confirmed by staff</h2>
+    <p class="lead">Billing is a controlled monthly run. The system prepares each month's invoices from the agreements in force and their approved charges. Staff preview the run and confirm it; nothing is created until someone confirms.</p>
+    <div class="split">
+      <div>
+        <div class="flow" style="margin-top:0">
+          <div class="step"><div class="n">1</div><b>Choose</b><span>Billing month, charge types and accounts (all, or chosen ones)</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="n">2</div><b>Preview</b><span>What will be billed, what is skipped and why</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="n">3</div><b>Confirm</b><span>Invoices are issued after a fresh check</span></div>
+        </div>
+        <ul class="ticks" style="margin-top:22px">
+          <li><b>Never billed twice:</b> a charge already billed for a month is skipped automatically.</li>
+          <li><b>Eligibility follows the dates:</b> an agreement is billed only for whole months it covers, never before it starts or after it ends. Agreements that ended are listed but not billed.</li>
+          <li><b>Part months are held for review,</b> not calculated automatically.</li>
+          <li><b>Manual invoices</b> for one-off charges start as drafts and are issued by an authorised person. <b>Credit notes</b> correct an invoice and keep the original.</li>
+          <li><b>History:</b> past billing runs, and each invoice with its lines, due date and payment status.</li>
+          <li>Due dates come from the agreement, or from a building policy once it is approved.</li>
+        </ul>
+      </div>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/10-billing-generate.jpg" alt="Generate Bills screen"><figcaption><span class="tag">Actual screen</span>Generate Bills: the preview shows an already-billed month being skipped. Sample data.</figcaption></figure>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/11-invoices.jpg" alt="Invoices list"><figcaption><span class="tag">Actual screen</span>Billing &amp; Payments: invoices and their status</figcaption></figure>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/12-invoice-detail.jpg" alt="Invoice page"><figcaption><span class="tag">Actual screen</span>An invoice with its lines and payments</figcaption></figure>
+    </div>
+    <div class="value"><strong>Why it matters:</strong> billing is consistent every month, follows the signed terms, and cannot accidentally charge anyone twice.</div>
+  </div>
+</section>
+
+<!-- ===================================================== PAYMENTS -->
+<section class="slide" id="payments">
+  <div class="wrap">
+    <p class="eyebrow">Payment management</p>
+    <h2>Every payment recorded, verified and applied</h2>
+    <p class="lead">Payments received by M-Pesa, bank or cash are recorded against the account with their reference and date. A payment changes no balance until it is verified, normally by a second person.</p>
+    <div class="split rev">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/13-payments.jpg" alt="Payments list"><figcaption><span class="tag">Actual screen</span>Payments in every status. Sample data.</figcaption></figure>
+      <div>
+        <h3>Payment statuses</h3>
+        <div class="chips"><span class="chip c-amber">Pending verification</span><span class="chip c-green">Verified</span><span class="chip c-red">Rejected</span><span class="chip c-slate">Reversed</span></div>
+        <ul class="ticks">
+          <li><b>Independent verification:</b> the person who verifies a payment is normally not the person who recorded it. A narrow, separately recorded exception exists for a building with a single administrator.</li>
+          <li><b>Allocation:</b> staff apply a verified payment to specific invoices. Money not yet applied shows as unallocated.</li>
+          <li><b>Reversal</b> (for example, a bounced payment) needs a reason and keeps the original record.</li>
+          <li><b>Receipts:</b> a receipt can be printed for a verified payment.</li>
+          <li><b>Amounts Owed Ledger:</b> every invoice, credit, payment and reversal in one place, with running balances.</li>
+        </ul>
+        <div class="value"><strong>Why it matters:</strong> only confirmed money reduces a balance, and each shilling can be traced to the invoice it paid.</div>
+      </div>
+    </div>
+    <figure class="shot crop" style="margin-top:24px"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/15-ledger.jpg" alt="Amounts Owed Ledger"><figcaption><span class="tag">Actual screen</span>Amounts Owed Ledger</figcaption></figure>
+  </div>
+</section>
+
+<!-- ===================================================== EXPENSES -->
+<section class="slide" id="expenses">
+  <div class="wrap">
+    <p class="eyebrow">Expense management</p>
+    <h2>Building costs with approval and proof of payment</h2>
+    <p class="lead">Building costs such as water, electricity, security, cleaning, garbage, repairs, maintenance and administration are recorded as expenses. Each moves through an approval and payment process. Approving an expense is not the same as paying it.</p>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Record</b><span>Category, payee, amount, service period, supporting documents</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">2</div><b>Submit</b><span>Status: Awaiting approval</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">3</div><b>Approve or reject</b><span>By an approver; a rejection needs a reason</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">4</div><b>Mark as paid</b><span>Payment date, method and reference, with optional proof</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">5</div><b>Kept on record</b><span>Never deleted once submitted</span></div>
+    </div>
+    <div class="chips" style="margin-top:18px"><span class="chip c-slate">Draft</span><span class="chip c-amber">Awaiting approval</span><span class="chip c-blue">Approved</span><span class="chip c-red">Rejected</span><span class="chip c-green">Paid</span></div>
+    <div class="split">
+      <div>
+        <ul class="ticks">
+          <li><b>Separation of duties:</b> an expense is normally approved by someone other than the person who recorded it. The exception is roles that may also record expenses (System administrator, Finance officer), and it is noted in the audit log as "own".</li>
+          <li><b>Approved versus paid:</b> the summary shows costs approved, amounts paid, approved-but-unpaid, and amounts still awaiting approval (not counted).</li>
+          <li><b>Linked to maintenance:</b> a repair's actual cost is recorded as an expense linked to its work order, so it is counted once.</li>
+          <li><b>Salaries</b> are recorded only through Staff → Salary Payments, linked to a staff member and month, so they are never counted twice.</li>
+          <li>Expenses never create a charge to a tenant.</li>
+        </ul>
+      </div>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/16-expenses.jpg" alt="Expenses list"><figcaption><span class="tag">Actual screen</span>Expenses with summary and status filters. Sample data.</figcaption></figure>
+    </div>
+    <figure class="shot crop" style="margin-top:24px"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/17-expense-detail.jpg" alt="Expense page"><figcaption><span class="tag">Actual screen</span>An expense linked to a work order, with who recorded, approved and paid it</figcaption></figure>
+  </div>
+</section>
+
+<!-- ===================================================== MAINTENANCE -->
+<section class="slide" id="maintenance">
+  <div class="wrap">
+    <p class="eyebrow">Maintenance management</p>
+    <h2>Work orders from request to completion</h2>
+    <p class="lead">Each repair or maintenance request becomes a numbered work order for a unit or a common area, with a priority, the person or contractor assigned, an optional quote and the outcome.</p>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Open</b><span>Title, unit or common area, priority, how it was reported</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">2</div><b>Assigned</b><span>Staff member or contractor named</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">3</div><b>In progress</b><span>Optional quote, approved or rejected by a manager</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">4</div><b>Completed</b><span>Outcome and cost treatment required</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">5</div><b>Cost recorded</b><span>Actual cost as a linked expense</span></div>
+    </div>
+    <div class="chips" style="margin-top:18px"><span class="chip c-amber">Open</span><span class="chip c-blue">Assigned</span><span class="chip c-purple">In progress</span><span class="chip c-green">Completed</span><span class="chip c-slate">Cancelled</span>
+      <span style="width:16px"></span><span class="chip c-slate">Low</span><span class="chip c-blue">Medium</span><span class="chip c-amber">High</span><span class="chip c-red">Urgent</span></div>
+    <div class="split rev">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/19-work-order.jpg" alt="Work order page"><figcaption><span class="tag">Actual screen</span>A work order with a quote awaiting a decision. Sample data.</figcaption></figure>
+      <div>
+        <ul class="ticks">
+          <li><b>Controlled steps:</b> a work order moves only forward through its statuses. A completed or cancelled one is closed and cannot be reopened.</li>
+          <li><b>Quote approval:</b> a manager approves or rejects a quote once. A revised quote asks for a new decision.</li>
+          <li><b>Photographs and quotes</b> can be attached to the work order.</li>
+          <li><b>History:</b> the maintenance list, each unit's page and each account's page show their work orders.</li>
+          <li><b>Keeps to its purpose:</b> maintenance does not change a unit's occupancy, its agreements or its billing.</li>
+        </ul>
+        <div class="value"><strong>Why it matters:</strong> management can see what is open, who is responsible, what is urgent and what each repair cost.</div>
+      </div>
+    </div>
+    <figure class="shot crop" style="margin-top:24px"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/18-maintenance.jpg" alt="Maintenance list"><figcaption><span class="tag">Actual screen</span>Maintenance: work orders by status</figcaption></figure>
+  </div>
+</section>
+
+<!-- ===================================================== MOVE-OUT -->
+<section class="slide" id="moveout">
+  <div class="wrap">
+    <p class="eyebrow">Move-out management</p>
+    <h2>Ending a tenancy properly, on one form</h2>
+    <p class="lead">When a tenant leaves, staff start a move-out from the rental agreement and record the departure on a single form. Finalising the move-out ends the agreement on the actual move-out date and records the unit's readiness for the next tenant.</p>
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3>Notice and reason</h3><p>Date notice was received, expected move-out date and the reason: relocating, lease expiry, tenant request, mutual agreement, non-renewal, owner request or other.</p></div>
+      <div class="card"><h3>Inspection</h3><p>A condition checklist (walls, floors, doors and locks, windows, plumbing, electrical, kitchen, bathroom and more), damage found with photos, and a condition summary.</p></div>
+      <div class="card"><h3>Meter readings</h3><p>Final electricity, water and other readings with their dates. Readings are kept as history and cannot be changed; a correction is a new reading.</p></div>
+      <div class="card"><h3>Keys and handover</h3><p>Keys and access items issued and returned, and confirmation that the property was handed over.</p></div>
+      <div class="card"><h3>Unit readiness</h3><p>Ready, inspection pending, maintenance required or cleaning required, plus outstanding items. Work orders can be opened straight from the move-out.</p></div>
+      <div class="card"><h3>Financial summary</h3><p>The tenant's balance, invoices, payments and agreed deposit, shown read-only from the account. A move-out never creates charges or deductions by itself.</p></div>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/21-move-out-completed.jpg" alt="Completed move-out"><figcaption><span class="tag">Actual screen</span>A finalised move-out, kept read-only: agreement ended, unit marked "Cleaning required"</figcaption></figure>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/22-move-out-in-progress.jpg" alt="Move-out in progress"><figcaption><span class="tag">Actual screen</span>A move-out in progress: notice recorded, a meter reading taken</figcaption></figure>
+    </div>
+    <div class="grid g3" style="margin-top:20px">
+      <div class="card"><h3>Permanent record</h3><p>A finalised move-out cannot be changed. A move-out started in error can be cancelled with a reason; it is kept, and the agreement is unaffected.</p></div>
+      <div class="card"><h3>One at a time</h3><p>An agreement can have only one open move-out.</p></div>
+      <div class="card"><h3>Billing follows</h3><p>Once the agreement has ended, monthly billing lists it as ended and does not bill it for later months.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== READINESS -->
+<section class="slide" id="readiness">
+  <div class="wrap">
+    <p class="eyebrow">Unit readiness &amp; occupancy</p>
+    <h2>Occupied or vacant, and if vacant, ready or not</h2>
+    <p class="lead">BAKAAL keeps two separate facts about a unit. <b>Occupancy</b> comes from the agreements in force. <b>Readiness</b> says whether a vacant unit can be let now. A vacant unit may still need cleaning or repair.</p>
+    <div class="grid g4" style="margin-top:28px">
+      <div class="card"><span class="chip c-green">Ready</span><p style="margin-top:12px">Can be let to a new tenant now.</p></div>
+      <div class="card"><span class="chip c-amber">Inspection pending</span><p style="margin-top:12px">Needs an inspection before it can be let.</p></div>
+      <div class="card"><span class="chip c-red">Maintenance required</span><p style="margin-top:12px">Repairs are needed first, often tracked as work orders.</p></div>
+      <div class="card"><span class="chip c-blue">Cleaning required</span><p style="margin-top:12px">Needs cleaning before the next tenant.</p></div>
+    </div>
+    <div class="split">
+      <div>
+        <ul class="ticks">
+          <li>The units register shows each vacant unit's readiness under its status, and can be filtered to vacant units.</li>
+          <li>The <b>Vacant Units Report</b> lists units with no agreement in force on a date, with their readiness.</li>
+          <li>Readiness is set when a move-out is finalised and can be updated on the unit.</li>
+          <li>Readiness never changes occupancy or billing. Creating an agreement for a unit that is not ready shows a notice, so the decision is an informed one.</li>
+        </ul>
+        <div class="value"><strong>Why it matters:</strong> the letting team can see which empty units can be offered today and which need work first.</div>
+      </div>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/27-report-occupancy.jpg" alt="Occupancy report"><figcaption><span class="tag">Actual screen</span>Occupancy Report. Sample data.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== STAFF -->
+<section class="slide" id="staff">
+  <div class="wrap">
+    <p class="eyebrow">Staff management</p>
+    <h2>Service staff, their duties and their salaries</h2>
+    <p class="lead">The Staff &amp; Tasks module keeps records of the building's service staff (cleaners, guards, caretakers): their duties, salaries and salary payments. Staff records are not system users; system users are managed separately under Settings.</p>
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3>Staff records</h3><p>Name, position, phone, start and end dates and notes. Current and former staff are shown separately.</p></div>
+      <div class="card"><h3>Service tasks</h3><p>Cleaning, security rounds, garbage collection, inspections and other duties, with a due date, assigned to a current staff member. Tasks are closed as done or cancelled, never deleted. Overdue tasks appear on the dashboard.</p></div>
+      <div class="card"><h3>Salaries, restricted</h3><p>Monthly salary amounts are visible only to roles with salary access. A salary payment (gross, allowances, deductions) is recorded for a staff member and month, approved, then marked paid with the actual date, method and reference. There is one per staff member per month.</p></div>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/24-tasks.jpg" alt="Service tasks"><figcaption><span class="tag">Actual screen</span>Service tasks and schedules. Sample data.</figcaption></figure>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/25-salaries.jpg" alt="Salary payments"><figcaption><span class="tag">Actual screen</span>Salary payments: approval and payment shown separately</figcaption></figure>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <div class="card"><h3>System users and access</h3><p>Administrators create staff logins, assign one of the five roles, deactivate users and reset passwords. Permissions are enforced by the system on every action, not just hidden from the menu. Repeated failed sign-ins lock the login temporarily.</p></div>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/31-users.jpg" alt="User management"><figcaption><span class="tag">Actual screen</span>User Management and the role permissions</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== REPORTS -->
+<section class="slide" id="reports">
+  <div class="wrap">
+    <p class="eyebrow">Reporting</p>
+    <h2>Reports calculated from the records, every time</h2>
+    <p class="lead">Reports are generated on request from the source records, so they always agree with the dashboard and the accounts. Each can be viewed on screen and exported to PDF or Excel. Which reports a person sees depends on their role.</p>
+    <div class="table-scroll" style="margin-top:28px">
+    <table>
+      <thead><tr><th>Group</th><th>Report</th><th>What it answers</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="7">Financial</td><td>Tenant Statement</td><td>An account's invoices, payments, credits and reversals, with a running balance.</td></tr>
+        <tr><td>Property Statement</td><td>A unit's billing, payments, credits and expenses.</td></tr>
+        <tr><td>Collections Report</td><td>Verified money received in a period.</td></tr>
+        <tr><td>Arrears Report</td><td>Unpaid invoices as at a date, by days overdue.</td></tr>
+        <tr><td>Balances Owed Check</td><td>Each account's statement balance compared with its invoices.</td></tr>
+        <tr><td>Rent Roll and Owner Charges</td><td>Agreements in force on a date, with their rent, fees and charges.</td></tr>
+        <tr><td>Amounts Owed Ledger</td><td>Every invoice, credit, payment and reversal.</td></tr>
+        <tr><td rowspan="3">Property</td><td>Occupancy Report</td><td>Every unit's occupancy on a date.</td></tr>
+        <tr><td>Vacant Units Report</td><td>Vacant units on a date and their readiness.</td></tr>
+        <tr><td>Property Grouping Report</td><td>The building and each unit: occupancy, agreements and billing.</td></tr>
+        <tr><td rowspan="2">Management</td><td>Month on Month Report</td><td>Each month of a year: billed, received, credits, expenses, arrears and occupancy.</td></tr>
+        <tr><td>Year on Year Report</td><td>Calendar years compared over the same span.</td></tr>
+        <tr><td rowspan="2">Transactions</td><td>Expenses Report</td><td>Expenses by category and unit; costs approved versus paid.</td></tr>
+        <tr><td>Salary Payments</td><td>Salary payments with their approval and payment.</td></tr>
+        <tr><td>Documents</td><td>Documents</td><td>Every document a person may see, with the record it belongs to.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/28-report-month.jpg" alt="Month on Month report"><figcaption><span class="tag">Actual screen</span>Month on Month Report. Sample data.</figcaption></figure>
+      <figure class="shot crop"><div class="bar"><i></i><i></i><i></i></div><img src="presentation-assets/36-report-arrears.jpg" alt="Arrears report"><figcaption><span class="tag">Actual screen</span>Arrears Report by days overdue. Sample data.</figcaption></figure>
+    </div>
+    <div class="value"><strong>Why it matters:</strong> management reports are available whenever they are needed, without manual compiling, and they match the underlying records.</div>
+  </div>
+</section>
+
+<!-- ===================================================== DOCUMENTS -->
+<section class="slide" id="documents">
+  <div class="wrap">
+    <p class="eyebrow">Document management</p>
+    <h2>Supporting documents attached to the right record</h2>
+    <p class="lead">Documents are uploaded on the page of the record they belong to and stay linked to it: for example an ID copy on an account, a signed agreement, an expense invoice, repair photographs and quotes on a work order, or a move-out notice and inspection photos.</p>
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3>Where documents go</h3><p>Accounts, agreements, units, payments, expenses, work orders, staff records and move-outs.</p></div>
+      <div class="card"><h3>Safe files</h3><p>PDF, JPG and PNG, checked by their content, with a size limit (10 MB by default). Files are stored privately and opened only through the system by people allowed to see them.</p></div>
+      <div class="card"><h3>Nothing silently lost</h3><p>Removing a document keeps it in the audit trail. The Documents list shows every document a person may see, with the record it belongs to.</p></div>
+    </div>
+    <div class="notice"><b>Current limitation:</b> the permanent, secure storage for documents in the live system is still being set up. Until it is switched on, documents should not be uploaded in the live system. Recording and viewing all other information is unaffected.</div>
+  </div>
+</section>
+
+<!-- ===================================================== WORKFLOWS -->
+<section class="slide" id="workflows">
+  <div class="wrap">
+    <p class="eyebrow">Business workflows</p>
+    <h2>How the system connects day-to-day operations</h2>
+    <p class="lead">Each workflow below shows the steps exactly as the current system supports them.</p>
+
+    <div class="flow-title"><span class="chip c-blue">Rental lifecycle</span></div>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Unit</b><span>Registered in the building</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">2</div><b>Account</b><span>Tenant recorded once</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">3</div><b>Agreement</b><span>Rent, dates and charges</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">4</div><b>Billing</b><span>Monthly preview, then confirm</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">5</div><b>Payment</b><span>Recorded, verified, applied</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">6</div><b>Ongoing</b><span>Arrears, reminders, maintenance</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">7</div><b>Move-out</b><span>Agreement ends; unit readiness set</span></div>
+    </div>
+
+    <div class="flow-title"><span class="chip c-purple">Expense lifecycle</span></div>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Expense recorded</b><span>Draft or submitted</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">2</div><b>Review</b><span>Awaiting approval</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">3</div><b>Approval</b><span>Approved, or rejected with a reason</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">4</div><b>Payment</b><span>Date, method and reference</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">5</div><b>Historical record</b><span>Kept; reported as approved versus paid</span></div>
+    </div>
+
+    <div class="flow-title"><span class="chip c-amber">Maintenance lifecycle</span></div>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Work order</b><span>Open, with a priority</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">2</div><b>Assignment</b><span>Staff member or contractor</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">3</div><b>In progress</b><span>Quote decided if there is one</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">4</div><b>Completion</b><span>Outcome and cost treatment</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">5</div><b>Cost recorded</b><span>Linked expense</span></div>
+    </div>
+
+    <div class="flow-title"><span class="chip c-green">Move-out lifecycle</span></div>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Rental agreement</b><span>Active</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">2</div><b>Move-out started</b><span>Notice and reason</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">3</div><b>Inspection &amp; readings</b><span>Condition, damage, meters, keys</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">4</div><b>Finalised</b><span>Agreement ends on the actual date</span></div><div class="arrow">→</div>
+      <div class="step"><div class="n">5</div><b>Unit readiness</b><span>Ready, cleaning or maintenance</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== VALUE -->
+<section class="slide" id="value">
+  <div class="wrap">
+    <p class="eyebrow">Business value</p>
+    <h2>What BAKAAL brings to the business</h2>
+    <div class="grid g3" style="margin-top:30px">
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></div><h3>Centralization</h3><p>Units, accounts, agreements, money, maintenance and staff are managed in one system, with each record linked to the others.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></div><h3>Visibility</h3><p>The dashboard and reports show balances, collections, arrears, occupancy and pending decisions as they are today.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div><h3>Accountability</h3><p>Roles, second-person verification and approval, and an audit log that cannot be edited show who did what, and when.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><h3>Financial monitoring</h3><p>Billing, verified payments and approved and paid expenses give management a reliable view of money in and money out.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/></svg></div><h3>Operational control</h3><p>Structured agreement, maintenance and move-out steps keep property operations orderly and consistent.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/></svg></div><h3>Recordkeeping &amp; decision support</h3><p>History is kept and easy to find, and reports turn it into information for decisions.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== CAPABILITIES -->
+<section class="slide" id="capabilities">
+  <div class="wrap">
+    <p class="eyebrow">Current system capabilities</p>
+    <h2>What is in place today</h2>
+    <p class="lead">Status is based on an inspection of the current system. <span class="ok">Implemented</span> means the module is working end to end. <span class="part">Partially implemented</span> means it works, with a stated limitation.</p>
+    <div class="table-scroll" style="margin-top:26px">
+    <table>
+      <thead><tr><th>Module</th><th>What it does</th><th>Primary business benefit</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><b>Dashboard</b></td><td>Live financial and operational overview, items needing attention</td><td>Instant management overview</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Units</b></td><td>Register, classify, filter, retire units; occupancy and readiness</td><td>Know every unit's status</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Accounts</b></td><td>Tenants, owners and managed owners; one account each</td><td>One complete record per client</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Agreements</b></td><td>Rental, ownership and management terms; recurring charges; ending-soon tracking</td><td>Contract terms always to hand</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Billing</b></td><td>Monthly preview and confirm; manual invoices; credit notes</td><td>Consistent billing, never twice</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Payments</b></td><td>Record, verify, allocate, reverse; receipts; ledger</td><td>Only confirmed money counts</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Expenses</b></td><td>Record, approve or reject, pay with reference; summary</td><td>Controlled spending</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Maintenance</b></td><td>Work orders, priorities, quotes, completion, linked costs</td><td>Repairs tracked to completion</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Move-Out</b></td><td>Notice, inspection, meters, handover, readiness; finalise or cancel</td><td>Orderly, documented tenancy endings</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Staff &amp; Tasks</b></td><td>Staff records, tasks, restricted salaries and salary payments</td><td>Duties and payroll on record</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Reports</b></td><td>Fifteen financial, property, management and transaction reports; PDF and Excel</td><td>Decisions on current figures</td><td class="ok">Implemented</td></tr>
+        <tr><td><b>Documents</b></td><td>Files attached to records, private and checked</td><td>Proof kept with the record</td><td class="part">Partially implemented</td></tr>
+        <tr><td><b>Notices &amp; reminders</b></td><td>Lists accounts past due with suggested reminder text</td><td>Faster follow-up on arrears</td><td class="part">Partially implemented</td></tr>
+        <tr><td><b>Users, settings &amp; audit</b></td><td>Staff logins and roles, building settings, an audit log that cannot be edited</td><td>Security and accountability</td><td class="ok">Implemented</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== SCOPE -->
+<section class="slide" id="scope">
+  <div class="wrap">
+    <p class="eyebrow">Current system scope</p>
+    <h2>What the system covers today, and what it does not</h2>
+    <div class="grid g2" style="margin-top:28px">
+      <div class="card">
+        <h3>In scope today</h3>
+        <ul class="ticks">
+          <li>One building, with its units, accounts and agreements.</li>
+          <li>Rent, management fees, and approved service and shared charges, billed monthly.</li>
+          <li>Payments by M-Pesa, bank and cash, recorded and verified by staff.</li>
+          <li>Building expenses, maintenance, move-outs, service staff and salaries.</li>
+          <li>Reports, documents and a full audit history.</li>
+          <li>Use by staff on desktop, tablet and phone.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Not currently available</h3>
+        <ul class="ticks">
+          <li><b>Multiple properties:</b> the system manages one building.</li>
+          <li><b>Tenant or owner portal:</b> only staff sign in.</li>
+          <li><b>Sending messages:</b> the system prepares reminder text, but it does not send SMS or e-mail itself.</li>
+          <li><b>Automatic payment import:</b> M-Pesa and bank payments are entered by staff; they are not imported automatically.</li>
+          <li><b>Late fees and part-month rent:</b> late-fee terms are recorded but not calculated, and part months are held for review rather than prorated.</li>
+          <li><b>Deposits:</b> the agreed deposit is recorded as a term; it is not invoiced or tracked as money received.</li>
+          <li><b>Utility billing from meter readings:</b> readings are recorded, but no utility charge is calculated.</li>
+          <li><b>Salaries:</b> monthly only.</li>
+          <li><b>Documents in the live system:</b> waiting for permanent storage to be switched on (see Documents).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== FUTURE -->
+<section class="slide future" id="future">
+  <div class="wrap">
+    <p class="eyebrow">Looking ahead</p>
+    <h2>The Future of BAKAAL</h2>
+    <p class="lead">These are possible directions for the system. <b>They are not part of the current system.</b></p>
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card"><h3>Multiple properties</h3><p>Managing several buildings from one system.</p></div>
+      <div class="card"><h3>Portfolio view</h3><p>Centralized portfolio management and comparisons between properties.</p></div>
+      <div class="card"><h3>Expanded reporting</h3><p>Further management reporting across the portfolio.</p></div>
+      <div class="card"><h3>More automation</h3><p>Further automation of routine operational steps.</p></div>
+      <div class="card"><h3>Greater visibility</h3><p>Further improvements to management visibility.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    BAKAAL Real Estate Management System · Business presentation · November 2026<br>
+    Screens are from the current application, shown with fictional sample data (names, amounts and the building "Bakaal Residences (sample)" are illustrative). No real tenant or financial data appears in this document.
+  </div>
+</footer>
+
+</body>
+</html>
